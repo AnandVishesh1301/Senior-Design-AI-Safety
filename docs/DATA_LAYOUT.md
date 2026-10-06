@@ -16,7 +16,8 @@ Outputs never live in the repo.
   `PYTHONPATH=src:.`.
 - Env set by labkit: `LAB_CELL_DIR_NFS`, `LAB_CELL_DIR_LOCAL`, `LAB_CODE_PIN_SHA`,
   `LAB_UV_LOCK_SHA256`, `LAB_RUN_SET_ID`, `LAB_STAGE`, `LAB_CELL_ID`, `LAB_NODE`,
-  `LAB_ATTEMPT`, `CUDA_VISIBLE_DEVICES`, and `LAB_SMOKE=1` for smoke run-sets. Without labkit, `load_config` falls back to the
+  `LAB_ATTEMPT`, `CUDA_VISIBLE_DEVICES`, `LAB_GPU_MEM_GB` when the stage sets `gpu_mem_gb`,
+  and `LAB_SMOKE=1` for smoke run-sets. Without labkit, `load_config` falls back to the
   cell.yaml directory for light outputs and no heavy dir.
 - Exit codes: 0 done; 2 contract/gate failure (not retried); 75 temporary (retried);
   anything else = failure (retried up to `max_attempts`).
