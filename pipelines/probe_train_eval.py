@@ -779,7 +779,18 @@ def select_blocks(
         curves[head] = tpr
         cand = {b: v for b, v in tpr.items() if b in set(candidates)}
         if not cand:
-            raise ConfigError(f"{head}: no candidate block scored on dev")
+            logger.warning(
+                "{}: no candidate block scored on dev (no dev positives); "
+                "using the mid-depth prior band",
+                head,
+            )
+            choices[head] = EV.prior_layer_band(
+                candidates,
+                ctx.store.n_layers,
+                width=int(sel["width"]),
+                depth=tuple(sel["depth"]),
+            )
+            continue
         choices[head] = EV.select_layer_band(
             cand,
             ctx.store.n_layers,
@@ -1055,6 +1066,7 @@ def read_selection(
             within_tol=bool(c["within_tol"]),
             mid_block=int(c["mid_block"]),
             mid_range=tuple(int(b) for b in c["mid_range"]),
+            source=str(c.get("source", "dev")),
         )
         for h, c in sel["choices"].items()
     }

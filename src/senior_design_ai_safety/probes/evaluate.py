@@ -422,6 +422,8 @@ class LayerChoice:
         within_tol: Every band block is within `tol` of the best TPR.
         mid_block: Best block in the mid-depth range.
         mid_range: Inclusive mid-depth block range.
+        source: "dev" (selected on dev families) or "prior" (mid-depth
+            prior; no dev positives).
     """
 
     band: tuple[int, ...]
@@ -429,6 +431,7 @@ class LayerChoice:
     within_tol: bool
     mid_block: int
     mid_range: tuple[int, int]
+    source: str = "dev"
 
 
 def select_layer_band(
@@ -478,6 +481,42 @@ def select_layer_band(
         within_tol=bool(ok),
         mid_block=max(sorted(mid), key=lambda b: (tprs[b], -b)),
         mid_range=(lo, hi),
+    )
+
+
+def prior_layer_band(
+    candidates: Sequence[int],
+    n_blocks: int,
+    *,
+    width: int = 3,
+    depth: tuple[float, float] = (0.40, 0.75),
+) -> LayerChoice:
+    """Mid-depth prior band for a head with no scorable dev block.
+
+    The band of `width` adjacent candidate blocks whose center is closest to
+    the middle of `mid_depth_range`; ties go to the lower block.
+    """
+    if width % 2 != 1:
+        raise ValueError("width must be odd")
+    lo, hi = mid_depth_range(n_blocks, *depth)
+    pool = {int(b) for b in candidates}
+    bands = [
+        tuple(range(b, b + width))
+        for b in sorted(pool)
+        if all(x in pool for x in range(b, b + width))
+    ]
+    if not bands:
+        raise ValueError(f"no {width} adjacent candidate blocks")
+    target = (lo + hi) / 2
+    band = min(bands, key=lambda b: (abs(b[width // 2] - target), b[0]))
+    center = band[width // 2]
+    return LayerChoice(
+        band=band,
+        center=center,
+        within_tol=False,
+        mid_block=center,
+        mid_range=(lo, hi),
+        source="prior",
     )
 
 

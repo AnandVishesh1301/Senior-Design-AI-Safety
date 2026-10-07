@@ -19,6 +19,7 @@ from senior_design_ai_safety.probes.evaluate import (
     g_mean_sq,
     mid_depth_range,
     operating_point,
+    prior_layer_band,
     random_direction_aurocs,
     select_layer_band,
     shuffled_label_auroc,
@@ -261,3 +262,27 @@ def test_null_checks_near_chance():
     rand = random_direction_aurocs(x[2000:], y[2000:], n_dirs=200, seed=0)
     assert rand.shape == (200,)
     assert abs(rand.mean() - 0.5) < 0.03
+
+
+@pytest.mark.parametrize(
+    ("n_blocks", "candidates", "band", "mid_range"),
+    [
+        (36, range(12, 36), (19, 20, 21), (14, 27)),
+        (32, range(32), (17, 18, 19), (13, 24)),
+    ],
+)
+def test_prior_layer_band_centers_on_mid_depth(
+    n_blocks, candidates, band, mid_range
+):
+    choice = prior_layer_band(candidates, n_blocks, width=3)
+    assert choice.band == band
+    assert choice.center == band[1] == choice.mid_block
+    assert choice.mid_range == mid_range
+    assert (choice.source, choice.within_tol) == ("prior", False)
+
+
+def test_prior_layer_band_stays_inside_candidates():
+    choice = prior_layer_band(range(30, 36), 36, width=3)
+    assert choice.band == (30, 31, 32)
+    with pytest.raises(ValueError):
+        prior_layer_band([10, 12, 14], 36, width=3)
