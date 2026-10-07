@@ -134,7 +134,7 @@ def test_synthetic_index_addresses_are_permuted_ids(
     assert not idx.addresses.flags.writeable
 
 
-def test_index_chunk_tables_and_inverted_lists(
+def test_index_chunk_tables_match_base_and_mask(
     index: tuple[cw.RecordIndex, np.ndarray],
 ) -> None:
     idx, _ = index
@@ -147,29 +147,7 @@ def test_index_chunk_tables_and_inverted_lists(
     assert np.array_equal(
         idx.mask_words, cw.mask48(KEYS.K_P_mask, np.arange(256))
     )
-    for j in range(3):
-        rows = np.concatenate(list(idx.by_chunk[j].values()))
-        assert np.array_equal(np.sort(rows), np.arange(3000))
-        for v, r in idx.by_chunk[j].items():
-            assert np.all(idx.base_chunks[r, j] == v)
-    missing = next(v for v in range(2**16) if v not in idx.by_chunk[0])
-    assert idx.rows(0, missing).size == 0
-
-
-def test_index_finds_hypotheses_sharing_a_chunk(
-    index: tuple[cw.RecordIndex, np.ndarray],
-) -> None:
-    idx, _ = index
-    c = idx.codewords(17, 5)
-    cj = cw.chunks(c, 3, 16)
-    for j in range(3):
-        for nu2 in (0, 5, 200):
-            want = np.flatnonzero(
-                cw.chunks(idx.codewords(np.arange(3000), nu2), 3, 16)[:, j]
-                == cj[j]
-            )
-            got = idx.rows(j, int(cj[j]) ^ int(idx.mask_chunks[nu2, j]))
-            assert np.array_equal(np.sort(got), want)
+    assert np.array_equal(idx.mask_chunks, cw.chunks(idx.mask_words, 3, 16))
 
 
 def test_index_codewords_match_codeword(
@@ -188,7 +166,7 @@ def test_index_4x12_variant_shapes() -> None:
         16,
         4,
     )
-    assert len(idx.by_chunk) == 4 and int(idx.base_chunks.max()) < 2**12
+    assert int(idx.base_chunks.max()) < 2**12
 
 
 @pytest.mark.parametrize(

@@ -29,6 +29,7 @@ from enum import IntEnum
 import numpy as np
 from scipy.special import xlogy
 
+from senior_design_ai_safety.ppw.decode import ScoringInputs, scoring_from_probs
 from senior_design_ai_safety.ppw.edits import edit_count
 from senior_design_ai_safety.ppw.keys import KeyRing
 from senior_design_ai_safety.ppw.params import PPWParams
@@ -39,7 +40,7 @@ from senior_design_ai_safety.ppw.sampler import (
     start_message,
 )
 from senior_design_ai_safety.ppw.slots import LAYERS
-from senior_design_ai_safety.ppw.stats import MATCH_TOP, top_candidates
+from senior_design_ai_safety.ppw.stats import MATCH_TOP
 
 ID_SPACE = 2**31
 SUM_TOL = 1e-9
@@ -687,69 +688,21 @@ def edit_tokens(
     return out.build(text.segments)
 
 
-@dataclass(frozen=True, eq=False)
-class VerifierInputs:
-    """What a model-aware verifier reads for each token position.
+def verifier_inputs(text: ReplayText, k: int = MATCH_TOP) -> ScoringInputs:
+    """Return the scoring inputs of a replay text (p_hat := recorded p).
 
-    Attributes:
-        tokens: (n,) int64 observed token ids.
-        p_hat: (n,) float64 scoring probability of each observed token.
-        top_ids: (n, k) int64 top-k candidate ids by p_hat, ascending id
-            within a row (ties at the k-th value to the lowest id), -1
-            padded.
-        top_p: (n, k) float64 their p_hat, 0 padded.
-        top_count: (n,) int64 valid entries per row.
-    """
-
-    tokens: np.ndarray
-    p_hat: np.ndarray
-    top_ids: np.ndarray
-    top_p: np.ndarray
-    top_count: np.ndarray
-
-    def __post_init__(self) -> None:
-        n = np.shape(self.tokens)[0] if np.ndim(self.tokens) == 1 else -1
-        k = np.shape(self.top_ids)[-1] if np.ndim(self.top_ids) == 2 else -1
-        shapes = (np.shape(self.p_hat), np.shape(self.top_count))
-        if n < 0 or k < 1 or shapes != ((n,), (n,)):
-            raise ValueError("tokens, p_hat, top_count must be (n,)")
-        if np.shape(self.top_ids) != (n, k) or np.shape(self.top_p) != (n, k):
-            raise ValueError("top_ids and top_p must be (n, k)")
-        if n and not 0 <= np.min(self.top_count) <= np.max(self.top_count) <= k:
-            raise ValueError(f"top_count must lie in [0, {k}]")
-
-    def top(self, t: int) -> tuple[np.ndarray, np.ndarray]:
-        """Return position t's top-k candidate ids and probabilities."""
-        c = int(self.top_count[t])
-        return self.top_ids[t, :c], self.top_p[t, :c]
-
-
-def verifier_inputs(text: ReplayText, k: int = MATCH_TOP) -> VerifierInputs:
-    """Return the verifier view of a replay text (p_hat := recorded p).
-
-    Feed `top(t)` with `tokens[t]` and `p_hat[t]` to
-    `stats.match_candidates`, and `p_hat` to `stats.lr_coefficients`.
+    Built by `decode.scoring_from_probs` from the text's blocks, so top-k
+    ties at the k-th value go to the lowest token id, as for real text.
 
     Args:
         text: Replay text (after any edits).
-        k: Candidates per position (the draft's top-64).
+        k: Candidates per position (the draft's top-64); every block must
+            hold at least k entries.
 
     Returns:
-        Arrays aligned with `text.tokens`.
+        Scoring inputs aligned with `text.tokens`.
     """
-    if k < 1:
-        raise ValueError(f"k={k} must be >= 1")
-    n = text.n
-    top_ids = np.full((n, k), -1, dtype=np.int64)
-    top_p = np.zeros((n, k), dtype=np.float64)
-    top_count = np.zeros(n, dtype=np.int64)
-    for t in range(n):
-        ids, p = text.block(t)
-        order = np.argsort(ids, kind="stable")
-        idx, tp = top_candidates(p[order], k)
-        c = idx.size
-        top_ids[t, :c] = ids[order][idx]
-        top_p[t, :c] = tp
-        top_count[t] = c
-    arrays = (text.tokens, text.p_hat, top_ids, top_p, top_count)
-    return VerifierInputs(*(_readonly(np.asarray(a)) for a in arrays))
+    blocks = [text.block(t) for t in range(text.n)]
+    return scoring_from_probs(
+        text.tokens, [p for _, p in blocks], [i for i, _ in blocks], k
+    )

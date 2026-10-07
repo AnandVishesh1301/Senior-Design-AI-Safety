@@ -16,10 +16,10 @@ import math
 
 import numpy as np
 
+from senior_design_ai_safety.ppw.sampler import check_probs
 from senior_design_ai_safety.ppw.tournament import (
     TournamentState,
     check_bits,
-    check_probs,
     reweighted_step,
 )
 

@@ -31,14 +31,14 @@ from dataclasses import dataclass, field
 
 import numpy as np
 from scipy.optimize import brentq
-from scipy.special import expit, gammaln
+from scipy.special import expit, gammaln, logsumexp
 
 from senior_design_ai_safety.ppw.codeword import chunks
 from senior_design_ai_safety.ppw.decode_private import Status
 from senior_design_ai_safety.ppw.keys import KeyRing, OrgMode
 from senior_design_ai_safety.ppw.params import ADDRESS_BITS, PPWParams
 from senior_design_ai_safety.ppw.prf import TOKEN_BITS, as_uint64, slot_words
-from senior_design_ai_safety.ppw.sampler import PROB_SUM_TOL, plain_index
+from senior_design_ai_safety.ppw.sampler import check_probs, plain_index
 from senior_design_ai_safety.ppw.slots import plan_slots
 from senior_design_ai_safety.ppw.stats import log_bonferroni, log_union_bound
 
@@ -202,26 +202,6 @@ def round_bits(
         eta = private_etas(cfg)[np.arange(cfg.n_P), byte]
         parts.append(slot_words(keys.K_P_race, "P", ctx, eta, x, p.prf))
     return (np.concatenate(parts) & np.uint64(1)).astype(np.uint8)
-
-
-def check_probs(p: object) -> np.ndarray:
-    """Return p as float64 renormalized to 1, raising unless it is a pmf.
-
-    Args:
-        p: (V,) finite, nonnegative values summing to 1 within 1e-4.
-
-    Returns:
-        (V,) float64 probabilities.
-    """
-    a = np.asarray(p, dtype=np.float64)
-    if a.ndim != 1 or a.size == 0:
-        raise ValueError("p must be a non-empty 1-D array")
-    if not np.all(np.isfinite(a)) or np.any(a < 0):
-        raise ValueError("p must be finite and >= 0")
-    total = float(a.sum())
-    if abs(total - 1.0) > PROB_SUM_TOL:
-        raise ValueError(f"p sums to {total}, not 1")
-    return a / total
 
 
 def check_bits(g: object, size: int) -> np.ndarray:
@@ -511,13 +491,6 @@ def quantized_round_weights(q: Sequence[float]) -> tuple[int, ...]:
     return tuple(int(v) for v in np.clip(w, 1, MAX_WEIGHT))
 
 
-def _logsumexp(x: np.ndarray) -> float:
-    top = float(x.max())
-    if top == -math.inf:
-        return top
-    return top + math.log(float(np.exp(x - top).sum()))
-
-
 def _log_comb(n: int, i: np.ndarray) -> np.ndarray:
     return gammaln(n + 1.0) - gammaln(i + 1.0) - gammaln(n - i + 1.0)
 
@@ -540,7 +513,7 @@ def log_binom_tail(k: int, n: int) -> float:
     if k > n:
         return -math.inf
     i = np.arange(k, n + 1, dtype=np.float64)
-    return min(0.0, _logsumexp(_log_comb(n, i)) - n * _LOG2)
+    return min(0.0, float(logsumexp(_log_comb(n, i))) - n * _LOG2)
 
 
 def _weight_groups(weights: Sequence[int], n: int) -> list[tuple[int, int]]:
@@ -614,7 +587,7 @@ def log_weighted_tail(g: int, weights: Sequence[int], n: int) -> float:
     k = np.arange(g, cur.size, dtype=np.float64)
     with np.errstate(divide="ignore"):
         terms = np.log(cur[g:]) + scale - theta * k
-    return min(0.0, _logsumexp(terms))
+    return min(0.0, float(logsumexp(terms)))
 
 
 def weighted_null_pmf(weights: Sequence[int], n: int) -> np.ndarray:

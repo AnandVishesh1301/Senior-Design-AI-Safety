@@ -3,8 +3,9 @@
 `pi_KR` is a 10-round balanced Feistel network on 32-bit addresses with
 BLAKE2b round functions; the private codeword is
 `c(a, nu) = base48(a) XOR mask48(nu)`, split into `K` little-end chunks of
-`width` bits. `RecordIndex` holds one inverted index per chunk over base
-chunk values, which serves every nonce (§3.8).
+`width` bits. `RecordIndex` holds an owner DB's base and mask chunks; the
+per-chunk inverted lists over base chunk values, which serve every nonce
+(§3.8), are `decode_private.DecodeIndex`.
 """
 
 from __future__ import annotations
@@ -156,11 +157,11 @@ def chunks(c: object, K: int, width: int) -> np.ndarray:
 
 @dataclass(frozen=True, eq=False)
 class RecordIndex:
-    """One owner's record DB: addresses, chunk tables, inverted indexes.
+    """One owner's record DB: addresses and codeword chunk tables.
 
-    Index values are row indices into `addresses` (record order), not
-    addresses. Revoked records must stay in the index: a deleted record's
-    texts would fall outside both private guards (spec E3).
+    Rows are record order. Revoked records must stay in the index: a
+    deleted record's texts would fall outside both private guards (spec
+    E3). `decode_private.decode_index` adds the inverted lists.
 
     Attributes:
         addresses: (N,) uint32 record addresses, unique.
@@ -168,7 +169,6 @@ class RecordIndex:
         base_chunks: (N, K) int64 chunks of `base_words`.
         mask_words: (2^k_P,) uint64 `mask48(nu)` for every nonce.
         mask_chunks: (2^k_P, K) int64 chunks of `mask_words`.
-        by_chunk: For each chunk j, base chunk value -> rows (int64).
         width: Bits per chunk.
     """
 
@@ -177,33 +177,12 @@ class RecordIndex:
     base_chunks: np.ndarray
     mask_words: np.ndarray
     mask_chunks: np.ndarray
-    by_chunk: tuple[dict[int, np.ndarray], ...]
     width: int
-
-    def rows(self, j: int, value: int) -> np.ndarray:
-        """Return rows whose base chunk j equals `value` (maybe empty)."""
-        return self.by_chunk[j].get(int(value), _EMPTY_ROWS)
 
     def codewords(self, rows: object, nu: object) -> np.ndarray:
         """Return `c(addresses[rows], nu)` (broadcast shapes)."""
         r = np.asarray(rows, dtype=np.int64)
         return self.base_words[r] ^ self.mask_words[np.asarray(nu)]
-
-
-_EMPTY_ROWS = np.empty(0, dtype=np.int64)
-_EMPTY_ROWS.setflags(write=False)
-
-
-def _inverted(values: np.ndarray) -> dict[int, np.ndarray]:
-    order = np.argsort(values, kind="stable")
-    sorted_vals = values[order]
-    starts = np.flatnonzero(np.diff(sorted_vals, prepend=-1))
-    ends = np.append(starts[1:], sorted_vals.size)
-    order.setflags(write=False)
-    return {
-        int(sorted_vals[s]): order[s:e]
-        for s, e in zip(starts, ends, strict=True)
-    }
 
 
 def build_index(addresses: object, keys: KeyRing, p: PPWParams) -> RecordIndex:
@@ -229,7 +208,6 @@ def build_index(addresses: object, keys: KeyRing, p: PPWParams) -> RecordIndex:
     mask_w = mask48(keys.K_P_mask, np.arange(2**p.k_P))
     base_c = chunks(base_w, p.K, p.width)
     mask_c = chunks(mask_w, p.K, p.width)
-    by_chunk = tuple(_inverted(base_c[:, j]) for j in range(p.K))
     for arr in (addr32, base_w, base_c, mask_w, mask_c):
         arr.setflags(write=False)
     return RecordIndex(
@@ -238,7 +216,6 @@ def build_index(addresses: object, keys: KeyRing, p: PPWParams) -> RecordIndex:
         base_chunks=base_c,
         mask_words=mask_w,
         mask_chunks=mask_c,
-        by_chunk=by_chunk,
         width=p.width,
     )
 

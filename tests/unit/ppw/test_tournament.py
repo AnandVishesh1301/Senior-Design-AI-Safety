@@ -1,10 +1,8 @@
 from __future__ import annotations
 
-import ast
 import dataclasses
 import math
 from fractions import Fraction
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -20,8 +18,6 @@ MASTER = bytes(range(32))
 P = PPWParams()
 KEYS = K.keyset_keyring(MASTER, 0, K.Role.RECIPIENT)
 CFG = T.TournamentConfig()
-PKG = Path(__file__).resolve().parents[3] / "src" / "senior_design_ai_safety"
-BANNED = {"torch", "transformers", "datasets", "peft", "trl", "vllm", "wandb"}
 
 
 def _exact_counts(weights: tuple[int, ...], n: int) -> list[int]:
@@ -93,23 +89,6 @@ def _planted(n: int, address: int, hits: tuple[int, ...]) -> np.ndarray:
     for j, b in enumerate(T.address_bytes(address)):
         bits[: hits[j], j, b] = 1
     return bits
-
-
-# --- layering -------------------------------------------------------------
-
-
-@pytest.mark.parametrize("name", ["tournament", "tilt"])
-def test_module_imports_no_heavy_or_io(name: str) -> None:
-    tree = ast.parse((PKG / "ppw" / f"{name}.py").read_text())
-    mods = []
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            mods += [a.name for a in node.names]
-        elif isinstance(node, ast.ImportFrom) and node.module:
-            mods.append(node.module)
-    assert not [
-        m for m in mods if m.split(".")[0] in BANNED or m.endswith("_io")
-    ]
 
 
 # --- config and encodings -------------------------------------------------

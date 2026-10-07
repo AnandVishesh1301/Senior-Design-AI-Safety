@@ -13,6 +13,8 @@ weighted match S.
 - Org, shared epoch key or per-member service: the best (key, nonce)
   over every key of `OrgVerifier` and 2^k_O nonces per message;
   Bonferroni `C_stat * n_keys * 2^(k_O k)` at `alpha_O` (§8.1-8.2).
+  Session scope: one org nonce for all messages, `C_stat * n_keys *
+  2^k_O`.
 - Org, anonymous token: per epoch, 4 x 2^14 chunk tables from the
   carrier key; exact k-best payloads (`org_token.list_decode`) go to the
   verification service; at most `org_token_candidates` claims in total
@@ -146,7 +148,9 @@ def scoring_from_probs(
     """Build scoring inputs from per-position distributions (p_hat = p).
 
     For replay, where the scorer is the generating distribution
-    (spec §5.4). Each distribution is renormalized as the sampler does.
+    (spec §5.4). Each distribution is renormalized as the sampler does;
+    top-k ties at the k-th value go to the lowest token ids, as for real
+    text (`stats.top_candidates` over the vocabulary).
 
     Args:
         tokens: Observed token ids.
@@ -177,8 +181,9 @@ def scoring_from_probs(
         if hit.size != 1:
             raise ValueError(f"token {x} at position {t} not in its ids once")
         p_obs[t] = pt[hit[0]]
-        idx, top_p[t] = top_candidates(pt, k)
-        top_ids[t] = it[idx]
+        by_id = np.argsort(it, kind="stable")
+        idx, top_p[t] = top_candidates(pt[by_id], k)
+        top_ids[t] = it[by_id[idx]]
     return ScoringInputs(p_obs, top_ids, top_p)
 
 
@@ -438,8 +443,10 @@ class LayerTest:
             (smaller of LR and match for dual).
         log_p: Corrected log p (statistic, hypotheses, scan).
         accepted: `log_p <= log(alpha)` at the layer's level.
-        hypothesis: Winning key label then one nonce per message.
-        n_hypotheses: Hypotheses searched (keys x nonces^k).
+        hypothesis: Winning key label then one nonce per message (one
+            in session scope).
+        n_hypotheses: Hypotheses searched (keys x nonces^k; k = 1 in
+            session scope).
         n_windows: Scan windows W (0 without scan).
     """
 
@@ -473,10 +480,12 @@ def _layer_test(
     scan: bool,
 ) -> LayerTest:
     sel = np.flatnonzero(ev.layer == layer)
-    msg = ev.message[sel]
+    session = p.nonce_scope == "session"
+    group = np.zeros(sel.size, dtype=np.int64) if session else ev.message[sel]
+    n_groups = 1 if session else ev.n_messages
     labels = list(key_map)
     eta = np.arange(n_eta, dtype=np.uint64)
-    n_hyp = len(labels) * n_eta**ev.n_messages
+    n_hyp = len(labels) * n_eta**n_groups
     regions = [None, *_windows(ev, p, scan)]
     lp = np.zeros((len(regions), len(statistic.components)))
     best_raw, best_hyp, best_corr = 0.0, (), math.inf
@@ -492,9 +501,9 @@ def _layer_test(
             if region is not None:
                 m = (sel >= region[0]) & (sel < region[1])
             e = np.zeros(len(labels))
-            nus = np.zeros((len(labels), ev.n_messages), dtype=np.int64)
-            for k in range(ev.n_messages):
-                tot = S[:, m & (msg == k), :].sum(axis=1)
+            nus = np.zeros((len(labels), n_groups), dtype=np.int64)
+            for k in range(n_groups):
+                tot = S[:, m & (group == k), :].sum(axis=1)
                 nus[:, k] = np.argmax(tot, axis=1)
                 e = e + tot[np.arange(len(labels)), nus[:, k]]
             li = int(np.argmax(e))
@@ -629,7 +638,8 @@ def org_keyed_test(
     """Test the O layer in shared-key or member mode at `alpha_O`.
 
     Args:
-        ev: Evidence (messages pooled; one nonce per message).
+        ev: Evidence (messages pooled; one nonce per message, one per
+            session in session scope).
         org: SHARED or MEMBER org verifier.
         p: Parameters.
         statistic: Verifier statistic.

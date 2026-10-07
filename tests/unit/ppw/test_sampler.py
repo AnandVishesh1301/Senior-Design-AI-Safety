@@ -151,8 +151,7 @@ def test_race_winner_h1_law(mc_race: tuple) -> None:
     assert stats.kstest(v, "uniform").statistic < 0.0135
 
 
-def test_entropy_and_limits() -> None:
-    assert S.entropy([0.5, 0.5, 0.0]) == pytest.approx(math.log(2))
+def test_embedding_allowed_entropy_floor_and_cap() -> None:
     p = PPWParams(entropy_floor=0.5, max_prob_cap=0.9)
     assert S.embedding_allowed(0.6, 0.5, p)
     assert not S.embedding_allowed(0.4, 0.5, p)
@@ -260,16 +259,36 @@ def test_begin_step_eta_per_layer() -> None:
 
 def test_session_scope_shares_nonce_and_seen() -> None:
     p = PPWParams(nonce_scope="session")
-    session = S.new_session(p, nu_P=7)
+    session = S.new_session(p, nu_P=7, nu_O=5)
     a = S.start_message(
-        KEYS, p, ADDR, np.random.default_rng(1), nu_O=0, session=session
+        KEYS, p, ADDR, np.random.default_rng(1), session=session
     )
     b = S.start_message(
-        KEYS, p, ADDR, np.random.default_rng(2), nu_O=1, session=session
+        KEYS, p, ADDR, np.random.default_rng(2), session=session
     )
     assert a.nu_P == b.nu_P == 7 and a.seen is b.seen is session.seen
+    assert a.nu_O == b.nu_O == 5
     _run(a, steps=50)
     assert len(session.seen) > 0 and b.seen == session.seen
+
+
+def test_f1_session_carries_one_org_nonce_for_every_message() -> None:
+    p = PPWParams(nonce_scope="session")
+    session = S.new_session(p, nu_P=7, nu_O=5)
+    states = [
+        S.start_message(
+            KEYS, p, ADDR, np.random.default_rng(i), session=session
+        )
+        for i in range(3)
+    ]
+    assert {(s.nu_P, s.nu_O) for s in states} == {(7, 5)}
+    with pytest.raises(ValueError, match="no nonces"):
+        S.start_message(
+            KEYS, p, ADDR, np.random.default_rng(0), nu_O=5, session=session
+        )
+    with pytest.raises(ValueError, match="nu_O"):
+        S.new_session(p, nu_P=7, nu_O=16)
+    assert 0 <= S.new_session(p).nu_O < 16
 
 
 @pytest.mark.parametrize(

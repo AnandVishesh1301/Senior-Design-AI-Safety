@@ -14,6 +14,7 @@ overlap, `u(eta2, x) = u(eta1, x + d)`, when `k2 - k1 = d*GAMMA` with
 from __future__ import annotations
 
 import hashlib
+import numbers
 from collections.abc import Sequence
 
 import numpy as np
@@ -40,8 +41,8 @@ def as_uint64(values: object, name: str, bits: int = 64) -> np.ndarray:
     """Convert integers to a uint64 array, raising on anything out of range.
 
     Args:
-        values: Integer scalar or array-like (signed, unsigned or Python
-            ints); floats and bools are rejected.
+        values: Integer scalar or array-like (signed, unsigned, Python or
+            numpy integer scalars); floats and bools are rejected.
         name: Name used in error messages.
         bits: Values must be < 2^bits.
 
@@ -51,9 +52,12 @@ def as_uint64(values: object, name: str, bits: int = 64) -> np.ndarray:
     a = np.asarray(values, dtype=None if _is_numpy(values) else object)
     if a.dtype.kind == "O":
         flat = a.ravel().tolist()
-        for v in flat:
-            if isinstance(v, bool) or not isinstance(v, int):
+        for i, v in enumerate(flat):
+            if isinstance(v, bool | np.bool_) or not isinstance(
+                v, numbers.Integral
+            ):
                 raise TypeError(f"{name} must be integers, got {v!r}")
+            flat[i] = v = int(v)
             if not 0 <= v < 2**64:
                 raise ValueError(f"{name}={v} outside [0, 2^64)")
         a = np.array(flat, dtype=np.uint64).reshape(a.shape)

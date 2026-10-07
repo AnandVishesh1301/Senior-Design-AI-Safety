@@ -67,12 +67,12 @@ def _msg(
         kw = {"session": session} if session else {}
         if not session:
             kw["nu_P"] = int(rng.integers(2**p.k_P))
+            kw["nu_O"] = int(rng.integers(2**p.k_O))
         state = S.start_message(
             keys,
             p,
             address,
             np.random.default_rng([seed, 1]),
-            nu_O=int(rng.integers(2**p.k_O)),
             org_payload=payload,
             **kw,
         )
@@ -121,13 +121,13 @@ def owner12(addrs) -> Msg:
 # --- scoring inputs and evidence --------------------------------------------
 
 
-def test_scoring_from_probs_uses_normalized_replay_distribution() -> None:
+def test_scoring_from_probs_normalizes_and_breaks_ties_to_lowest_id() -> None:
     probs = [np.array([0.2, 0.6, 0.2]) * 2, np.array([0.5, 0.25, 0.25])]
-    ids = [np.array([10, 11, 12]), np.array([7, 3, 9])]
+    ids = [np.array([10, 11, 12]), np.array([7, 9, 3])]
     sc = D.scoring_from_probs([12, 3], probs, ids, k=2)
     np.testing.assert_allclose(sc.p_obs, [0.2, 0.25])
-    np.testing.assert_array_equal(sc.top_ids, [[10, 11], [7, 3]])
-    np.testing.assert_allclose(sc.top_p, [[0.2, 0.6], [0.5, 0.25]])
+    np.testing.assert_array_equal(sc.top_ids, [[10, 11], [3, 7]])
+    np.testing.assert_allclose(sc.top_p, [[0.2, 0.6], [0.25, 0.5]])
     with pytest.raises(ValueError, match="not in its ids"):
         D.scoring_from_probs([99, 3], probs, ids, k=2)
     with pytest.raises(ValueError, match="need >= 4"):
@@ -471,6 +471,29 @@ def test_session_scope_accumulation_decodes_one_nonce(dix16, addrs) -> None:
     d = r.private.decision
     assert r.private.status is Status.AUTHENTICATED
     assert (d.row, d.nonces) == (ROW, (99,)) and not r.private.message_decodes
+
+
+def test_f1_session_scope_org_test_searches_one_shared_nonce(addrs) -> None:
+    p = dataclasses.replace(P12, nonce_scope="session")
+    sess = S.new_session(p, nu_P=3, nu_O=7)
+    sender = _keys(K.Role.COLLEAGUE)
+    ms = [
+        _msg(sender, p, int(addrs[ROW]), 700 + i, n=60, session=sess)
+        for i in range(3)
+    ]
+    org_r = D.org_verifier(
+        K.OrgMode.SHARED, K.keyset_org_root(MASTER, 0, "R"), [0]
+    )
+    kw = {"scoring": [m.scoring for m in ms], "org": org_r}
+    toks = [m.tokens for m in ms]
+    r = D.verify_artifact(toks, _keys(), p, "lr", **kw).org
+    assert r.accepted and r.hypothesis == (0, 7)
+    assert r.n_hypotheses == 16 * p.epochs_searched
+    assert r.log_p == pytest.approx(math.log(16) + r.log_p_best)
+    rm = D.verify_artifact(toks, _keys(), P12, "lr", **kw).org
+    assert rm.hypothesis == (0, 7, 7, 7) and rm.n_hypotheses == 16**3
+    assert rm.log_p_best == pytest.approx(r.log_p_best)
+    assert rm.log_p == pytest.approx(r.log_p + 2 * math.log(16))
 
 
 def test_scan_localizes_owner_span_in_splice(dix12, addrs) -> None:

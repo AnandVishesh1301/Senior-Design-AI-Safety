@@ -458,9 +458,12 @@ def test_log_p_match_pi_one_with_positive_weight_no_nan() -> None:
     w_low = float(stats.match_weights(np.array([0.3]))[0])
     pi = np.array([1.0, 0.3])
     w = np.array([2.0, w_low])
-    mid = stats.log_p_match(2.0 + 0.8 * w_low, pi, w)
+    mid = stats.log_p_match(2.0 + 0.3 * w_low + 0.05, pi, w)
     assert math.isfinite(mid)
     assert math.log(0.3) < mid < 0.0
+    assert stats.log_p_match(2.0 + 0.8 * w_low, pi, w) == pytest.approx(
+        math.log(0.3)
+    )
     assert stats.log_p_match(2.0 + w_low, pi, w) == pytest.approx(math.log(0.3))
 
 
@@ -475,6 +478,43 @@ def test_log_p_match_large_weights_stay_finite() -> None:
     assert np.all(np.diff(vals) <= 0.0)
     assert min(vals) == pytest.approx(10 * math.log(1e-3))
     assert all(v >= 10 * math.log(1e-3) - 1e-9 for v in vals)
+
+
+@pytest.mark.parametrize(
+    "pi",
+    [
+        [0.5, 0.9 - 1e-13],
+        [0.5, 0.3, 0.9 - 1e-13],
+        [0.2] * 5 + [0.9 - 1e-13] * 3,
+    ],
+)
+def test_stats_match_wmax_tol_tiny_weight_miss_stays_conservative(
+    pi: list[float],
+) -> None:
+    pi = np.array(pi)
+    w = stats.match_weights(pi)
+    assert w.min() < 1e-11
+    configs = np.array(list(itertools.product([0, 1], repeat=pi.size)))
+    s_all = configs @ w
+    prob = np.prod(np.where(configs == 1, pi, 1 - pi), axis=1)
+    for s in (float(np.dot(w, w > 1e-6)), float(w.sum())):
+        exact = prob[s_all >= s - 1e-12].sum()
+        assert stats.log_p_match(s, pi, w) >= math.log(exact) - 1e-12
+
+
+def test_stats_match_wmax_tol_tiny_weight_miss_golden() -> None:
+    pi = np.array([0.5, 0.9 - 1e-13])
+    w = stats.match_weights(pi)
+    assert stats.log_p_match(float(w[0]), pi, w) == pytest.approx(
+        math.log(0.5), abs=1e-9
+    )
+
+
+def test_stats_match_wmax_tol_no_single_miss_reaches_s_exact() -> None:
+    pi = np.array([0.5, 0.2])
+    w = stats.match_weights(pi)
+    s = float(w.sum() - 0.5 * w.min())
+    assert stats.log_p_match(s, pi, w) == pytest.approx(math.log(0.1))
 
 
 @pytest.mark.parametrize(
@@ -562,6 +602,16 @@ def test_log_bonferroni_spec_arithmetic() -> None:
     assert stats.log_bonferroni(-math.inf, 2**40) == -math.inf
     with pytest.raises(ValueError):
         stats.log_bonferroni(-1.0, 0.5)
+
+
+def test_stats_bonferroni_bigint_factor_exact() -> None:
+    assert stats.log_bonferroni(-5000.0, 2**2000) == pytest.approx(
+        2000 * math.log(2.0) - 5000.0
+    )
+    assert stats.log_bonferroni(-1.0, 2**1100) == 0.0
+    for bad in (math.inf, np.float64(math.inf), math.nan):
+        with pytest.raises(ValueError):
+            stats.log_bonferroni(-1.0, bad)
 
 
 def test_log_union_bound_weighted_sum() -> None:

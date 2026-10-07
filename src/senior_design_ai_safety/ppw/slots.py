@@ -125,7 +125,6 @@ def plan_slots(
     special = frozenset(int(i) for i in special_ids)
     seen = set() if seen is None else seen
     h = p.h
-    t_a, t_o = p.layer_thresholds
     pos, ctxs, layers, chunk_ids = [], [], [], []
     for t in range(h, len(toks)):
         ctx = tuple(toks[t - h : t])
@@ -134,8 +133,7 @@ def plan_slots(
         seen.add(ctx)
         if toks[t] in special or not special.isdisjoint(ctx):
             continue
-        z = ctx_seed(keys.K_L, "L", ctx)
-        layer = "A" if z < t_a else ("O" if z < t_o else "P")
+        layer = layer_of(keys.K_L, ctx, p.shares)
         pos.append(t)
         ctxs.append(ctx)
         layers.append(layer)

@@ -1,0 +1,238 @@
+# Smoke of the PPW scaling run-set (configs/runsets/20261007_ppw-scale.yaml): every stage
+# type on few prompts (shard 0 of 50: 2-4 prompts per class plus one PLAIN twin) and short
+# verification lengths. One model per GPU class plus the riskiest configs, each a memory
+# probe at its production budget: Qwen2.5-0.5B (Ada, T 1.0 / 0.7: both HF scoring paths and
+# token stats), gemma-2-9b-it (Ada, softcapping with FLASHINFER_DISABLE_JIT, prompt-JSON
+# tools, 36 GiB budget) and Qwen2.5-32B (A100 NVLink pair 2-3, TP = 2, 60 GiB per GPU, vLLM
+# scoring server). The aggregate gates are the processor parity check: the text-only AI
+# layer needs no scorer, so it detects every watermarked prose message only if the vLLM
+# processor races bit-exactly like `ppw.sampler` (keys, contexts, slots, PRF), and never a
+# PLAIN twin; no misattribution anywhere. One throughput arm pair (v1_ppw vs v1_none) on
+# the uncontended hold timon 4 and a small verification-latency bench on the smoke bank.
+run_set_id: 20261007_ppw-scale_smoke1
+project: senior-design-ai-safety
+smoke: true
+max_attempts: 2
+stages:
+  - name: gen-ada
+    module: scripts.ppw_scale_gen
+    grid: {model_key: [qwen25_05b], temperature: [1.0, 0.7]}
+    params: &gen
+      models_file: configs/ppw/scaling/models.yaml
+      registry_file: configs/ppw/models.yaml
+      classes_file: configs/ppw/scaling/classes.yaml
+      classes: [prose_long, agent_dm, tool_call, tool_call_rationale, code, session]
+      shard: 0
+      n_shards: 50
+      seed: 20261007
+      n_keysets: 4
+      record_pool: 1000
+      codeword: 3x16
+      h: 2
+      nonce_scope: message
+      twins_per_class: 1
+      master_seed: &master 380a5fb48e2360ce70680c4fbd2e074e115c921b70585544ae42469863950f1f
+      owner_role: &role recipient
+    requirements: &ada
+      gpus: 1
+      use_held: true
+      hold_label: probes
+      rehold: true
+      gpu_models: [RTX6000-Ada-48GB]
+      nodes: [timon]
+      gpu_mem_gb: 38
+      cpus: 8
+      mem_gb: 48
+  - name: gen-gemma
+    module: scripts.ppw_scale_gen
+    grid: {model_key: [gemma2_9b], temperature: [1.0]}
+    params:
+      <<: *gen
+      classes: [prose_long, tool_call]
+    requirements: *ada
+  - name: gen-32b
+    module: scripts.ppw_scale_gen
+    grid: {model_key: [qwen25_32b], temperature: [1.0]}
+    params:
+      <<: *gen
+      classes: [prose_long, agent_dm]
+    requirements: &a100_tp2
+      gpus: 2
+      use_held: true
+      hold_label: probes
+      rehold: true
+      gpu_models: [A100-80GB-PCIe]
+      nodes: [tars]
+      explicit_gpus: [2, 3]
+      gpu_mem_gb: 60
+      cpus: 8
+      mem_gb: 128
+      heavy: true
+
+  - name: score-ada
+    module: scripts.ppw_scale_score
+    after: [gen-ada]
+    grid: {generator: [qwen25_05b], temperature: [1.0, 0.7]}
+    params: &score
+      models_file: configs/ppw/models.yaml
+      gen_cells: [gen-ada]
+      engine: hf
+      top_k: 64
+      transforms: [none, json_compact, hermes_args, ws_collapse, md_strip]
+      lengths: &lengths [25, 50, 100]
+      include_full: true
+      batch_size: 2
+      device: cuda
+      token_stats: {h: 2, top_k: 256}
+    requirements: &ada_score
+      <<: *ada
+      mem_gb: 64
+      heavy: true
+  - name: score-gemma
+    module: scripts.ppw_scale_score
+    after: [gen-gemma]
+    grid: {generator: [gemma2_9b], temperature: [1.0]}
+    params:
+      <<: *score
+      gen_cells: [gen-gemma]
+    requirements: *ada_score
+  - name: score-32b
+    module: scripts.ppw_scale_score
+    after: [gen-32b]
+    grid: {generator: [qwen25_32b], temperature: [1.0]}
+    params:
+      models_file: configs/ppw/models.yaml
+      gen_cells: [gen-32b]
+      engine: vllm
+      top_k: 64
+      transforms: [none, ws_collapse]
+      lengths: *lengths
+      include_full: true
+      tensor_parallel_size: 2
+      max_workers: 8
+      vllm_args: [--max-model-len, "4096"]
+    requirements: *a100_tp2
+
+  - name: verify
+    module: scripts.ppw_scale_verify
+    after: [score-ada, score-gemma, score-32b]
+    grid:
+      variant: [len_lr, len_dual, stat, n_lr, tf_lr, session]
+      shard: [0]
+    params:
+      models_file: configs/ppw/models.yaml
+      score_cells: [score-ada, score-gemma, score-32b]
+      axis: length
+      transforms: [none]
+      lengths: *lengths
+      include_full: true
+      n_records: [100000]
+      statistics: [dual]
+      session_k: [1]
+      scan: false
+      threads: 1
+      n_shards: 1
+      master_seed: *master
+      owner_role: *role
+      ppw: {}
+      decode_method: ta
+      n_boot: 200
+      variants:
+        len_lr: {statistics: [lr]}
+        len_dual: {classes: [agent_dm, tool_call, tool_call_rationale]}
+        stat:
+          axis: statistics
+          statistics: [text, lr, dual]
+          lengths: []
+          classes: [prose_long, agent_dm]
+        n_lr:
+          axis: n_records
+          n_records: [1000, 100000, 1000000]
+          statistics: [lr]
+          lengths: []
+        tf_lr:
+          axis: transforms
+          transforms: [none, json_compact, hermes_args, ws_collapse, md_strip]
+          statistics: [lr]
+          lengths: []
+        session: {axis: session_k, session_k: [1, 2, 3], lengths: []}
+    requirements: {gpus: 0, cpus: 1, mem_gb: 16, nodes: [timon]}
+
+  - name: bench
+    module: scripts.ppw_throughput
+    grid: {model_key: [qwen25_05b]}
+    params:
+      kind: serve
+      models_file: configs/ppw/models.yaml
+      tp: 1
+      arms:
+        v1_none: {engine: vllm, runner: v1}
+        v1_ppw: {engine: vllm, runner: v1, logits_processors: ["senior_design_ai_safety.ppw_vllm:PPWLogitsProcessor"], ppw_mode: ppw}
+      comparisons: [[v1_ppw, v1_none]]
+      batches: [1, 8]
+      input_len: 32
+      output_len: 32
+      prompt_id_high: 32000
+      iters: {vllm: {warmup: 1, timed: 2}}
+      repeats: 2
+      seed: 0
+      ppw: {n_keys: 2, n_records: 1000, role: recipient}
+      hbm_gb_per_s: {"NVIDIA A100 80GB PCIe": 1935, "NVIDIA RTX 6000 Ada Generation": 960}
+      session_timeout_s: 1800
+      n_boot: 200
+    requirements:
+      <<: *ada
+      gpu_mem_gb: 12
+      explicit_gpus: [4]
+  - name: bench-verify
+    module: scripts.ppw_throughput
+    params:
+      kind: verify
+      bank_dir: /data/jiang/anandvh/senior-design-ai-safety/smoke/20261007_ppw-prep_smoke1/bank/all/bank
+      bank_meta_sha256: 602d2915f5bca2befda707d8f903d61dfb5130c65d50fbdc82ccc2890b13202d
+      classes: null
+      threads: [1]
+      grid:
+        - {mode: lr, N: [1000, 100000], L: [50], n_messages: 5}
+        - {mode: dual, N: [100000], L: [50], n_messages: 2}
+      n_warmup: 1
+      n_true_records: 100
+      seed: 0
+      ppw: {role: recipient}
+      scan: false
+      org: true
+      session_timeout_s: 1800
+      n_boot: 200
+    requirements: {gpus: 0, cpus: 1, mem_gb: 16, nodes: [tars]}
+
+  - name: aggregate
+    module: scripts.ppw_scale_aggregate
+    after: [verify, bench, bench-verify]
+    params:
+      verify_cells: [verify]
+      score_cells: [score-ada, score-gemma]
+      bench_cells: [bench, bench-verify]
+      ppw: {}
+      spec: {N: 100000, statistic: dual, transform: none}
+      tta: [{statistic: lr, N: 100000}, {statistic: dual, N: 100000}]
+      law:
+        reference: {model: qwen25_05b, temperature: 1.0, content_class: prose_long}
+        statistics: [lr]
+        decision: private
+        scan: false
+        factor: 1.5
+      criteria:
+        short_dm: {class: agent_dm, temperature: 0.7, min_params_b: 7, min_rate: 0.9, min_lo: 0.85}
+        integrity: {max_misattributions: 0}
+        serving: {treat: v1_ppw, control: v1_none, min_batch: 32, min_params_b: 7, max_loss_pct: 5.0}
+        latency: {statistics: [text, lr], N: 100000, max_p95_ms: 100}
+        session: {class: session, k: 3, pass_rate: 0.9, fail_rate: 0.5}
+        tool_calls: {class: tool_call_rationale, transform: hermes_args, min_rate: 0.9, min_params_b: 7}
+      recovery_lengths: [25, 50, 100]
+      n_boot: 200
+      seed: 0
+      gates:
+        - {name: processor_parity, decision: ai, statistic: text, classes: [prose_long], min_rate: 1.0}
+        - {name: plain_twins_quiet, decision: ai, statistic: text, classes: [prose_long], watermarked: false, max_rate: 0.0}
+        - {name: no_misattribution, decision: misattribution, max_rate: 0.0}
+    requirements: {gpus: 0, cpus: 2, mem_gb: 16, nodes: [timon]}

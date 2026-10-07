@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 
 import numpy as np
-from scipy.special import expit, gammainc, gammaln
+from scipy.special import expit, gammainc, gammaln, logsumexp
 
 P_HAT_FLOOR = 1e-12
 LR_CLIP = 8.0
@@ -63,13 +63,6 @@ def _vector(values: np.ndarray, name: str) -> np.ndarray:
     if np.isnan(arr).any():
         raise ValueError(f"{name} contains NaN")
     return arr
-
-
-def _logsumexp(x: np.ndarray) -> float:
-    top = float(x.max())
-    if top == -math.inf:
-        return top
-    return top + math.log(float(np.exp(x - top).sum()))
 
 
 def _chernoff_min(
@@ -140,7 +133,7 @@ def log_gamma_sf_int(y: float, n: int) -> float:
     if math.isinf(y):
         return -math.inf
     k = np.arange(n, dtype=np.float64)
-    lse = _logsumexp(k * math.log(y) - gammaln(k + 1.0))
+    lse = float(logsumexp(k * math.log(y) - gammaln(k + 1.0)))
     return min(0.0, lse - y)
 
 
@@ -504,9 +497,11 @@ def log_p_match(s: float, pi: np.ndarray, w: np.ndarray) -> float:
     -lam s + sum_t log(1 - pi_t + pi_t e^{lam w_t}) is evaluated as
     lam (W_max - s) + sum_t [log pi_t + softplus(log1p(-pi_t)
     - lam w_t - log pi_t)], never forming e^{lam w}. Returns 0 at or
-    below the null mean, the exact sum_t log pi_t at s = W_max (relative
-    tolerance 1e-12), and -inf above W_max. Slots with w_t = 0 are
-    skipped.
+    below the null mean, the exact sum_t log pi_t when s exceeds
+    W_max - min_t w_t by more than the rounding tolerance (1e-12
+    relative; no single miss reaches s), and -inf above W_max. Inside
+    that tolerance, s is lowered to W_max - min_t w_t (conservative).
+    Slots with w_t = 0 are skipped.
 
     Args:
         s: Observed weighted match score on the tested slots.
@@ -540,11 +535,13 @@ def log_p_match(s: float, pi: np.ndarray, w: np.ndarray) -> float:
     if s > w_max + tol:
         return -math.inf
     log_pi = np.log(p)
-    if s >= w_max - tol:
+    gap = w_max - s
+    w_min = float(ww.min()) if ww.size else math.inf
+    if gap < w_min - tol:
         return float(log_pi.sum())
+    gap = max(gap, w_min)
     with np.errstate(divide="ignore"):
         log_1m = np.log1p(-p)
-    gap = w_max - s
 
     def derivs(lam: float) -> tuple[float, float]:
         v = log_1m - lam * ww - log_pi
@@ -594,7 +591,7 @@ def log_bonferroni(log_p: float, factor: float) -> float:
             finite.
     """
     lp = _log_p(log_p, "log_p")
-    if not factor >= 1 or math.isinf(factor):
+    if not factor >= 1 or (not isinstance(factor, int) and math.isinf(factor)):
         raise ValueError(f"factor must be finite and >= 1, got {factor}")
     return min(0.0, math.log(factor) + lp)
 
@@ -625,7 +622,7 @@ def log_union_bound(log_p: np.ndarray, counts: np.ndarray) -> float:
     keep = n > 0.0
     if not keep.any():
         return -math.inf
-    return min(0.0, _logsumexp(np.log(n[keep]) + lp[keep]))
+    return min(0.0, float(logsumexp(np.log(n[keep]) + lp[keep])))
 
 
 def scan_windows(
@@ -636,10 +633,11 @@ def scan_windows(
 ) -> list[tuple[int, int]]:
     """Return the multiscale scan windows over n scored positions (§9.1).
 
-    Lengths L_i = floor(L0 ratio^i) (exact rational arithmetic) while
-    L_i < n; starts 0, s_i, 2 s_i, ... <= n - L_i with
-    s_i = max(1, floor(L_i / stride_frac)), plus the tail start n - L_i
-    when missing. Repeated lengths are scanned once.
+    Lengths L_i = floor(L0 ratio^i) while L_i < n, in exact rational
+    arithmetic with ratio read as its shortest decimal (as
+    `params.share_fractions` reads shares); starts 0, s_i, 2 s_i, ...
+    <= n - L_i with s_i = max(1, floor(L_i / stride_frac)), plus the
+    tail start n - L_i when missing. Repeated lengths are scanned once.
 
     Args:
         n: Number of scored positions.
@@ -662,7 +660,7 @@ def scan_windows(
             f"need L0 >= 1, stride_frac >= 1, ratio > 1; got {L0}, "
             f"{stride_frac}, {ratio}"
         )
-    growth = Fraction(ratio)
+    growth = Fraction(str(ratio))
     exact = Fraction(L0)
     windows: list[tuple[int, int]] = []
     prev = 0

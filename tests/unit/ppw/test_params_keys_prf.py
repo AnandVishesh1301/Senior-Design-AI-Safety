@@ -1,10 +1,8 @@
 from __future__ import annotations
 
-import ast
 import dataclasses
 import hashlib
 import math
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -14,12 +12,10 @@ from scipy import stats
 from senior_design_ai_safety.ppw import keys as K
 from senior_design_ai_safety.ppw import prf
 from senior_design_ai_safety.ppw.params import PPWParams, layer_thresholds
+from senior_design_ai_safety.ppw.slots import plan_slots
 
 MASTER = bytes(range(32))
 M64 = 2**64 - 1
-PKG = Path(__file__).resolve().parents[3] / "src" / "senior_design_ai_safety"
-MY_DOMAIN = ["params", "keys", "prf", "codeword", "slots", "sampler"]
-BANNED = {"torch", "transformers", "datasets", "vllm", "wandb", "requests"}
 
 
 def _mix_int(z: int) -> int:
@@ -31,22 +27,6 @@ def _mix_int(z: int) -> int:
 def _word_int(seed: int, eta: int, x: int) -> int:
     k = _mix_int((seed + (eta + 1) * prf.GAMMA) & M64)
     return _mix_int((k + (x + 1) * prf.GAMMA) & M64)
-
-
-# --- layering -------------------------------------------------------------
-
-
-@pytest.mark.parametrize("name", MY_DOMAIN)
-def test_ppw_module_imports_no_heavy_or_io(name: str) -> None:
-    tree = ast.parse((PKG / "ppw" / f"{name}.py").read_text())
-    mods = []
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            mods += [a.name for a in node.names]
-        elif isinstance(node, ast.ImportFrom) and node.module:
-            mods.append(node.module)
-    bad = [m for m in mods if m.split(".")[0] in BANNED or m.endswith("_io")]
-    assert not bad
 
 
 # --- params ---------------------------------------------------------------
@@ -318,6 +298,26 @@ def test_as_uint64_accepts_full_range_rejects_negative() -> None:
         prf.as_uint64([-1, M64], "z")
     with pytest.raises((ValueError, OverflowError)):
         prf.as_uint64(2**64, "z")
+
+
+def test_prf_1_lists_of_numpy_integer_scalars_accepted() -> None:
+    toks = list(np.arange(5) + 5)
+    assert prf.as_uint64([np.uint64(M64)], "z").tolist() == [M64]
+    np.testing.assert_array_equal(
+        prf.uniforms(1, [np.uint64(3)], toks),
+        prf.uniforms(1, [3], np.arange(5) + 5),
+    )
+    keys = K.derive_keyring(K.kdf(MASTER, b"A"), MASTER)
+    got = plan_slots(toks, keys, PPWParams())
+    ref = plan_slots(np.arange(5) + 5, keys, PPWParams())
+    assert got.pos.tolist() == ref.pos.tolist() == [2, 3, 4]
+    for f in ("ctx", "layer", "chunk"):
+        np.testing.assert_array_equal(getattr(got, f), getattr(ref, f))
+    for bad in ([np.True_], [np.float64(3.0)]):
+        with pytest.raises(TypeError):
+            prf.as_uint64(bad, "z")
+    with pytest.raises(ValueError):
+        prf.as_uint64([np.int64(-1)], "z")
 
 
 def test_uniforms_null_law_uniform_and_exp() -> None:

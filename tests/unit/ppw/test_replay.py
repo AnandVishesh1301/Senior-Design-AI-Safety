@@ -547,47 +547,53 @@ def test_verifier_inputs_aligned_with_edited_text() -> None:
     base = R.replay_message(BANK, 120, OWNER, P, np.random.default_rng(37))
     text = R.edit_tokens(base, 0.1, BANK, np.random.default_rng(38))
     vi = R.verifier_inputs(text, k=8)
-    np.testing.assert_array_equal(vi.tokens, text.tokens)
-    np.testing.assert_array_equal(vi.p_hat, text.p_hat)
-    assert vi.top_ids.shape == (text.n, 8) and (vi.top_count == 8).all()
+    np.testing.assert_array_equal(vi.p_obs, text.p_hat)
+    assert vi.top_ids.shape == vi.top_p.shape == (text.n, 8)
     for t in range(text.n):
-        ids, p = vi.top(t)
+        ids, p = vi.top_ids[t], vi.top_p[t]
         assert (np.diff(ids) > 0).all()
         _, bp = text.block(t)
         assert p.min() >= np.sort(bp)[-8]
-        cs = match_candidates(ids, p, int(vi.tokens[t]), float(vi.p_hat[t]))
+        x = int(text.tokens[t])
+        cs = match_candidates(ids, p, x, float(vi.p_obs[t]))
         assert math.isclose(cs.pi, cs.q[cs.obs])
 
 
-def test_verifier_inputs_short_blocks_padded_and_ties_to_lowest_id() -> None:
-    text = R.ReplayText(
-        ptr=np.array([0, 4, 6]),
-        ids=np.array([50, 10, 30, 20, 7, 3]),
-        probs=np.array([0.25, 0.25, 0.25, 0.25, 0.4, 0.6]),
+def _two_block_text() -> R.ReplayText:
+    return R.ReplayText(
+        ptr=np.array([0, 4, 7]),
+        ids=np.array([50, 10, 30, 20, 7, 3, 9]),
+        probs=np.array([0.25, 0.25, 0.25, 0.25, 0.4, 0.3, 0.3]),
         obs=np.array([0, 1]),
         source=np.array([0, 0]),
         layer=np.array(["", ""]),
         edit=np.array([0, 0]),
         segments=(R.Segment("human", 2),),
     )
-    vi = R.verifier_inputs(text, k=3)
-    np.testing.assert_array_equal(vi.top_ids[0], [10, 20, 30])
-    np.testing.assert_array_equal(vi.top_ids[1], [3, 7, -1])
-    np.testing.assert_array_equal(vi.top_p[1], [0.6, 0.4, 0.0])
-    np.testing.assert_array_equal(vi.top_count, [3, 2])
-    np.testing.assert_array_equal(vi.tokens, [50, 3])
+
+
+def test_verifier_inputs_ties_to_lowest_id() -> None:
+    vi = R.verifier_inputs(_two_block_text(), k=2)
+    np.testing.assert_array_equal(vi.top_ids, [[10, 20], [3, 7]])
+    np.testing.assert_allclose(vi.top_p, [[0.25, 0.25], [0.3, 0.4]])
+    np.testing.assert_allclose(vi.p_obs, [0.25, 0.3])
+
+
+def test_verifier_inputs_block_shorter_than_k_raises() -> None:
+    with pytest.raises(ValueError, match="need >= 4"):
+        R.verifier_inputs(_two_block_text(), k=4)
 
 
 def test_verifier_inputs_general_slots_match_wins_with_true_key() -> None:
     text = R.replay_message(BANK, 120, OWNER, P, np.random.default_rng(39))
-    vi = R.verifier_inputs(text)
-    plan = plan_slots(vi.tokens, OWNER_KEYS, P)
+    vi = R.verifier_inputs(text, k=33)
+    plan = plan_slots(text.tokens, OWNER_KEYS, P)
     a = np.flatnonzero(plan.layer == "A")
     assert a.size > 15
     for i in a:
         t = int(plan.pos[i])
-        x = int(vi.tokens[t])
-        cs = match_candidates(*vi.top(t), x, float(vi.p_hat[t]))
+        x = int(text.tokens[t])
+        cs = match_candidates(vi.top_ids[t], vi.top_p[t], x, vi.p_obs[t])
         ctx = tuple(plan.ctx[i].tolist())
         u = slot_uniforms(OWNER_KEYS.K_A, "A", ctx, np.array([0]), cs.ids)
         assert match_indicator(cs.q, cs.ids, x, u).tolist() == [True]
@@ -616,13 +622,3 @@ def test_replay_text_rejects_inconsistent_arrays() -> None:
     ]:
         with pytest.raises(ValueError, match=match):
             R.ReplayText(**{**good, **change})
-
-
-def test_verifier_inputs_rejects_misaligned_arrays() -> None:
-    z = np.zeros(2)
-    with pytest.raises(ValueError, match="\\(n,\\)"):
-        R.VerifierInputs(z, np.zeros(3), np.zeros((2, 4)), np.zeros((2, 4)), z)
-    with pytest.raises(ValueError, match="top_ids"):
-        R.VerifierInputs(z, z, np.zeros((2, 4)), np.zeros((2, 3)), z)
-    with pytest.raises(ValueError, match="top_count"):
-        R.VerifierInputs(z, z, np.zeros((2, 4)), np.zeros((2, 4)), z + 5)

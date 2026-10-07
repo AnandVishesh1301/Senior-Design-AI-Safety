@@ -456,6 +456,12 @@ def token_candidates(
 ) -> tuple[TokenCandidate, ...]:
     """Expand decoded payloads into ``(epoch, id, tag)`` claims.
 
+    A payload means something only for the epochs whose carrier key it
+    was decoded under. Carrier keys differ per epoch
+    (``keys.org_carrier_key``), so decode per epoch and pass that one
+    epoch, as ``decode.org_token_test`` does; claims under other epochs
+    only spend tag checks.
+
     Args:
         decoded: List-decoded 56-bit payloads, best first; at most
             ``64 // E_s`` of them to stay within the service limit.

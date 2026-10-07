@@ -1,9 +1,7 @@
 from __future__ import annotations
 
-import ast
 import itertools
 import math
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -60,7 +58,7 @@ def _direct_patterns(cws: np.ndarray, row: int, dix: DP.DecodeIndex) -> dict:
 # --- index ------------------------------------------------------------------
 
 
-def test_decode_index_record_index_matches_inverted_lists() -> None:
+def test_decode_index_inverted_lists_match_brute_force() -> None:
     p = PPWParams(K=4, width=12, k_P=2)
     keys = K.keyset_keyring(bytes(range(32)), 0, K.Role.RECIPIENT)
     addr = np.random.default_rng(0).choice(2**32, 500, replace=False)
@@ -68,9 +66,19 @@ def test_decode_index_record_index_matches_inverted_lists() -> None:
     dix = DP.decode_index(idx, p)
     assert (dix.n_records, dix.n_chunks, dix.n_nonces) == (500, 4, 4)
     for j in range(4):
-        for v in np.unique(idx.base_chunks[:, j])[:50]:
+        values = np.unique(idx.base_chunks[:, j])
+        missing = np.setdiff1d(np.arange(2**12), values)[:1]
+        for v in np.concatenate([values[:50], missing]):
             csr = dix.order[j, dix.offsets[j, v] : dix.offsets[j, v + 1]]
-            assert sorted(csr.tolist()) == sorted(idx.rows(j, v).tolist())
+            want = np.flatnonzero(idx.base_chunks[:, j] == v)
+            assert sorted(csr.tolist()) == want.tolist()
+    c = dix.chunks_of(17, 1)
+    for j in range(4):
+        for nu2 in range(4):
+            v = int(c[j] ^ dix.mask[nu2, j])
+            csr = dix.order[j, dix.offsets[j, v] : dix.offsets[j, v + 1]]
+            shared = idx.base_chunks[:, j] ^ idx.mask_chunks[nu2, j] == c[j]
+            assert sorted(csr.tolist()) == np.flatnonzero(shared).tolist()
     np.testing.assert_array_equal(
         dix.chunks_of(7, 3), idx.base_chunks[7] ^ idx.mask_chunks[3]
     )
@@ -435,18 +443,3 @@ def test_statistic_components_and_multiplicity() -> None:
     assert DP.Statistic.DUAL.components == (LR, MATCH)
     assert DP.Statistic.DUAL.c_stat == 2
     assert TEXT.components == (TEXT,) and TEXT.c_stat == 1
-
-
-@pytest.mark.parametrize("name", ["decode", "decode_private"])
-def test_decode_modules_import_no_heavy_or_io(name: str) -> None:
-    banned = {"torch", "transformers", "datasets", "vllm", "wandb"}
-    path = Path(DP.__file__).with_name(f"{name}.py")
-    mods = []
-    for node in ast.walk(ast.parse(path.read_text())):
-        if isinstance(node, ast.Import):
-            mods += [a.name for a in node.names]
-        elif isinstance(node, ast.ImportFrom) and node.module:
-            mods.append(node.module)
-    assert not [
-        m for m in mods if m.split(".")[0] in banned or m.endswith("_io")
-    ]

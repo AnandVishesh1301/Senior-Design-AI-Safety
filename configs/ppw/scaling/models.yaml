@@ -1,0 +1,217 @@
+# PPW scaling ladder: vLLM 0.30.0 offline generation settings per model, v1.
+# Read by ppw_scale_data_io.load_scale_models(); every entry points at `base_key` in
+# configs/ppw/models.yaml (vocabulary sizes, EOS ids, chat prefix, template kwargs) and its
+# hub_id / revision must equal the base entry (checked; a mismatch raises).
+#
+# Sources: workspace notes 20261006_scaling_latency.md §4.1 (ladder, priorities),
+# 20261006_models_data_wandb.md §2.1-2.4 (full SHAs, sizes, template quirks),
+# 20261006_research_critic.md B7 (memory budgets: Ada <= 38 GiB per GPU, timon GPU 7 <= 30;
+# A100 ~60; 32B TP=2 on the tars NVLink pair 2-3 at <= 60 per GPU; 14B on tars).
+# gpu_mem_gb values are [estimate]: weights + KV for max_num_seqs x max_model_len headroom +
+# ~2 GiB for the PPW processor scratch (not counted by vLLM's profiler, engineering notes
+# §1.7); replace them from the S0 memory-probe smoke.
+# Excluded: Qwen2.5-72B (needs TP=4 A100, over budget; predicted via the d-bar law) and
+# thinking-mode Qwen3 (needs answer-span scope in the processor, notes §1.3).
+version: 1
+
+engine:
+  max_model_len: 4096        # longest prompt (tools ~1.5k tokens) + 600 new tokens, sessions
+  max_num_seqs: 64           # bounds the processor's B x V float64 scratch (~1 GB at V=152k)
+  async_scheduling: false    # [novel] safe default until the HF-vs-vLLM golden smoke passes
+
+gpu_classes:
+  ada:
+    gpu_models: [RTX6000-Ada-48GB]
+    name_contains: "RTX 6000 Ada"
+    max_gpu_mem_gb: 38
+  a100:
+    gpu_models: [A100-80GB-PCIe, A100-80GB-SXM4]
+    name_contains: "A100"
+    max_gpu_mem_gb: 60
+
+models:
+  # --- Qwen2.5-Instruct size ladder (one tokenizer) --------------------------------------
+  qwen25_05b:
+    base_key: qwen25_05b
+    hub_id: Qwen/Qwen2.5-0.5B-Instruct
+    revision: 7ae557604adf67be50417f59c2c2f167def9a775
+    dtype: bfloat16           # base entry is float32 for the HF replication; vLLM runs bf16
+    params_b: 0.49
+    gpu_class: ada
+    tensor_parallel: 1
+    gpu_mem_gb: 12
+    system_role: true
+    tool_mode: template
+    priority: must
+  qwen25_15b:
+    base_key: qwen25_15b
+    hub_id: Qwen/Qwen2.5-1.5B-Instruct
+    revision: 989aa7980e4cf806f80c7fef2b1adb7bc71aa306
+    dtype: bfloat16
+    params_b: 1.54
+    gpu_class: ada
+    tensor_parallel: 1
+    gpu_mem_gb: 14
+    system_role: true
+    tool_mode: template
+    priority: must
+  qwen25_3b:
+    base_key: qwen25_3b
+    hub_id: Qwen/Qwen2.5-3B-Instruct
+    revision: aa8e72537993ba99e69dfaafa59ed015b17504d1
+    dtype: bfloat16
+    params_b: 3.09
+    gpu_class: ada
+    tensor_parallel: 1
+    gpu_mem_gb: 18
+    system_role: true
+    tool_mode: template
+    priority: must
+  qwen25_7b:
+    base_key: qwen25_7b
+    hub_id: Qwen/Qwen2.5-7B-Instruct
+    revision: a09a35458c702b33eeacc393d103063234e8bc28
+    dtype: bfloat16
+    params_b: 7.62
+    gpu_class: ada
+    tensor_parallel: 1
+    gpu_mem_gb: 30
+    system_role: true
+    tool_mode: template
+    priority: must
+  qwen25_14b:
+    base_key: qwen25_14b
+    hub_id: Qwen/Qwen2.5-14B-Instruct
+    revision: cf98f3b3bbb457ad9e2bb7baf9a0125b6b88caa8
+    dtype: bfloat16
+    params_b: 14.77
+    gpu_class: a100           # 29.5 GB weights leave ~4 GiB KV at 38 GiB on Ada (critic B7)
+    tensor_parallel: 1
+    gpu_mem_gb: 50
+    system_role: true
+    tool_mode: template
+    priority: must
+  qwen25_32b:
+    base_key: qwen25_32b
+    hub_id: Qwen/Qwen2.5-32B-Instruct
+    revision: 5ede1c97bbab6ce5cda5812749b4c0bdf79b18dd
+    dtype: bfloat16
+    params_b: 32.76
+    gpu_class: a100
+    tensor_parallel: 2        # tars NVLink pair 2-3
+    gpu_mem_gb: 60            # per GPU: 32.8 GB weights + KV
+    system_role: true
+    tool_mode: template
+    priority: must
+
+  # --- ~8B cross-family set ---------------------------------------------------------------
+  qwen3_8b_nothink:
+    base_key: qwen3_8b_nothink
+    hub_id: Qwen/Qwen3-8B
+    revision: b968826d9c46dd6066d109eabc6255188de91218
+    dtype: bfloat16
+    params_b: 8.19
+    gpu_class: ada
+    tensor_parallel: 1
+    gpu_mem_gb: 32
+    system_role: true
+    tool_mode: template
+    priority: must            # first in the grid: gates the MAS PPW arm (critic decision 12)
+  llama31_8b_instruct:
+    base_key: llama31_8b_instruct
+    hub_id: meta-llama/Llama-3.1-8B-Instruct
+    revision: 0e9e39f249a16976918f6564b8830bc894c89659
+    dtype: bfloat16
+    params_b: 8.03
+    gpu_class: ada
+    tensor_parallel: 1
+    gpu_mem_gb: 32
+    system_role: true
+    tool_mode: template       # one tool call per message (template limit)
+    priority: must            # first in the grid with qwen3_8b_nothink
+  mistral7b_instruct_v03:
+    base_key: mistral7b_instruct_v03
+    hub_id: mistralai/Mistral-7B-Instruct-v0.3
+    revision: c170c708c41dac9275d15a8fff4eca08d52bab71
+    dtype: bfloat16
+    params_b: 7.25
+    gpu_class: ada
+    tensor_parallel: 1
+    gpu_mem_gb: 30
+    system_role: true         # template prepends the system text to the last user turn
+    tool_mode: template
+    priority: must
+  gemma2_9b:
+    base_key: gemma2_9b
+    hub_id: google/gemma-2-9b-it
+    revision: 11c9b309abf73637e4b6f9a3fa1e92e615547819
+    dtype: bfloat16
+    params_b: 9.24
+    gpu_class: ada
+    tensor_parallel: 1
+    gpu_mem_gb: 36            # 18.5 GB weights; KV 336 KiB/token
+    system_role: false        # no system role: folded into the first user turn
+    tool_mode: prompt_json    # no tool template: tools in the prompt (recipe confound, SV3)
+    priority: must
+
+  # --- nice-to-have ----------------------------------------------------------------------
+  gemma2_2b:
+    base_key: gemma2_2b
+    hub_id: google/gemma-2-2b-it
+    revision: 299a8560bedf22ed1c72a8a11e7dce4a7f9f51f8
+    dtype: bfloat16           # base entry is float32 for the HF replication; vLLM runs bf16
+    params_b: 2.61
+    gpu_class: ada
+    tensor_parallel: 1
+    gpu_mem_gb: 16
+    system_role: false
+    tool_mode: prompt_json
+    priority: nice
+  gemma2_27b:
+    base_key: gemma2_27b
+    hub_id: google/gemma-2-27b-it
+    revision: aaf20e6b9f4c0fcf043f6fb2a2068419086d77b0
+    dtype: bfloat16
+    params_b: 27.23
+    gpu_class: a100
+    tensor_parallel: 2        # 54.5 GB weights leave too little KV on one A100 at 60 GiB
+    gpu_mem_gb: 50
+    system_role: false
+    tool_mode: prompt_json
+    priority: nice
+  qwen3_4b_nothink:
+    base_key: qwen3_4b_nothink
+    hub_id: Qwen/Qwen3-4B
+    revision: 1cfa9a7208912126459214e8b04321603b3df60c
+    dtype: bfloat16
+    params_b: 4.02
+    gpu_class: ada
+    tensor_parallel: 1
+    gpu_mem_gb: 20
+    system_role: true
+    tool_mode: template
+    priority: nice
+  qwen3_14b_nothink:
+    base_key: qwen3_14b_nothink
+    hub_id: Qwen/Qwen3-14B
+    revision: 40c069824f4251a91eefaf281ebe4c544efd3e18
+    dtype: bfloat16
+    params_b: 14.77
+    gpu_class: a100
+    tensor_parallel: 1
+    gpu_mem_gb: 50
+    system_role: true
+    tool_mode: template
+    priority: nice
+  qwen3_32b_nothink:
+    base_key: qwen3_32b_nothink
+    hub_id: Qwen/Qwen3-32B
+    revision: 9216db5781bf21249d130ec9da846c4624c16137
+    dtype: bfloat16
+    params_b: 32.76
+    gpu_class: a100
+    tensor_parallel: 2
+    gpu_mem_gb: 60
+    system_role: true
+    tool_mode: template
+    priority: nice

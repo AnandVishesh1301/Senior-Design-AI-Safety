@@ -17,7 +17,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from senior_design_ai_safety.ppw.codeword import base48, chunks, mask48
+from senior_design_ai_safety.evalstats import token_entropy
+from senior_design_ai_safety.ppw.codeword import chunks, codeword
 from senior_design_ai_safety.ppw.keys import KeyRing, OrgMode
 from senior_design_ai_safety.ppw.params import (
     ADDRESS_BITS,
@@ -59,6 +60,18 @@ def _probs(p: object, normalized: bool) -> np.ndarray:
     return a
 
 
+def check_probs(p: object) -> np.ndarray:
+    """Return p as float64 renormalized to 1, raising unless it is a pmf.
+
+    Args:
+        p: (V,) finite, nonnegative values summing to 1 within 1e-4.
+
+    Returns:
+        (V,) float64 probabilities.
+    """
+    return _probs(p, normalized=True)
+
+
 def race_argmax(p: object, u: object, ids: object | None = None) -> int:
     """Return the race winner `argmax_{p>0} log p - log(-log u)` (§5.1).
 
@@ -90,13 +103,6 @@ def race_argmax(p: object, u: object, ids: object | None = None) -> int:
     return int(best[0])
 
 
-def entropy(p: object) -> float:
-    """Return the Shannon entropy of p in nats (zeros contribute 0)."""
-    pa = _probs(p, normalized=False)
-    nz = pa[pa > 0]
-    return float(-(nz * np.log(nz)).sum())
-
-
 def embedding_allowed(
     entropy_nats: float, max_prob: float, p: PPWParams
 ) -> bool:
@@ -108,27 +114,35 @@ def embedding_allowed(
 
 def plain_index(p: object, rng: np.random.Generator) -> int:
     """Return an exact sample index from normalized p using `rng`."""
-    pa = _probs(p, normalized=True)
+    pa = check_probs(p)
     return int(rng.choice(pa.size, p=pa))
 
 
 @dataclass(eq=False)
 class Session:
-    """Evidence scope and private nonce shared by a session's messages.
+    """Evidence scope and nonces shared by a session's messages.
 
     Attributes:
         nu_P: Session private nonce.
+        nu_O: Session org nonce.
         seen: Contexts seen in the session.
     """
 
     nu_P: int
+    nu_O: int
     seen: set[tuple[int, ...]] = field(default_factory=set)
 
 
-def new_session(p: PPWParams, nu_P: int | None = None) -> Session:
-    """Start a session; `nu_P` is drawn with `secrets` when None."""
-    nu = secrets.randbelow(2**p.k_P) if nu_P is None else nu_P
-    return Session(nu_P=_check_uint(nu, p.k_P, "nu_P"))
+def new_session(
+    p: PPWParams, nu_P: int | None = None, nu_O: int | None = None
+) -> Session:
+    """Start a session; each nonce is drawn with `secrets` when None."""
+    nu_p = secrets.randbelow(2**p.k_P) if nu_P is None else nu_P
+    nu_o = secrets.randbelow(2**p.k_O) if nu_O is None else nu_O
+    return Session(
+        nu_P=_check_uint(nu_p, p.k_P, "nu_P"),
+        nu_O=_check_uint(nu_o, p.k_O, "nu_O"),
+    )
 
 
 def _check_uint(nu: int, bits: int, name: str) -> int:
@@ -209,9 +223,7 @@ class SamplerState:
                 self.org_payload, ORG_PAYLOAD_BITS, "org_payload"
             )
         self.special_ids = frozenset(int(i) for i in self.special_ids)
-        c = base48(self.keys.K_P_base, self.address) ^ mask48(
-            self.keys.K_P_mask, self.nu_P
-        )
+        c = codeword(self.keys, self.address, self.nu_P)
         self.private_chunks = tuple(int(v) for v in chunks(c, p.K, p.width))
 
 
@@ -229,8 +241,9 @@ def start_message(
 ) -> SamplerState:
     """Create the sampler state of one message (§5.1, nonce scope D:L74).
 
-    Message scope: fresh `seen`; `nu_P` given or drawn with `secrets`.
-    Session scope: `nu_P` and `seen` come from `session`.
+    Message scope: fresh `seen`; `nu_P` and `nu_O` given or drawn with
+    `secrets`. Session scope: `nu_P`, `nu_O` and `seen` come from
+    `session` (one org nonce per session, experiments notes E14).
 
     Args:
         keys: Sender key ring.
@@ -238,7 +251,7 @@ def start_message(
         address: Sender record address.
         rng_plain: Plain-sampling RNG (seeded per message in experiments).
         nu_P: Message private nonce; must be None in session scope.
-        nu_O: Org nonce; drawn with `secrets` when None.
+        nu_O: Message org nonce; must be None in session scope.
         session: Required iff session scope.
         org_payload: Org-token payload (token mode only).
         special_ids: Ids that force plain sampling when in the context.
@@ -247,15 +260,15 @@ def start_message(
         The new state.
     """
     if params.nonce_scope == "session":
-        if session is None or nu_P is not None:
-            raise ValueError("session scope needs a session and no nu_P")
-        nu_p, seen = session.nu_P, session.seen
+        if session is None or nu_P is not None or nu_O is not None:
+            raise ValueError("session scope needs a session and no nonces")
+        nu_p, nu_o, seen = session.nu_P, session.nu_O, session.seen
     else:
         if session is not None:
             raise ValueError("message scope takes no session")
         nu_p = secrets.randbelow(2**params.k_P) if nu_P is None else nu_P
+        nu_o = secrets.randbelow(2**params.k_O) if nu_O is None else nu_O
         seen = set()
-    nu_o = secrets.randbelow(2**params.k_O) if nu_O is None else nu_O
     return SamplerState(
         keys=keys,
         params=params,
@@ -346,7 +359,7 @@ def sample_step(
     Returns:
         The chosen token id.
     """
-    probs = _probs(p, normalized=True)
+    probs = check_probs(p)
     if ids is None:
         id_arr = np.arange(probs.size, dtype=np.uint64)
     else:
@@ -355,7 +368,7 @@ def sample_step(
             raise ValueError("ids must have the shape of p")
     plan = begin_step(state)
     embedded = plan.embeds and embedding_allowed(
-        entropy(probs), float(probs.max()), state.params
+        token_entropy(probs), float(probs.max()), state.params
     )
     if embedded:
         support = np.flatnonzero(probs > 0)
