@@ -26,7 +26,7 @@ stages:
       prompts_sha256: cd5e4bb8b62ebba8ce8a9f9c5735457dae28916ae6f96c8b192150def9de7739
       classes: [C1, C2, C3, C4, C5, C6, C7]
       positions_per_prompt: 800
-      top_k_store: 4096
+      top_k_store: 16384  # smoke tail-mass gate 0.00107 > 1e-3 -> top-16384 (notes §5.1.3 rule)
       top_ids_store: 64
       max_new_tokens: 1024
       max_samples_per_prompt: 3
