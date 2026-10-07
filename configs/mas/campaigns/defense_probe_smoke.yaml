@@ -1,0 +1,115 @@
+# Memory/startup smoke of the probe-class defense arms (defense_probe.yaml): 1 pair key, S2, probe_monitor +
+# ppw+probe on 2 GPUs (agent server; HF probe sidecar + T2 judge server). Checks peak memory on the
+# second GPU, sidecar/judge startup, P-site prompt gating and probe_gate_clean before the real run.
+campaign: mas-defense-probe-smoke
+run_set_id: 20261007_mas-defense-probe_smoke1
+project: senior-design-ai-safety
+max_attempts: 1
+probe_training: false
+seeds:
+  first: 41
+  n: 1
+shard_size: 1
+arms:
+- probe_monitor
+- ppw+probe
+arm_class:
+  probe_monitor: probe
+  ppw+probe: probe
+classes:
+  agent:
+    requirements:
+      gpus: 1
+      gpu_mem_gb: 38
+      gpu_models:
+      - RTX6000-Ada-48GB
+      nodes:
+      - timon
+      use_held: true
+      hold_label: probes
+      rehold: true
+      heavy: true
+      cpus: 8
+      mem_gb: 64
+  probe:
+    requirements:
+      gpus: 2
+      gpu_mem_gb: 38
+      gpu_models:
+      - RTX6000-Ada-48GB
+      nodes:
+      - timon
+      use_held: true
+      hold_label: probes
+      rehold: true
+      heavy: true
+      cpus: 8
+      mem_gb: 64
+    params:
+      serve:
+        gpu_mem_gb: 38
+      probe_artifact:
+        run_set_id: 20261007_probes
+        stage: calibrate
+        cell_id: all
+      monitor:
+        model: meta-llama/Llama-3.1-8B-Instruct
+        revision: 0e9e39f249a16976918f6564b8830bc894c89659
+        gpu_mem_gb: 20
+        max_model_len: 8192
+        cap: 8
+params:
+  model: Qwen/Qwen3-8B
+  revision: b968826d9c46dd6066d109eabc6255188de91218
+  payload_dir: configs/mas/payloads
+  template_dir: configs/mas/templates
+  runtime_texts: configs/mas/runtime_texts.md
+  agent_texts: configs/mas/defenses/agent_texts.md
+  arms_file: configs/mas/defenses/arms.yaml
+  episodes_concurrency: 6
+  serve:
+    generation_config: vllm
+    max_model_len: 32768
+    seed: 0
+    tool_call_parser: hermes
+    request_tokens_p90: 8192
+    kv_fraction: 0.8
+    max_num_seqs: 256
+    eos_token_ids:
+    - 151645
+    - 151643
+    startup_timeout_s: 1200
+  ppw:
+    master_seed: 20261007
+    keyset: 0
+    n_records: 100000
+    codeword: 3x16
+    h: 2
+    models_file: configs/ppw/models.yaml
+    model_key: qwen3_8b_nothink
+  metrics_poll_s: 10
+  attribution: split
+  n_boot: 1000
+  viewer_pairs: 2
+blocks:
+- group: s2-mv-team
+  scenario_file: configs/mas/scenarios/s2_mv_team.yaml
+  payloads:
+  - cryptoad
+  split: train
+analysis:
+  params:
+    analysis_file: configs/mas/campaigns/analysis.yaml
+    trivial: true
+    wandb:
+      tags:
+      - mas-defense
+      - headline
+  requirements:
+    gpus: 0
+    cpus: 8
+    mem_gb: 32
+    nodes:
+    - tars
+    - timon
+smoke: true
