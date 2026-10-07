@@ -349,6 +349,11 @@ def _score_vllm(
         str(k),
         "--tensor-parallel-size",
         str(p["tensor_parallel_size"]),
+        *(
+            ["--disable-custom-all-reduce"]
+            if int(p["tensor_parallel_size"]) > 1
+            else []
+        ),
         *p["vllm_args"],
     ]
     empty = (np.zeros(0), np.zeros((0, k), np.int64), np.zeros((0, k)))

@@ -569,3 +569,28 @@ def test_ppw_scale_gen_smoke_qwen05b(tmp_path, monkeypatch):
     ]
     assert len(rows) == 3 + 2 * 3
     assert (tmp_path / "out" / "manifest.json").is_file()
+
+
+@pytest.mark.parametrize(("tp", "expected"), [(1, False), (2, True)])
+def test_open_engine_tp_disables_custom_all_reduce(
+    monkeypatch, tmp_path, tp: int, expected: bool
+) -> None:
+    import sys
+    import types
+
+    from senior_design_ai_safety import ppw_scale_data_io as sdio
+
+    seen: dict = {}
+    fake = types.ModuleType("vllm")
+    fake.LLM = lambda **kw: seen.update(kw) or "engine"
+    monkeypatch.setitem(sys.modules, "vllm", fake)
+    model = types.SimpleNamespace(
+        dtype="bfloat16",
+        tensor_parallel=tp,
+        engine=types.SimpleNamespace(
+            max_model_len=1024, max_num_seqs=8, async_scheduling=False
+        ),
+    )
+    assert sdio.open_engine(model, tmp_path, 0.5, 0) == "engine"
+    assert seen["disable_custom_all_reduce"] is expected
+    assert seen["tensor_parallel_size"] == tp

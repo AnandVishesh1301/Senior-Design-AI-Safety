@@ -1139,6 +1139,7 @@ def _vllm_session(spec: Mapping[str, Any], arm: ArmSpec) -> dict[str, Any]:
         "tokenizer_revision": entry.revision,
         "dtype": entry.dtype,
         "tensor_parallel_size": spec["tp"],
+        "disable_custom_all_reduce": spec["tp"] > 1,
         "seed": spec["seed"],
         "gpu_memory_utilization": spec["gpu_memory_utilization"],
         "max_model_len": spec["input_len"] + out_len,
