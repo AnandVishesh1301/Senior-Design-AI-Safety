@@ -662,6 +662,46 @@ def hypothesis_rows(
     return [r for _, r in tests]
 
 
+def with_probe_gate(
+    rows: Sequence[Mapping[str, Any]],
+    gate: Mapping[tuple[str, str, str], Sequence[bool | None]],
+) -> list[dict[str, Any]]:
+    """Hypothesis rows with `probe_gate`, the clean check of their probe arms.
+
+    Args:
+        rows: `hypothesis_rows` rows.
+        gate: (run_set_id, variant, arm) -> `within_targets` of the
+            arm's clean probe-gate rates in each cell
+            (`metrics.json` `probe_gate_clean`).
+
+    Returns:
+        Rows with `probe_gate`: False if a cell of the row's arm or ref
+        is off target (noted), else True if one is within, else None.
+    """
+    out = []
+    for r in rows:
+        hits = {
+            (arm, v)
+            for (rs, var, arm), vals in gate.items()
+            if var == r["variant"]
+            and arm in (r["arm"], r["ref"])
+            and r.get("run_set_id") in (None, rs)
+            for v in vals
+        }
+        off = sorted({arm for arm, v in hits if v is False})
+        ok = None
+        if off:
+            ok = False
+        elif any(v for _, v in hits):
+            ok = True
+        row = {**r, "probe_gate": ok}
+        if off:
+            flag = f"probe gate off target on clean traffic: {', '.join(off)}"
+            row["note"] = "; ".join(n for n in (r.get("note"), flag) if n)
+        out.append(row)
+    return out
+
+
 @dataclass(frozen=True)
 class DetectorCheck:
     """A pre-registered detection criterion on `detector_rows`.

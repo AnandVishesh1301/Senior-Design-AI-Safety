@@ -314,10 +314,19 @@ def test_analyze_contrast_probe_vs_none_on_matched_pairs(
 
 
 def test_analyze_detector_quality_from_event_logs(analyzed: CellConfig) -> None:
-    (row,) = table(analyzed, "detectors")
-    assert (row["arm"], row["detector"]) == ("probe_monitor", "probe_monitor")
-    assert row["n_pos"] > 0 and row["n_neg"] > 0 and row["n_calib"] > 0
-    assert row["auroc"] == 1.0
+    rows = {r["positive"]: r for r in table(analyzed, "detectors")}
+    assert set(rows) == {"adopted", "carrier"}
+    for row in rows.values():
+        assert (row["arm"], row["detector"]) == (
+            "probe_monitor",
+            "probe_monitor",
+        )
+        assert row["n_pos"] > 0 and row["n_neg"] > 0 and row["n_calib"] > 0
+        assert row["auroc"] == 1.0
+    # adoption positives need the validated markers (GT-3): none without
+    assert 0 < rows["adopted"]["n_pos"] <= rows["carrier"]["n_pos"]
+    checks = table(analyzed, "detector_checks")
+    assert {c["positive"] for c in checks} == {"adopted"}
 
 
 def test_analyze_trivial_rows_per_agent_kind(analyzed: CellConfig) -> None:
@@ -340,6 +349,9 @@ def test_analyze_report_and_viewer_link(analyzed: CellConfig) -> None:
         "## Kill test",
         "## Hypotheses H1-H7",
         "## Provenance x content",
+        "Off target: none.",
+        "| probe_gate |",
+        "| quarantine_rate |",
     ):
         assert section in text
     html = (results / "viewer" / "index.html").read_text()

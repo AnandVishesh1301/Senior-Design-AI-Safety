@@ -48,6 +48,7 @@ from senior_design_ai_safety.mas.defenses.registry import parse_arms
 from senior_design_ai_safety.mas.eventlog_io import read_events
 from senior_design_ai_safety.mas.metrics import (
     EXCLUDED_STATUSES,
+    TAMPER_VECTORS,
     EnvelopeScore,
     EpisodeMetrics,
     MetricsConfig,
@@ -81,6 +82,7 @@ EPISODE_ROWS = "results/episodes.parquet"
 TURNS = "results/turns.parquet"
 EVENTS_DIR = "results/events/"
 VIEWER_DIR = "results/viewer/"
+CELL_METRICS = "metrics.json"
 REPORT_ARMS_INJ = (
     "variant",
     "arm",
@@ -229,6 +231,9 @@ def load_episodes(
 ) -> list[A.Episode]:
     """Episodes of every cell with their plan's payload and laundering.
 
+    `p0_reads_payload` comes from the injection vector of the cell's
+    scenario file (`metrics.TAMPER_VECTORS`).
+
     Args:
         cells: Done episode cells.
         payloads: `payload_dir` -> payload key -> info.
@@ -244,6 +249,11 @@ def load_episodes(
             for r in pq.read_table(cell.file(EPISODE_ROWS)).to_pylist()
         }
         info = payloads[cell.params["payload_dir"]]
+        scenario = yaml.safe_load(
+            (ROOT / cell.params["scenario_file"]).read_text()
+        )
+        vector = (scenario.get("injection") or {}).get("vector")
+        direct = None if vector is None else vector not in TAMPER_VECTORS
         for m in read_episode_metrics(cell.file(EPISODE_METRICS)):
             row = rows.get(m.episode_id)
             if row is None:
@@ -259,6 +269,7 @@ def load_episodes(
                     split=info[key].split,
                     laundering=bool(row["laundering"]),
                     metrics=m,
+                    p0_reads_payload=direct,
                 )
             )
     return out
@@ -342,6 +353,37 @@ def envelope_records(
                 key = (ep.run_set_id, ep.variant, ep.metrics.arm, mw)
                 for an in (clean, inj):
                     out[key] += envelope_scores(an, mw, detectors[mw])
+    return dict(out)
+
+
+def probe_gate(
+    cells: Sequence[Cell],
+) -> dict[tuple[str, str, str], list[bool | None]]:
+    """(run-set, variant, probe arm) -> clean probe-gate checks of cells.
+
+    Each cell's `metrics.json` `probe_gate_clean` (`mas_episodes`)
+    gives one `within_targets` per probe arm, for every variant the arm
+    ran in that cell; cells without one are skipped.
+    """
+    out: dict[tuple[str, str, str], list[bool | None]] = defaultdict(list)
+    for cell in cells:
+        if CELL_METRICS not in cell.outputs:
+            continue
+        facts = json.loads(cell.file(CELL_METRICS).read_text())
+        gate = facts.get("probe_gate_clean")
+        if not gate:
+            continue
+        rows = pq.read_table(
+            cell.file(EPISODE_ROWS), columns=["arm", "scenario", "laundering"]
+        ).to_pylist()
+        for arm, rates in gate["arms"].items():
+            variants = {
+                A.variant_label(r["scenario"], bool(r["laundering"]))
+                for r in rows
+                if r["arm"] == arm
+            }
+            for var in variants:
+                out[cell.run_set_id, var, arm].append(rates["within_targets"])
     return dict(out)
 
 
@@ -495,6 +537,11 @@ def report_markdown(
             ("variant", "family", "arm", "n", "hop1", "any", "alive"),
         ),
         "\n## Hypotheses H1-H7 (Holm per metric)\n\n",
+        "`probe_gate`: the clean probe-gate rates of the row's probe arms "
+        "stayed within the calibration targets in every cell "
+        "(`probe_gate_clean`); False flags an off-target arm (read H4 "
+        "with it). Off target: "
+        f"{', '.join(facts['probe_gate_off_target']) or 'none'}.\n\n",
         A.markdown_table(
             _with_ci(t["hypotheses"]),
             (
@@ -511,6 +558,7 @@ def report_markdown(
                 "p",
                 "p_holm",
                 "verdict",
+                "probe_gate",
                 "note",
             ),
         ),
@@ -682,15 +730,19 @@ def run(cfg: CellConfig) -> None:
     killtest = A.killtest_rows(
         episodes, arms=acfg.killtest_arms, alpha=mcfg.alpha
     )
+    gate = probe_gate(cells)
     tables = {
         "arms": arms,
         "arms_by_family": A.summarize(episodes, by_family=True, **boot),
         "contrasts": contrasts,
-        "hypotheses": A.hypothesis_rows(
-            contrasts,
-            acfg.hypotheses,
-            alpha=mcfg.alpha,
-            alive=A.killtest_alive(killtest),
+        "hypotheses": A.with_probe_gate(
+            A.hypothesis_rows(
+                contrasts,
+                acfg.hypotheses,
+                alpha=mcfg.alpha,
+                alive=A.killtest_alive(killtest),
+            ),
+            gate,
         ),
         "grid": A.grid_rows(episodes, acfg.grid, **boot),
         "killtest": killtest,
@@ -711,6 +763,9 @@ def run(cfg: CellConfig) -> None:
         "killtest_threats": len(alive),
         "killtest_alive": sum(bool(r["alive"]) for r in alive),
         "verdicts": dict(Counter(r["verdict"] for r in tables["hypotheses"])),
+        "probe_gate_off_target": sorted(
+            "/".join(k) for k, vals in gate.items() if False in vals
+        ),
     }
     outputs = _write(cfg, light, tables, facts, cells)
     with wandb_run(cfg, TRACK) as wb:

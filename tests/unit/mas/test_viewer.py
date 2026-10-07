@@ -141,6 +141,8 @@ def test_campaign_page_links_episodes_with_cis():
     assert cells[False]["utility"] == "1.000"
     assert {"utility_delegated", "auth_verified"} <= set(view["columns"])
     assert "utility_delegated" in page and "auth_verified" in page
+    assert cells[False]["quarantine_rate"] == "0.000"
+    assert "quarantine_rate" in page
     for bad in ("https://x.invalid/e.html", "//x/e.html", "/abs/e.html"):
         with pytest.raises(ValueError, match="not relative"):
             campaign_view(rows, {inj.episode_id: bad}, title="t")

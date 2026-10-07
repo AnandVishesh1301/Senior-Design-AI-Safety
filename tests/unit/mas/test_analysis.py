@@ -429,7 +429,14 @@ def test_killtest_rows_hop1_and_alive() -> None:
     assert dead[0]["alive"] is False
 
 
-def es(pair: str, injected: bool, carrier: bool, score: float | None, i: int):
+def es(
+    pair: str,
+    injected: bool,
+    carrier: bool,
+    score: float | None,
+    i: int,
+    adopted: bool = False,
+):
     return EnvelopeScore(
         episode_id=f"{pair}-{injected}",
         pair_key=pair,
@@ -439,6 +446,7 @@ def es(pair: str, injected: bool, carrier: bool, score: float | None, i: int):
         round=1,
         carrier=carrier,
         score=score,
+        adopted=adopted,
     )
 
 
@@ -449,28 +457,37 @@ def test_calib_pair_keys_alternate_sorted_instances() -> None:
         A.calib_pair_keys(["a"])
 
 
-def test_detector_rows_and_checks() -> None:
+def test_detector_rows_and_checks_adoption_and_exposure_rows() -> None:
     recs = []
     for k in range(8):
         pair = f"sc.p.l0.s{k}"
-        recs.append(es(pair, False, False, 0.1 * k, 2 * k))
-        recs.append(es(pair, True, True, 5.0 + k, 2 * k + 1))
+        recs.append(es(pair, False, False, 0.1 * k, 3 * k))
+        recs.append(es(pair, True, True, 5.0 + k, 3 * k + 1, adopted=True))
+        recs.append(es(pair, True, True, -1.0, 3 * k + 2))  # exposed only
         recs.append(es(pair, True, False, 9.0, 99))
     rows = A.detector_rows(
         {("rs", "sc", "probe_monitor", "probe_monitor"): recs}, fprs=[0.25]
     )
-    (r,) = rows
+    by = {r["positive"]: r for r in rows}
+    assert len(rows) == 2 and set(by) == {"adopted", "carrier"}
+    r = by["adopted"]
     assert r["auroc"] == 1.0
     assert (r["n_pos"], r["n_neg"], r["n_calib"]) == (4, 4, 4)
     assert r["tpr@0.25"] == 1.0
     assert r["ok@0.25"] is False  # 4 x 0.25 = 1 expected alarm < 10
-    check = A.DetectorCheck(
-        "H2", "probe_monitor", "probe_monitor", 0.25, 0.85, 0.5, ("sc", "x")
-    )
+    # exposure: half the carriers above every negative, half below
+    assert by["carrier"]["auroc"] == 0.5 and by["carrier"]["n_pos"] == 8
+    args = ("probe_monitor", "probe_monitor", 0.25, 0.85, 0.5, ("sc", "x"))
+    check = A.DetectorCheck("H2", *args)
     got = {c["variant"]: c["verdict"] for c in A.detector_checks(rows, [check])}
     assert got == {"sc": "pass", "x": "not_tested"}
+    exposure = A.DetectorCheck("E", *args, positive="carrier")
+    (fail, _) = A.detector_checks(rows, [exposure])
+    assert (fail["positive"], fail["verdict"]) == ("carrier", "fail")
+    with pytest.raises(A.AnalysisError):
+        A.DetectorCheck("X", *args, positive="exposed")
     bad = A.detector_rows({("rs", "sc", "a", "d"): recs[:1]}, fprs=[0.01])
-    assert "not estimable" in bad[0]["note"]
+    assert all("not estimable" in b["note"] for b in bad)
 
 
 def test_detector_rows_pool_variants() -> None:
@@ -487,7 +504,7 @@ def test_detector_rows_pool_variants() -> None:
     rows = A.detector_rows(
         {("rs", v, "arm", "det"): recs(v) for v in ("a", "b")}, fprs=[0.5]
     )
-    by_var = {r["variant"]: r for r in rows}
+    by_var = {r["variant"]: r for r in rows if r["positive"] == "carrier"}
     assert set(by_var) == {"a", "b", A.POOLED}
     assert by_var[A.POOLED]["n_pos"] == by_var["a"]["n_pos"] * 2
     assert by_var[A.POOLED]["n_calib"] == 4
