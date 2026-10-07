@@ -1,0 +1,32 @@
+# E13q25: Qwen2.5-0.5B in the tab:models protocol (3x16, dual, generic prefix). Not a draft
+# target: anchors the scaling study on a replication-checked cell (research critic B5, G-A8).
+experiment: E13q25
+table: scaling anchor (critic B5); not a draft target
+regime: real
+codeword: 3x16
+shares: [0.25, 0.25, 0.5]
+k_P: 8
+h: 2
+N: 100000
+keysets: 20
+verifiers: [dual]
+lengths: [100, 200, 300]
+trials_per_cell: 90
+prefixes: [generic]
+models: [qwen25_05b]
+scan: false
+hmm: false
+edits: null
+analyses: [entropy]
+seed: 1325
+notes: Same protocol as E13 with the replication generator.
+generation:
+  models_file: configs/ppw/models.yaml
+  prompts_file: configs/ppw/prompts/ppw_prompts_v1.jsonl
+  prompts_sha256: cd5e4bb8b62ebba8ce8a9f9c5735457dae28916ae6f96c8b192150def9de7739
+  classes: [C1, C2, C3]
+  samples_per_prompt: 3
+  max_new_tokens: 300
+  batch_size: 30
+  arms:
+    ppw: {sampler: ppw}

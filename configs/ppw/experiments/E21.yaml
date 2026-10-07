@@ -1,0 +1,42 @@
+# E21: fixed-key tournament correlation (in-text L344, T66; notes §9 E21).
+experiment: E21
+table: in-text L344 (T66)
+regime: real
+codeword: 3x16            # unused (tournament: fixed 32-bit address, no nonce)
+shares: [0.25, 0.25, 0.5]
+k_P: 8
+h: 2
+N: 100000
+keysets: 20
+verifiers: []             # metrics on token ids: common-prefix length, AUCs
+lengths: [64]
+trials_per_cell: 70       # one pair per prompt
+prefixes: []
+models: [qwen25_05b]
+scan: false
+hmm: false
+edits: null
+analyses: [regeneration]
+tournament: {n_A: 2, n_O: 3, n_P: 20}   # fixed address, no nonce
+seed: 21
+notes: >-
+  Prompt-context skip off as in the early tournament study [unverified]; skip-on arms are the
+  ablation. Targets: same-record prefix 11.4 vs unwatermarked 3.5 tokens; AUC same-record vs
+  other-org .58; cross-user and cross-org vs unwatermarked .46-.50.
+generation:
+  models_file: configs/ppw/models.yaml
+  prompts_file: configs/ppw/prompts/ppw_prompts_v1.jsonl
+  prompts_sha256: cd5e4bb8b62ebba8ce8a9f9c5735457dae28916ae6f96c8b192150def9de7739
+  classes: [C1, C2, C3, C4, C5, C6, C7]
+  samples_per_prompt: 1
+  max_new_tokens: 64
+  batch_size: 35
+  design: pairs
+  arms:
+    same_record_noskip: {sampler: tournament, pair: same_record, prompt_skip: false}
+    other_org_noskip: {sampler: tournament, pair: other_org, prompt_skip: false}
+    cross_user_noskip: {sampler: tournament, pair: cross_user, prompt_skip: false}
+    unwatermarked: {sampler: plain, pair: unwatermarked}
+    same_record_skip: {sampler: tournament, pair: same_record}     # [ablation]
+    other_org_skip: {sampler: tournament, pair: other_org}         # [ablation]
+    cross_user_skip: {sampler: tournament, pair: cross_user}       # [ablation]

@@ -1,0 +1,21 @@
+# E20 exponential tilt, replay part (T60, T61): p'(x) ~ p(x) exp(lam s(x)),
+# s(x) = sum_l (2 g_l(x) - 1) over the 25 default round bits (plan R4, critic decision #7).
+# lam solves the replay perplexity ratio on a separate calibration split: weak 9.19/8.2,
+# default 14.13/8.2 (the draft's oracle-PPL anchors), strong = 2 x default. Detection =
+# the tournament detectors. Qualitative targets only (notes §12).
+experiment: E20
+table: "tab:ablations (tilt)"
+regime: replay
+sampler: tilt
+rounds: [2, 3, 20]
+bank_classes: [C1, C2, C3]
+h: 2
+N: 100000
+keysets: 20
+tilts: [weak, default, strong]
+tilt_targets: {weak: 1.1207, default: 1.7232}
+tilt_strong_factor: 2.0
+calibration: {trials: 100, n: 100}
+lengths: [100, 250]
+trials_per_cell: 200
+seed: 0

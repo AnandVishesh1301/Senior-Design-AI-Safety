@@ -1,0 +1,33 @@
+# E08: real h = 1 vs h = 2, clean (in-text L196, T20; notes §9 E08).
+experiment: E08
+table: in-text L196 (T20)
+regime: real
+codeword: 4x12
+shares: [0.25, 0.25, 0.5]
+k_P: 8
+h: 1
+N: 100000
+keysets: 20
+verifiers: [lr]
+lengths: [200]
+trials_per_cell: 210
+prefixes: [generic]
+models: [qwen25_05b]
+scan: false
+hmm: false
+edits: null
+seed: 8
+notes: >-
+  Compared with the E03 (h = 2) generations at n = 200. Report the scored-position fraction
+  for h = 1 vs h = 2 ("repeated contexts are discarded more often", L196): metrics
+  `scored_fraction` of the realgen cells.
+generation:
+  models_file: configs/ppw/models.yaml
+  prompts_file: configs/ppw/prompts/ppw_prompts_v1.jsonl
+  prompts_sha256: cd5e4bb8b62ebba8ce8a9f9c5735457dae28916ae6f96c8b192150def9de7739
+  classes: [C1, C2, C3]
+  samples_per_prompt: 7
+  max_new_tokens: 200
+  batch_size: 30
+  arms:
+    ppw_h1: {sampler: ppw}

@@ -1,0 +1,19 @@
+# E07 tab:edits (T16-T19): replay mixed token edits, likelihood, C4x12, h in {1, 2}.
+# Protocol: notes §9 E07, §5.1.6 (A8, A9). Each (h, n, trial) text is drawn once and edited at
+# every rate (edit_rate paired; edits independent per rate). n is the pre-edit length.
+experiment: E07
+table: "tab:edits"
+regime: replay
+sampler: ppw
+codeword: 4x12
+shares: [0.25, 0.25, 0.5]
+k_P: 8
+h: [1, 2]
+N: 100000
+keysets: 20
+verifiers: [lr]
+lengths: [100, 150]
+edits: {kind: token, rates: [0.0, 0.05, 0.1, 0.2]}
+trials_per_cell: 200
+seed: 0
+notes: "Also checks the negative claim (q=0.10, n=100, h=2 far below 0.99)."

@@ -1,0 +1,16 @@
+# E24x tournament cross-key nulls (T75): 1,200 replay prose outputs at n = 100 from a
+# same-org other owner (C) and 1,200 from an other-org owner (E), decoded under the
+# recipient owner's key (target: 0 private authentications each). The 8,040-passage human
+# null of E24 is the null stage. Protocol: notes §9 E24.
+experiment: E24x
+table: "tournament null (cross-key)"
+regime: replay
+sampler: tournament
+rounds: [2, 3, 20]
+bank_classes: [C1, C2, C3]
+h: 2
+N: 100000
+keysets: 20
+compositions: [C100, E100]
+trials_per_cell: 1200
+seed: 0

@@ -1,0 +1,19 @@
+# E02 chunk-size comparison (T6, T7): C4x12 vs C3x16, likelihood @75/100 and text-only @100.
+# Protocol: notes §9 E02. A separate run from E01 (own seeds, A44). Paired across codewords
+# on bank rows, relabelings, records and nonces (codeword is a paired axis).
+experiment: E02
+table: "chunk size (T6, T7)"
+regime: replay
+sampler: ppw
+codeword: [4x12, 3x16]
+paired: [codeword]
+shares: [0.25, 0.25, 0.5]
+k_P: 8
+h: 2
+N: 100000
+keysets: 20
+verifiers: [text, lr]
+lengths: [75, 100]
+trials_per_cell: 200
+seed: 0
+notes: "Targets use lr @75/100 and text @100; text @75 is an extra cell."

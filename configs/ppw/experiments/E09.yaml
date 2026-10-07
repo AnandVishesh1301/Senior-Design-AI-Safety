@@ -1,0 +1,28 @@
+# E09: real word-level edits (in-text L196, T21, T22; notes §9 E09, §5.2).
+# No new texts: the E03 generations (`generations: E03`, h = 2, 4x12). Each generated-token
+# prefix (n = 100, 200) is decoded, word-edited (unigrams of the prep run-set's held-out C4
+# shard; stage-independent seed `realeval.edit_seed`), retokenized and verified with the
+# likelihood statistic under the generic prefix. Paired across rates; the unedited text is
+# always a condition and q = 0 (whitespace-only) must reproduce E03.
+experiment: E09
+table: in-text L196 (T21, T22)
+regime: real
+generations: E03
+codeword: 4x12
+shares: [0.25, 0.25, 0.5]
+k_P: 8
+h: 2
+N: 100000
+keysets: 20
+verifiers: [lr]
+lengths: [100, 200]
+trials_per_cell: 210
+prefixes: [generic]
+models: [qwen25_05b]
+scan: false
+hmm: false
+edits: {kind: word, rates: [0.0, 0.05, 0.10]}
+seed: 9
+notes: >-
+  The draft's clean values (.42, .92) and E03's (.43, .97) came from different runs; report
+  both. [ablation, not configured] MarkLLM single-type edits.

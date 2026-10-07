@@ -1,0 +1,54 @@
+# E15 PPW calibration nulls (T44-T50; notes §9 E15, A27-A29, §12.3) and the null criteria.
+# Arms n1-n3 = the draft's human-text null studies N1-N3 on disjoint C4 realnewslike passages
+# of the prep run-set (nullprep study tables; p_hat = Qwen2.5 under the generic prefix, nullscore;
+# top-64 for N3). Every passage is verified under the recipient owner of key set
+# `row mod keysets` (shared-key org R, E = 1, N synthetic records); stage S8 nullverify.
+# [novel] lengths and modes (A28); "invalid private outputs" (A29) = NaN/overflow in a bound,
+# an accepted record outside the DB, or brute force != threshold algorithm on the audit sample.
+# options.null_criteria drives §12.3 in the aggregate stage (ppw/targets.parse_null_spec).
+experiment: E15
+table: "calibration nulls and misattribution tally (L273-275)"
+regime: "null"
+sampler: ppw
+shares: [0.25, 0.25, 0.5]
+k_P: 8
+h: 2
+N: 100000
+keysets: 20
+scan: false
+seed: 0
+arms:
+  - name: n1                 # "initial verifier modes": text-only + likelihood, same passages
+    codeword: 4x12
+    verifiers: [text, lr]
+    lengths: [50, 100, 150, 200, 300]
+    trials_per_cell: 4600
+  - name: n2                 # deep tail
+    codeword: 3x16
+    verifiers: [lr]
+    lengths: [100, 200]
+    trials_per_cell: 31000
+  - name: n3                 # match + dual, 20 key sets x 201
+    codeword: 3x16
+    verifiers: [match, dual]
+    lengths: [100]
+    trials_per_cell: 4020
+options:
+  studies: {n1: N1, n2: N2, n3: N3}   # arm -> nullprep study
+  audit: {n1: 200, n2: 200, n3: 200}  # brute-force audited passages per study (§9 E15)
+  null_criteria:
+    alphas:                           # nominal levels tested per study (§12.3)
+      N1: [0.1, 0.01, 0.001]
+      N2: [0.1, 0.01, 0.001, 0.0001]
+      N3: [0.1, 0.01, 0.001]
+      E24: [0.1, 0.01, 0.001]
+    layers: {ai: ai_logp, org: org_logp, priv: log_B_FA}
+    holm_alpha: 0.01                  # fail if a Holm-adjusted tail p < 0.01
+    tally_experiments: [E01, E02, E07, E10, E11]   # replay decodes (T44, draft 20,592)
+    cross_key_experiments: [E24x]     # cross-key outputs that must never authenticate (T75)
+    draft_tally_n: 20592
+    audit_min: 200
+    audited_studies: [N1, N2, N3]
+notes: >-
+  Zero misattributions over all replay and real decodes with the one-sided 95% bound
+  1 - 0.05^(1/n) (1.455e-4 at n = 20,592; the draft's 1.46e-4 is 3/n).

@@ -1,0 +1,22 @@
+# E10 tab:splice (T23-T30): splices, whole-text vs scan recovery and span authority.
+# Protocol: notes §9 E10 with critic decision #6: HMM over every token, emission
+# max(-log p_hat - a E, -B) (ppw.localize). Likelihood (A16); dual is the ablation.
+# Splice metrics: mode whole = whole-text authority (every token trusted when authenticated,
+# T29); mode scan = HMM-retained tokens of the authenticated scan decision.
+experiment: E10
+table: "tab:splice"
+regime: replay
+sampler: ppw
+codeword: 3x16
+shares: [0.25, 0.25, 0.5]
+k_P: 8
+h: 2
+N: 100000
+keysets: 20
+verifiers: [lr, dual]
+compositions: [O100+E100, E100+O100, O100+C100, O75+H60+O75, O150+F20, F200]
+scan: [whole, scan]
+hmm: true
+trials_per_cell: 200
+seed: 0
+notes: "Owner segments of one text share the owner's nonces (replay.splice)."

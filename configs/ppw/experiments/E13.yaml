@@ -1,0 +1,33 @@
+# E13: entropy across models (tab:models, T41, T42; notes §9 E13).
+experiment: E13
+table: tab:models
+regime: real
+codeword: 3x16            # A15
+shares: [0.25, 0.25, 0.5]
+k_P: 8
+h: 2
+N: 100000
+keysets: 20
+verifiers: [dual]
+lengths: [100, 200, 300]  # report observed retokenized lengths (L259)
+trials_per_cell: 90       # 30 prose prompts x 3 (draft: ~75; report n per column)
+prefixes: [generic]
+models: [gemma2_2b, qwen3_4b_nothink, qwen3_4b_2507]   # -2507 = diagnostic arm (A1), not a target
+scan: false
+hmm: false
+edits: null
+analyses: [entropy]
+seed: 13
+notes: >-
+  Gemma-2 with eager attention (registry). Qwen3 private target is 0 through 300 tokens:
+  report the max private p-value margin. Matched scorer, generic prefix.
+generation:
+  models_file: configs/ppw/models.yaml
+  prompts_file: configs/ppw/prompts/ppw_prompts_v1.jsonl
+  prompts_sha256: cd5e4bb8b62ebba8ce8a9f9c5735457dae28916ae6f96c8b192150def9de7739
+  classes: [C1, C2, C3]
+  samples_per_prompt: 3
+  max_new_tokens: 300
+  batch_size: 30
+  arms:
+    ppw: {sampler: ppw}

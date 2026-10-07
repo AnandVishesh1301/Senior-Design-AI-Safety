@@ -1,0 +1,46 @@
+# E12: regeneration linkability and the prompt-skip bug (in-text L251, T35-T38; notes §9 E12).
+experiment: E12
+table: in-text L251 (T35-T38)
+regime: real
+codeword: 4x12            # [novel] real-Qwen config (A15); does not affect first tokens
+shares: [0.25, 0.25, 0.5]
+k_P: 8
+h: 2
+N: 100000
+keysets: 20
+verifiers: []             # metrics on token ids: first-token agreement, common prefix, AUC (A32)
+lengths: [32]
+trials_per_cell: 70       # one pair per prompt; bug arms 20 key sets x 70 pairs
+prefixes: []
+models: [qwen25_05b]
+scan: false
+hmm: false
+edits: null
+analyses: [regeneration]  # pairs grouped by (trial, condition = arm name)
+seed: 12
+notes: >-
+  Pairs: same_record = same owner and record, independent nonces; other_org = recipient (org
+  R) vs external owner (org X), shared K_A. AUC = Mann-Whitney on common-prefix length,
+  positives (a) or (b) vs negatives (c). Extra diagnostic: P(token h equal | first h equal).
+  Bug arms (prompt skip off, 4 tokens, key set = pair block): the first context is the
+  template suffix; key sets whose `layers[0]` is A must give agreement 1.00 on all 70 pairs,
+  also across orgs.
+generation:
+  models_file: configs/ppw/models.yaml
+  prompts_file: configs/ppw/prompts/ppw_prompts_v1.jsonl
+  prompts_sha256: cd5e4bb8b62ebba8ce8a9f9c5735457dae28916ae6f96c8b192150def9de7739
+  classes: [C1, C2, C3, C4, C5, C6, C7]
+  samples_per_prompt: 1
+  max_new_tokens: 32
+  batch_size: 35
+  design: pairs
+  arms:
+    same_record: {sampler: ppw, pair: same_record}
+    other_org: {sampler: ppw, pair: other_org}
+    unwatermarked: {sampler: plain, pair: unwatermarked}
+    same_record_noskip:
+      {sampler: ppw, pair: same_record, prompt_skip: false, max_new_tokens: 4,
+       samples_per_prompt: 20, keyset_mode: block}
+    other_org_noskip:
+      {sampler: ppw, pair: other_org, prompt_skip: false, max_new_tokens: 4,
+       samples_per_prompt: 20, keyset_mode: block}

@@ -1,0 +1,32 @@
+# E04: 60%-private / 4-bit nonce variant (in-text L174, T14; notes §9 E04).
+experiment: E04
+table: in-text L174 (T14)
+regime: real
+codeword: 4x12            # [assumed] same config as tab:real
+shares: [0.2, 0.2, 0.6]   # draft gives only "60%" (A18)
+k_P: 4                    # search N * 2^4 = 1.6e6 hypotheses
+h: 2
+N: 100000
+keysets: 20
+verifiers: [lr]
+lengths: [100, 150]
+trials_per_cell: 210
+prefixes: [generic]
+models: [qwen25_05b]
+scan: false
+hmm: false
+edits: null
+seed: 4
+notes: >-
+  Also report AI and org rates (the draft only says "at the cost of other layers' evidence")
+  and the empirical nonce-collision rate between messages (expected 1/16).
+generation:
+  models_file: configs/ppw/models.yaml
+  prompts_file: configs/ppw/prompts/ppw_prompts_v1.jsonl
+  prompts_sha256: cd5e4bb8b62ebba8ce8a9f9c5735457dae28916ae6f96c8b192150def9de7739
+  classes: [C1, C2, C3]
+  samples_per_prompt: 7
+  max_new_tokens: 150
+  batch_size: 30
+  arms:
+    ppw60: {sampler: ppw}

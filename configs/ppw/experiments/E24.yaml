@@ -1,0 +1,20 @@
+# E24 tournament null on human text (T73-T74; notes §9 E24): 8,040 disjoint C4 passages at
+# 100 tokens (Qwen2.5 tokenizer; prep nullprep study E24), 20 key sets x 402, verified under the
+# recipient owner (default 2/3/20 rounds, binomial detectors, DB-constrained private decoding,
+# search-corrected N p). Stage S8 nullverify. The 1,200 + 1,200 cross-key outputs are E24x
+# (replay stage).
+experiment: E24
+table: "tournament null, human text (L367)"
+regime: "null"
+sampler: tournament
+rounds: [2, 3, 20]
+h: 2
+N: 100000
+keysets: 20
+verifiers: [binomial_db]
+lengths: [100]
+trials_per_cell: 8040
+seed: 0
+options:
+  studies: {main: E24}
+  audit: {main: 0}       # exhaustive DB argmax: no threshold algorithm to audit

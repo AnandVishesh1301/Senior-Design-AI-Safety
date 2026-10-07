@@ -1,0 +1,34 @@
+# E23w: tournament real word edits (in-text L364, T71; notes §9 E23 "Real word edits").
+# Source texts only; the replay parts of E23 (T69, T70, T72) are the replay agent's E23.
+experiment: E23w
+table: in-text L364 (T71)
+regime: real
+codeword: 3x16            # unused (tournament)
+shares: [0.25, 0.25, 0.5]
+k_P: 8
+h: 2
+N: 100000
+keysets: 20
+verifiers: []             # tournament texts: binomial counts + DB-constrained decoding
+tournament: {n_A: 2, n_O: 3, n_P: 20}
+lengths: [190]
+trials_per_cell: 210
+prefixes: []
+models: [qwen25_05b]
+scan: false
+hmm: false
+edits: {kind: word, rates: [0.0, 0.05, 0.10, 0.20]}   # notes §5.2, applied before retokenizing
+seed: 2301
+notes: >-
+  Cut the first 190 generated tokens, decode, apply word edits (unigrams from the null
+  corpus' held-out shard), retokenize, decode privately (DB-constrained). Paired across rates.
+generation:
+  models_file: configs/ppw/models.yaml
+  prompts_file: configs/ppw/prompts/ppw_prompts_v1.jsonl
+  prompts_sha256: cd5e4bb8b62ebba8ce8a9f9c5735457dae28916ae6f96c8b192150def9de7739
+  classes: [C1, C2, C3]
+  samples_per_prompt: 7
+  max_new_tokens: 190
+  batch_size: 30
+  arms:
+    tourn_default: {sampler: tournament}
