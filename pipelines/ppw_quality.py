@@ -113,6 +113,12 @@ def gen_cells(
     return cells
 
 
+def cuda_index(device: str) -> int:
+    """CUDA ordinal of a device string; bare "cuda" is the first visible GPU."""
+    index = torch.device(device).index
+    return 0 if index is None else index
+
+
 def load_on_budget(entry: ModelEntry, device: str) -> tuple[Any, Any]:
     """Load a pinned model, capped at the job's GPU budget (`LAB_GPU_MEM_GB`).
 
@@ -124,9 +130,10 @@ def load_on_budget(entry: ModelEntry, device: str) -> tuple[Any, Any]:
             raise RuntimeError(f"device {device} requested but no CUDA")
         budget = os.environ.get("LAB_GPU_MEM_GB")
         if budget:
-            total = torch.cuda.get_device_properties(device).total_memory
+            index = cuda_index(device)
+            total = torch.cuda.get_device_properties(index).total_memory
             frac = min(1.0, float(budget) * 2**30 / total)
-            torch.cuda.set_per_process_memory_fraction(frac, device)
+            torch.cuda.set_per_process_memory_fraction(frac, index)
     try:
         return load_model(entry, device)
     except torch.cuda.OutOfMemoryError as err:
