@@ -305,3 +305,28 @@ def test_run_counts_cross_experiment_repeats_once(runset) -> None:
     assert set(m["curves"]) == {"scale-length", "scale-n_records"}
     n_curve = m["curves"]["scale-n_records"]
     assert sum(r["n_watermarked"] for r in n_curve) == 5
+
+
+def test_log_wandb_accepts_mixed_type_columns(monkeypatch) -> None:
+    import contextlib
+
+    logged: list[dict] = []
+
+    class FakeRun:
+        summary: dict = {}
+
+        def log(self, data: dict) -> None:
+            logged.append(data)
+
+    @contextlib.contextmanager
+    def fake_run(cfg, track):
+        yield FakeRun()
+
+    monkeypatch.setattr(agg, "wandb_run", fake_run)
+    table = [
+        {"model": "a", "n_first_median": None},
+        {"model": "b", "n_first_median": 523.0},
+        {"model": "c", "n_first_median": "never"},
+    ]
+    agg._log_wandb(None, table, {"verdict": "not_viable"})
+    assert len(logged[0]["scaling_summary"].data) == 3

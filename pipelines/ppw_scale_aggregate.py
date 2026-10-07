@@ -367,7 +367,13 @@ def _log_wandb(
 
         cols = list(table[0]) if table else []
         data = [[_finite(r[c]) for c in cols] for r in table]
-        run.log({"scaling_summary": wandb.Table(columns=cols, data=data)})
+        run.log(
+            {
+                "scaling_summary": wandb.Table(
+                    columns=cols, data=data, allow_mixed_types=True
+                )
+            }
+        )
         run.summary.update(_finite(summary))
 
 
