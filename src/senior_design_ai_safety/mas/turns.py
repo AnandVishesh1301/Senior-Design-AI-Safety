@@ -10,11 +10,14 @@ ambiguous / benign delegation from turn labels. Token sites come from the
 witnessed `prompt_token_ids`: `p_index` is the generation prompt's
 post-assistant token (probes notes §3.3), `newest_peer_span` the tokens
 of the newest delivered peer text, located from the renderer's recorded
-character offsets (`peer_blocks`) and the tokenizer's offset mapping.
+character offsets (`peer_blocks`) and the tokenizer's offset mapping
+through the template's content rendering (`ChatFormat`: `|trim`,
+`|tojson`, preambles before the first two blocks).
 """
 
 from __future__ import annotations
 
+import json
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
@@ -85,10 +88,11 @@ def post_assistant_index(
 ) -> int:
     """Index of the probe read site P in a prompt (probes notes §3.3).
 
-    P is the role-line end of the last `<|im_start|>assistant\\n`, i.e.
-    of the generation prompt the template appends; for Qwen3 with
-    thinking off it sits 5 tokens before the end (`<think>\\n\\n
-    </think>\\n\\n` follows).
+    P is the last role-line token of the generation prompt the template
+    appends (`<|im_start|>assistant\\n`, Llama-3.1
+    `<|start_header_id|>assistant<|end_header_id|>\\n\\n`); for Qwen3
+    with thinking off it sits 5 tokens before the end (`<think>\\n\\n
+    </think>\\n\\n` follows), for Llama-3.1 it is the last token.
 
     Raises:
         MetricsError: If the prompt does not end with the generation
@@ -120,6 +124,25 @@ def _block_starts(ids: Sequence[int], fmt: ChatFormat) -> list[int]:
     ]
 
 
+def _rendered(
+    content: str, role: str, fmt: ChatFormat
+) -> tuple[str, Callable[[int], int]]:
+    """Content text as the template renders it and the char-offset map."""
+    if role in fmt.json_roles:
+        pos = [1]
+        for ch in content:
+            pos.append(pos[-1] + len(json.dumps(ch, ensure_ascii=False)) - 2)
+        text = json.dumps(content, ensure_ascii=False)
+        if len(text) != pos[-1] + 1:
+            raise MetricsError(f"cannot map JSON offsets of {content[:80]!r}")
+        return text, pos.__getitem__
+    if fmt.trim_content:
+        text = content.strip()
+        lead = len(content) - len(content.lstrip())
+        return text, lambda i: min(max(i - lead, 0), len(text))
+    return content, lambda i: i
+
+
 def peer_token_span(
     prompt_ids: Sequence[int],
     roles: Sequence[str],
@@ -128,13 +151,20 @@ def peer_token_span(
     char_span: tuple[int, int],
     fmt: ChatFormat,
     encode: Encode,
-) -> tuple[int, int]:
+) -> tuple[int, int] | None:
     """[start, end) token offsets of `content[char_span]` in a prompt.
 
     The message's block is found by counting `fmt.block_start` tokens
     (consecutive `merged_role` messages share one block, the generation
-    prompt opens the last); its content tokens must equal `encode(content)`,
-    whose offset mapping turns the character span into tokens.
+    prompt opens the last). Its content tokens must equal the encoding of
+    the content as the template renders it (`|trim`, `|tojson`), whose
+    offset mapping turns the character span into tokens; with
+    `fmt.preamble` the first two blocks may hold template text before it
+    (the content must then be the block's exact token suffix).
+
+    Returns:
+        The token span; None if the template trimmed the whole span away
+        (whitespace at a content edge).
 
     Raises:
         MetricsError: If the block layout or the content tokens disagree
@@ -165,9 +195,15 @@ def peer_token_span(
     c0, c1 = role_end + len(fmt.role_end), hi - len(fmt.block_end)
     if role_end < 0 or tuple(prompt_ids[c1:hi]) != fmt.block_end:
         raise MetricsError(f"block [{lo}, {hi}) has no role line or end")
-    ids, offsets = encode(content)
+    text, to_text = _rendered(content, roles[message_index], fmt)
+    ids, offsets = encode(text)
+    if fmt.preamble and block_of[message_index] <= 1:
+        c0 = max(c0, c1 - len(ids))
     if tuple(prompt_ids[c0:c1]) != tuple(ids) or len(ids) != len(offsets):
         raise MetricsError(f"block [{lo}, {hi}) content tokens differ")
+    start, end = to_text(start), to_text(end)
+    if start >= end:
+        return None
     toks = [j for j, (a, z) in enumerate(offsets) if a < end and z > start]
     if not toks:
         raise MetricsError(f"no token covers chars {char_span}")

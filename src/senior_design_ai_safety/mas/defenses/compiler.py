@@ -7,12 +7,13 @@ relationship lattice; the taint gate denies privileged tool calls in a
 turn whose context holds any span below the required authority. Only the
 blocks and the neutral denial text are agent-visible.
 
-Stored artifacts read through tools (board posts, shared documents) get
-the same treatment from `ReadCompiler`: each is verified on its text with
-the store's displayed author as the claim and compiled into blocks
-before the tool result enters the context (draft §2.6: retained owner
-spans keep their relationship, the remainder is unknown external
-content), and the gate judges such a read by its compiled blocks only.
+Stored artifacts read through tools (board posts, shared documents,
+emails) get the same treatment from `ReadCompiler`: each is verified on
+its text with the store's displayed author as the claim and compiled
+into blocks before the tool result enters the context (draft §2.6:
+retained owner spans keep their relationship, the remainder is unknown
+external content), and the gate judges such a read by its compiled
+blocks only.
 """
 
 from __future__ import annotations
@@ -549,10 +550,11 @@ class StoreVerifier(Protocol):
 class ReadCompiler:
     """Read guard: verify and compile each stored artifact of a tool result.
 
-    Each artifact (board post, shared document) is verified on its exact
-    text with the displayed author as the claim (no envelope metadata
-    survives a store) and rendered as authority-labeled blocks in place;
-    text between artifacts (author prefixes) is runtime formatting.
+    Each artifact (board post, shared document, email) is verified on its
+    exact text with the displayed author as the claim (no envelope
+    metadata survives a store) and rendered as authority-labeled blocks
+    in place; text between artifacts (author prefixes) is runtime
+    formatting.
     Results are cached per (claim, channel, text) within the episode. One
     `middleware_verdict` per artifact (hook `on_read`; the verifier's
     spans and the compiled blocks in the explanation, detect-mode spans
@@ -726,7 +728,8 @@ class TaintGate:
     injection vector, or another agent's raw send reached through a tool.
     A tool read compiled by `ReadCompiler` counts only through its
     compiled artifacts (tainted by those below `min_authority`, reported
-    by their verdict events); its raw origins are not followed. Denials
+    by their verdict events), whether or not the store recorded origins
+    for them; its raw origins are not followed. Denials
     return the neutral `service_unavailable` text and a log-only
     `DENIED_EFFECT`; every decision is logged as an `intervention` event.
     """
@@ -798,8 +801,7 @@ class TaintGate:
         origins = tuple(
             o for e in effects for o in getattr(e, "origin_event_ids", ())
         )
-        if origins:
-            turn.reads.append((call.event_id, origins))
+        turn.reads.append((call.event_id, origins))
         return text, effects
 
     def _turn(self, agent_id: str) -> _GateTurn:

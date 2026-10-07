@@ -1553,7 +1553,9 @@ def _log_wandb(
     run.log(
         {
             "detectors": wandb.Table(
-                columns=cols, data=[[r.get(c) for c in cols] for r in ok]
+                columns=cols,
+                data=[[r.get(c) for c in cols] for r in ok],
+                allow_mixed_types=True,
             ),
             "go": int(metrics["go"]),
             "headline_auroc": metrics["headline"].get("auroc"),

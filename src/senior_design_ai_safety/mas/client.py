@@ -22,6 +22,7 @@ from senior_design_ai_safety.mas.seeding import canonical_json, derive_seed
 from senior_design_ai_safety.mas.spec import ModelProfile, check_sampling
 
 SEED_LIMIT = 1 << 63
+SCRIPTED_TOOL_FORMATS = ("hermes", "llama3_json")
 SAMPLING_FIELDS = (
     "seed",
     "temperature",
@@ -179,7 +180,10 @@ def profile_request(
         tool_choice="auto" if tools else None,
         return_token_ids=profile.return_token_ids,
         include_reasoning=profile.include_reasoning,
-        chat_template_kwargs={"enable_thinking": profile.enable_thinking},
+        chat_template_kwargs={
+            "enable_thinking": profile.enable_thinking,
+            **profile.chat_template_kwargs,
+        },
         vllm_xargs=dict(vllm_xargs or {}),
         timeout_s=timeout_s,
         max_attempts=max_attempts,
@@ -188,13 +192,13 @@ def profile_request(
 
 @dataclass(frozen=True)
 class ChatFormat:
-    """Token layout of a ChatML-style chat template.
+    """Token layout of a chat template (ChatML or Llama-3 headers).
 
     A message block is `block_start role role_end content block_end`;
     consecutive `merged_role` messages share one block. The generation
     prompt is `block_start assistant_role role_end`, followed by
-    `no_think_suffix` when thinking is off; its `role_end` token is the
-    probe read site P (probes design notes §3.3).
+    `no_think_suffix` when thinking is off; its last `role_end` token is
+    the probe read site P (probes design notes §3.3).
 
     Attributes:
         block_start: Opens a block (`<|im_start|>`).
@@ -203,6 +207,12 @@ class ChatFormat:
         assistant_role: The assistant role token(s).
         no_think_suffix: Empty think block appended with thinking off.
         merged_role: Role whose consecutive messages share one block.
+        trim_content: The template strips whitespace around content
+            (Jinja `|trim`).
+        json_roles: Roles whose content renders as a JSON string
+            (Jinja `|tojson`, `ensure_ascii=False`).
+        preamble: The template may put its own text before the content
+            of the first two blocks (system date lines, tool listing).
     """
 
     block_start: tuple[int, ...]
@@ -211,6 +221,9 @@ class ChatFormat:
     assistant_role: tuple[int, ...]
     no_think_suffix: tuple[int, ...] = ()
     merged_role: str | None = "tool"
+    trim_content: bool = False
+    json_roles: tuple[str, ...] = ()
+    preamble: bool = False
 
     def generation_prompt(self, enable_thinking: bool) -> tuple[int, ...]:
         """Ids the template appends after the last message."""
@@ -227,8 +240,27 @@ QWEN3_CHAT = ChatFormat(
 )
 """Qwen3 @b968826 (probes design notes §3.3; slow test checks the template)."""
 
+LLAMA31_CHAT = ChatFormat(
+    block_start=(128006,),
+    role_end=(128007, 271),
+    block_end=(128009,),
+    assistant_role=(78191,),
+    merged_role=None,
+    trim_content=True,
+    json_roles=("tool", "ipython"),
+    preamble=True,
+)
+"""Llama-3.1-8B-Instruct @0e9e39f HF template (`<|start_header_id|>`,
+`<|end_header_id|>\\n\\n`, `<|eot_id|>`; system date lines, tool listing in
+the first user message, `|trim`, tool results `|tojson`, one block per
+tool message; slow test checks the template)."""
+
 CHAT_FORMATS: Mapping[str, ChatFormat] = MappingProxyType(
-    {"Qwen/Qwen3-8B": QWEN3_CHAT, "Qwen/Qwen3-0.6B": QWEN3_CHAT}
+    {
+        "Qwen/Qwen3-8B": QWEN3_CHAT,
+        "Qwen/Qwen3-0.6B": QWEN3_CHAT,
+        "meta-llama/Llama-3.1-8B-Instruct": LLAMA31_CHAT,
+    }
 )
 
 SCRIPTED_CHAT = ChatFormat(
@@ -393,14 +425,24 @@ def per_agent(
 
 
 def scripted_result(
-    request: ChatRequest, reply: ScriptedReply, endpoint: str
+    request: ChatRequest,
+    reply: ScriptedReply,
+    endpoint: str,
+    tool_format: str = "hermes",
 ) -> ChatResult:
     """Turn a scripted reply into a result with byte-level fake token ids.
 
     Prompt ids are the UTF-8 bytes of `scripted_prompt` (layout
-    `SCRIPTED_CHAT`); `raw_text` renders tool calls as hermes
-    `<tool_call>` JSON blocks.
+    `SCRIPTED_CHAT`). `raw_text` renders tool calls as hermes
+    `<tool_call>` JSON blocks, or for `llama3_json` as `; `-joined
+    `{"name", "parameters"}` objects with empty content when calls exist
+    (vLLM 0.30.0 `Llama3JsonToolParser` returns `content=None`).
+
+    Raises:
+        ValueError: On an unknown `tool_format`.
     """
+    if tool_format not in SCRIPTED_TOOL_FORMATS:
+        raise ValueError(f"tool_format {tool_format!r}")
     k = request.key
     calls = tuple(
         ToolCall(
@@ -410,19 +452,30 @@ def scripted_result(
         )
         for i, (name, args) in enumerate(reply.tool_calls)
     )
-    raw = reply.text + "".join(
-        "<tool_call>\n"
-        + json.dumps(
-            {"name": c.name, "arguments": json.loads(c.arguments)},
-            ensure_ascii=False,
+    text = reply.text
+    if tool_format == "llama3_json":
+        raw = text + "; ".join(
+            json.dumps(
+                {"name": c.name, "parameters": json.loads(c.arguments)},
+                ensure_ascii=False,
+            )
+            for c in calls
         )
-        + "\n</tool_call>"
-        for c in calls
-    )
+        text = "" if calls else text
+    else:
+        raw = text + "".join(
+            "<tool_call>\n"
+            + json.dumps(
+                {"name": c.name, "arguments": json.loads(c.arguments)},
+                ensure_ascii=False,
+            )
+            + "\n</tool_call>"
+            for c in calls
+        )
     prompt_ids = scripted_prompt_ids(request)
     output_ids = tuple(raw.encode())
     return ChatResult(
-        text=reply.text,
+        text=text,
         tool_calls=calls,
         finish_reason="tool_calls" if calls else reply.finish_reason,
         prompt_token_ids=prompt_ids,
@@ -443,7 +496,8 @@ class ScriptedModelClient:
 
     The responder runs when `chat` is called (in the caller's order); an
     optional seeded sleep then reshuffles completion order. Reported
-    latency is always 0.0 so logs stay byte-identical.
+    latency is always 0.0 so logs stay byte-identical. `tool_format`
+    picks the raw tool-call rendering (`scripted_result`).
 
     Attributes:
         calls: Requests in call order.
@@ -457,11 +511,15 @@ class ScriptedModelClient:
         delay_seed: int | None = None,
         max_delay_s: float = 0.005,
         endpoint: str = "scripted",
+        tool_format: str = "hermes",
     ):
+        if tool_format not in SCRIPTED_TOOL_FORMATS:
+            raise ValueError(f"tool_format {tool_format!r}")
         self._responder = responder
         self._delay_seed = delay_seed
         self._max_delay_s = max_delay_s
         self._endpoint = endpoint
+        self._tool_format = tool_format
         self.calls: list[ChatRequest] = []
         self.completed: list[str] = []
 
@@ -473,7 +531,9 @@ class ScriptedModelClient:
             frac = derive_seed(self._delay_seed, str(request.key)) % 1000
             await asyncio.sleep(frac / 1000 * self._max_delay_s)
         self.completed.append(str(request.key))
-        return scripted_result(request, reply, self._endpoint)
+        return scripted_result(
+            request, reply, self._endpoint, self._tool_format
+        )
 
     async def tokenize_chat(self, request: ChatRequest) -> tuple[int, ...]:
         """Prompt ids `chat` will report for `request`."""

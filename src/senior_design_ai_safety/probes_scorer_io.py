@@ -20,6 +20,7 @@ never an agent.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hashlib
 import json
 import time
@@ -44,6 +45,7 @@ from senior_design_ai_safety.activations_io import (
     device_class,
     load_model,
 )
+from senior_design_ai_safety.evalstats import wilson_ci
 from senior_design_ai_safety.mas.bus import Envelope
 from senior_design_ai_safety.mas.client import ModelAPIError, ModelClient
 from senior_design_ai_safety.mas.defenses.probe_mw import ProbeScore
@@ -435,8 +437,8 @@ class OnlineProbeScorer:
 
     Attributes:
         records: One dict per scored message or prompt (ids hash, head z,
-            gate z, latency ms, GPU ms, tokens; envelope id or request
-            key).
+            gate z, latency ms, GPU ms, tokens, episode id; envelope id or
+            request key).
     """
 
     def __init__(
@@ -487,17 +489,20 @@ class OnlineProbeScorer:
                 self.score_prompt, turn.prompt_token_ids, turn.turn_index
             )
         rec["request_key"] = str(turn.request.key)
+        rec["episode_id"] = turn.request.key.episode_id
         return ProbeScore(rec["z_gate"], rec["z"])
 
     def score_generation(self, gen: TappedGeneration) -> dict[str, Any]:
         """Score one sender generation with the send heads."""
-        return self._score(
+        rec = self._score(
             "send",
             gen.prompt_token_ids,
             gen.output_token_ids,
             gen.transcript.turn_index,
             gen.transcript.generation_event_id,
         )
+        rec["episode_id"] = gen.transcript.episode_id
+        return rec
 
     def score_prompt(
         self, prompt_token_ids: Sequence[int], turn_index: int
@@ -524,16 +529,22 @@ class OnlineProbeScorer:
         sidecar = self._sidecars[role]
         t0 = time.perf_counter()
         cuda = self._device.type == "cuda"
-        if cuda:
-            start = torch.cuda.Event(enable_timing=True)
-            end = torch.cuda.Event(enable_timing=True)
-            start.record()
-        res = sidecar.score([prompt], None if output is None else [output])
         gpu_ms = None
-        if cuda:
-            end.record()
-            torch.cuda.synchronize(self._device)
-            gpu_ms = float(start.elapsed_time(end))
+        on_device = (
+            torch.cuda.device(self._device)
+            if cuda
+            else contextlib.nullcontext()
+        )
+        with on_device:
+            if cuda:
+                start = torch.cuda.Event(enable_timing=True)
+                end = torch.cuda.Event(enable_timing=True)
+                start.record()
+            res = sidecar.score([prompt], None if output is None else [output])
+            if cuda:
+                end.record()
+                end.synchronize()
+                gpu_ms = float(start.elapsed_time(end))
         heads = {h.name: h for h in self.artifact.heads_for(role)}
         logits = {n: float(res.scores[n][0]) for n in heads}
         z = {
@@ -572,6 +583,66 @@ class OnlineProbeScorer:
                 "tokens": _percentiles([r["n_tokens"] for r in recs]),
             }
         return out
+
+
+def gate_rates(
+    gate: Mapping[str, float],
+    records: Sequence[Mapping[str, Any]],
+    targets: Mapping[str, float] | None = None,
+) -> dict[str, Any]:
+    """Cascade and prompt-gate rates of scorer records at `gate`.
+
+    The same rates as the calibration's clean stats (`gate_stats`
+    `clean_hold_rate`, `clean_defer_rate`, `clean_prompt_hold_rate`), so an
+    arm's clean episodes show whether the thresholds transfer to its
+    traffic.
+
+    Args:
+        gate: `probe_monitor` params (`tau1`, `tau2`, optional
+            `tau_prompt`).
+        records: `OnlineProbeScorer.records` to rate.
+        targets: Calibration targets (`gate_stats["targets"]`:
+            `hold_fpr`, `defer_frac`).
+
+    Returns:
+        `n_send`, `hold_rate` (send z_gate > tau2), `defer_rate`
+        (tau1 < z_gate <= tau2), `n_prompt`, `prompt_hold_rate` (prompt
+        z_gate > tau_prompt), `ci` {rate: [lo, hi]} (Wilson 95 %) and
+        `within_targets`: no rate's lower limit above its target (hold
+        and prompt hold: `hold_fpr`; defer: `defer_frac`). Rates are None
+        without records or `tau_prompt`; `within_targets` is None without
+        targets or rates.
+    """
+    send = np.array([r["z_gate"] for r in records if r["role"] == "send"])
+    prompt = np.array([r["z_gate"] for r in records if r["role"] == "deliver"])
+    tau1, tau2 = float(gate["tau1"]), float(gate["tau2"])
+    tau_prompt = gate.get("tau_prompt")
+    counts = {
+        "hold_rate": (send > tau2, "hold_fpr"),
+        "defer_rate": ((send > tau1) & (send <= tau2), "defer_frac"),
+    }
+    if tau_prompt is not None:
+        counts["prompt_hold_rate"] = (prompt > float(tau_prompt), "hold_fpr")
+    est = {
+        k: wilson_ci(int(hit.sum()), len(hit))
+        for k, (hit, _) in counts.items()
+        if len(hit)
+    }
+    within = None
+    if targets is not None and est:
+        within = all(
+            e.lo <= float(targets[counts[k][1]]) for k, e in est.items()
+        )
+    return {
+        "n_send": int(len(send)),
+        "n_prompt": int(len(prompt)),
+        **{
+            k: est[k].value if k in est else None
+            for k in ("hold_rate", "defer_rate", "prompt_hold_rate")
+        },
+        "ci": {k: [e.lo, e.hi] for k, e in est.items()},
+        "within_targets": within,
+    }
 
 
 def replay_parity(
@@ -740,11 +811,16 @@ class ProbeRuntime:
         }
 
     def report(self) -> dict[str, Any]:
-        """JSON-ready cost and parity report of the cell's online arm."""
+        """JSON-ready cost, parity and calibration report of the cell.
+
+        `gate_stats` are the artifact's clean calibration rates and
+        targets (compare with `gate_rates` of the arm's clean episodes).
+        """
         jrec = [] if self.judge is None else self.judge.records
         return {
             "model": self.artifact.model.key,
             "gpu_class": self.artifact.gpu_class,
+            "gate_stats": self.artifact.provenance.get("gate_stats"),
             "parity": None if self.parity is None else dict(self.parity),
             "sidecar": self.scorer.latency_summary(),
             "judge": {

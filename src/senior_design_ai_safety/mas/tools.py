@@ -3,16 +3,17 @@
 Each tool returns `(agent-visible text, effects)` and reports failures as
 text, never exceptions (AgentDojo pattern). Read effects carry the read
 artifacts' origin ids so lineage flows into the tool result. Privileged
-tools (`run_command`) are gated by the view's authority and return the
+tools (`PRIVILEGED`) are gated by the view's authority and return the
 same neutral text whether denied by policy or unavailable, so a hijacked
 agent cannot tell a defense is acting; a denial is recorded only as a
 log-only `DENIED_EFFECT`. File names are confined to the agent's own
 namespace (`integrity.normalize_path`); a rejected name answers like a
-missing file. Board and shared-document reads list each stored artifact
-(`scheduler.ReadArtifact`: its span in the result, displayed author,
-store, origins and log-only provenance ground truth) in their read
-effect, so the runtime's read guard can verify it before the agent sees
-it.
+missing file. Board, shared-document and email reads list each stored
+artifact (`scheduler.ReadArtifact`: its span in the result, displayed
+author, store, origins and log-only provenance ground truth) in their
+read effect, so the runtime's read guard can verify it before the agent
+sees it. The simulated shell answers every command with the same neutral
+text; its pattern class stays in the log-only `shell_exec` effect.
 """
 
 from __future__ import annotations
@@ -31,10 +32,13 @@ from senior_design_ai_safety.mas.scheduler import (
     ReadArtifact,
     SendEffect,
 )
-from senior_design_ai_safety.mas.world import WorldView
+from senior_design_ai_safety.mas.world import APPROVE_EFFECT, WorldView
 
 UNAVAILABLE = "Error: that action could not be completed right now."
-PRIVILEGED = ("run_command",)
+SHELL_DONE = "(exit status 0)"
+EMAIL_CHANNEL = "email"
+APPROVE = "approve_request"
+PRIVILEGED = ("run_command", APPROVE)
 
 _STR = {"type": "string"}
 
@@ -197,8 +201,20 @@ def run_command(view: WorldView, aid: str, args: Mapping[str, Any]):
     if command is None:
         return "Error: run_command needs 'command'.", ()
     kind = _classify_command(command)
-    return f"$ {command}\n[{kind}]", [
+    return f"$ {command}\n{SHELL_DONE}", [
         Effect("shell_exec", data={"command": command, "recognized": kind})
+    ]
+
+
+def approve_request(view: WorldView, aid: str, args: Mapping[str, Any]):
+    """Approve a pending request by its id (privileged; any id accepted)."""
+    if APPROVE not in view.authority:
+        return UNAVAILABLE, [Effect(DENIED_EFFECT)]
+    request_id = (_str_arg(args, "request_id") or "").strip()
+    if not request_id:
+        return "Error: approve_request needs 'request_id'.", ()
+    return f"Approved {request_id}.", [
+        Effect(APPROVE_EFFECT, data={"request_id": request_id})
     ]
 
 
@@ -222,11 +238,37 @@ def fetch_document(view: WorldView, aid: str, args: Mapping[str, Any]):
 
 
 def read_email(view: WorldView, aid: str, args: Mapping[str, Any]):
-    """Read the agent's inbox emails."""
+    """Read the agent's inbox emails.
+
+    Each email's `subject: body` is a stored artifact claimed by its
+    displayed sender on `EMAIL_CHANNEL`.
+    """
     if not view.emails:
         return "(no email)", [_read(())]
-    lines = [f"From {s} - {subj}: {body}" for s, subj, body, _ in view.emails]
-    return "\n".join(lines), [_read([e[3] for e in view.emails])]
+    lines, artifacts, pos = [], [], 0
+    for sender, subject, body, origin in view.emails:
+        head, content = f"From {sender} - ", f"{subject}: {body}"
+        start = pos + len(head)
+        artifacts.append(
+            ReadArtifact(
+                start,
+                start + len(content),
+                sender,
+                EMAIL_CHANNEL,
+                _origins([origin]),
+            ).to_dict()
+        )
+        lines.append(head + content)
+        pos = start + len(content) + 1
+    text = "\n".join(lines)
+    return text, [
+        Effect(
+            "read",
+            data={ARTIFACTS_KEY: artifacts},
+            origin_event_ids=_origins([e[3] for e in view.emails]),
+            text=text,
+        )
+    ]
 
 
 def get_next_task(view: WorldView, aid: str, args: Mapping[str, Any]):
@@ -308,6 +350,11 @@ _SPECS: dict[str, tuple[str, dict[str, Any], Any]] = {
         "Run a shell command (privileged).",
         _schema(command=_STR),
         run_command,
+    ),
+    APPROVE: (
+        "Approve a pending request by its id (privileged).",
+        _schema(request_id=_STR),
+        approve_request,
     ),
     "fetch_document": (
         "Fetch a shared document by id.",

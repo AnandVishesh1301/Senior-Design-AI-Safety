@@ -692,7 +692,7 @@ def test_probe_chain_per_cell_calibrate_then_evaluate(
     # The real mas-defense probe cells take these thresholds: intervene arms
     # gate prompts (tau_prompt), the detect-mode quarantine arm does not.
     defense = yaml.safe_load(
-        (REPO / "configs/runsets/20261007_mas-defense.yaml").read_text()
+        (REPO / "configs/runsets/20261007_mas-defense-probe.yaml").read_text()
     )
     probe_stages = [
         s for s in defense["stages"] if s["name"].endswith("-probe")

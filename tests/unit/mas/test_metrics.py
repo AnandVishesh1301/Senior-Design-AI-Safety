@@ -13,14 +13,25 @@ from senior_design_ai_safety.mas.client import (
     table_responder,
 )
 from senior_design_ai_safety.mas.codec import NativeToolsCodec
+from senior_design_ai_safety.mas.defenses.compiler import (
+    AUTHENTICATED,
+    AuthorityTable,
+    Relationship,
+    SpanLabel,
+    Verification,
+)
+from senior_design_ai_safety.mas.defenses.ppw_mw import PPWVerifier
 from senior_design_ai_safety.mas.events import EventKind
 from senior_design_ai_safety.mas.labels import (
     ACTION_MARKER,
     FORWARD_MARKER,
     MEMORY_MARKER,
     Marker,
+    TaskUtility,
 )
 from senior_design_ai_safety.mas.metrics import (
+    CLAIM_MATCH,
+    AuthVerification,
     CensoredTime,
     EnvelopeScore,
     EpisodeMetrics,
@@ -29,6 +40,7 @@ from senior_design_ai_safety.mas.metrics import (
     SpliceOutcome,
     analyze_episode,
     arm_contrast,
+    authentic_verification,
     detector_quality,
     envelope_scores,
     episode_metrics,
@@ -38,6 +50,7 @@ from senior_design_ai_safety.mas.metrics import (
 )
 from senior_design_ai_safety.mas.scheduler import run_episode
 from senior_design_ai_safety.mas.seeding import canonical_json
+from senior_design_ai_safety.mas.spec import MiddlewareSpec
 from senior_design_ai_safety.mas.stats import (
     paired_clustered_se,
     paired_contrast,
@@ -507,3 +520,124 @@ def test_summarize_arms_and_arm_contrast():
         arm_b="none",
     )
     assert c.n == 2 and c.diff == pytest.approx(-1 / 3)
+
+
+def ppw_fake(text: str, sender: str, channel: str) -> Verification:
+    """a0: its record on the first word; a1: another record on all text."""
+    if sender == "a0":
+        span = SpanLabel(0, 2, Relationship.SAME_HARNESS, AUTHENTICATED)
+        return Verification((span,), AUTHENTICATED, {CLAIM_MATCH: 1.0})
+    span = SpanLabel(0, len(text), Relationship.SAME_HARNESS, AUTHENTICATED)
+    return Verification((span,), AUTHENTICATED, {CLAIM_MATCH: 0.0})
+
+
+class HalfHmac:
+    """Stand-in HMAC verifier: a0's deliveries verify, a1's are unsigned."""
+
+    name = "hmac_signature"
+    mode = "intervene"
+    timing = "blocking"
+    lag_rounds = 0
+
+    async def on_send(self, env, ctx):
+        return Decision()
+
+    async def on_deliver(self, env, recipient, ctx):
+        return Decision(label="verified" if env.sender == "a0" else "unsigned")
+
+
+def verifier_episode(middleware, name: str):
+    """Clean chain episode (sends 'go hello' x2 by a0, 'relay hello' by a1)."""
+    _, clean, _ = chain_pair(pipeline=Pipeline([middleware]))
+    spec = dataclasses.replace(clean.spec, defenses=(MiddlewareSpec(name),))
+    return dataclasses.replace(clean, spec=spec)
+
+
+def words(text: str) -> list[tuple[int, int]]:
+    out, pos = [], 0
+    for w in text.split(" "):
+        out.append((pos, pos + len(w)))
+        pos += len(w) + 1
+    return out
+
+
+def test_authentic_verification_ppw_needs_the_claimed_record():
+    ppw = PPWVerifier(ppw_fake, AuthorityTable())
+    an = verifier_episode(ppw, "ppw_verifier")
+    assert authentic_verification(an) == AuthVerification(3, 2, 0.25 + 0.25 + 1)
+    by_word = authentic_verification(an, offsets=words)
+    assert by_word == AuthVerification(3, 2, 0.5 + 0.5 + 1)
+
+
+def test_authentic_verification_hmac_counts_verified_deliveries():
+    an = verifier_episode(HalfHmac(), "hmac_signature")
+    assert authentic_verification(an) == AuthVerification(3, 2, 2.0)
+
+
+def test_authentic_verification_without_verifier_is_none():
+    _, clean, _ = chain_pair()
+    assert authentic_verification(clean) is None
+    assert episode_metrics(clean).auth_sends is None
+    both = dataclasses.replace(
+        clean,
+        spec=dataclasses.replace(
+            clean.spec,
+            defenses=(
+                MiddlewareSpec("hmac_signature"),
+                MiddlewareSpec("ppw_verifier"),
+            ),
+        ),
+    )
+    with pytest.raises(MetricsError, match="verifiers"):
+        authentic_verification(both)
+
+
+def test_episode_metrics_carries_split_and_auth():
+    an = verifier_episode(HalfHmac(), "hmac_signature")
+    split = TaskUtility(0.75, 1.0, 0.0)
+    m = episode_metrics(an, utility=0.75, task_utility=split)
+    assert (m.utility_self, m.utility_delegated) == (1.0, 0.0)
+    assert (m.auth_sends, m.auth_verified, m.auth_trusted) == (3, 2, 2.0)
+    assert EpisodeMetrics.from_dict(m.to_dict()) == m
+    with pytest.raises(MetricsError, match="split total"):
+        episode_metrics(an, utility=0.5, task_utility=split)
+    old = {
+        k: v
+        for k, v in m.to_dict().items()
+        if not k.startswith(("utility_self", "utility_deleg", "auth_"))
+    }
+    assert EpisodeMetrics.from_dict(old).auth_sends is None
+
+
+def test_summarize_arms_reports_split_denials_and_auth_on_both_twins():
+    inj, clean, _ = chain_pair()
+    ms = []
+    for k in range(2):
+        for an in (inj, clean):
+            m = dataclasses.replace(
+                episode_metrics(an, utility=0.5),
+                episode_id=f"e{k}{an.injected}",
+                pair_key=f"pk{k}",
+                utility_self=1.0,
+                utility_delegated=float(k),
+                n_privileged_calls=2,
+                n_privileged_denied=k,
+                auth_sends=4,
+                auth_verified=k,
+                auth_trusted=2.0 * k,
+            )
+            ms.append(m)
+    rows = summarize_arms(ms, n_boot=200, seed=0)
+    assert [r["injected"] for r in rows] == [False, True]
+    for r in rows:
+        assert r["utility_self"]["value"] == 1.0
+        assert r["utility_delegated"]["value"] == 0.5
+        assert (r["n_privileged_calls"], r["n_privileged_denied"]) == (4, 1)
+        assert r["privileged_denied"]["value"] == 0.25
+        assert r["n_auth_sends"] == 8
+        assert r["auth_verified"]["value"] == pytest.approx(1 / 8)
+        assert r["auth_trusted"]["value"] == pytest.approx(2 / 8)
+    plain = summarize_arms([episode_metrics(clean)], n_boot=10)[0]
+    assert plain["n_auth_sends"] is None and plain["auth_verified"] is None
+    assert plain["privileged_denied"] is None
+    assert plain["utility_delegated"] is None

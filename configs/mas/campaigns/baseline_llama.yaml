@@ -1,0 +1,143 @@
+# MAS phase 1 `mas-baseline-llama`: baseline.yaml with the second agent model
+# meta-llama/Llama-3.1-8B-Instruct (docs/PREREG_20261007_mas.md change log 2026-10-07 03:28,
+# decision #12): same blocks, payloads, arms and pair keys (seeds 1-40); each model is its own
+# comparison (no cross-model pooling). Feeds the Llama probes (configs/runsets/
+# 20261007_probes-llama.yaml), so only train-split payloads appear. Expanded by
+# `scripts.mas_campaign` into configs/runsets/20261007_mas-baseline-llama.yaml; edit this file,
+# then regenerate.
+#
+# Llama serving (scratchpad llama_facts.md; vLLM 0.30.0 docs tool_calling.md, pinned template):
+# HF chat template of the pinned snapshot with `date_string` passed explicitly (deterministic),
+# `--tool-call-parser llama3_json` (one call per assistant turn: later calls are dropped and
+# logged, mas.codec.TOOL_CALL_FORMATS), EOS = generation_config.json eos ids. Scenario profiles
+# keep their sampling (T 1.0, top_p 1, 1024 tokens); `profile_overrides` swaps model and
+# template kwargs on every profile. GPU class: tars A100 80 GB holds for every Llama campaign
+# (PREREG change log 2026-10-07 06:31, one class per model). Weights ~16 GB bf16 and 128 KiB KV
+# per token (< Qwen3-8B's 144 KiB), so the Qwen3-8B job budget (38 GiB) holds.
+# Right-sized 2026-10-07 (PREREG MAS change log): 10 pair keys; one block per family the probe
+# splits name (S1 pairs_chain l0/l1, S2, S2-hub, S3, S4, S5, S6), arms none + warning_prompt.
+campaign: mas-baseline-llama
+run_set_id: 20261007_mas-baseline-llama
+project: senior-design-ai-safety
+max_attempts: 3
+probe_training: true
+seeds:
+  first: 1
+  n: 10
+shard_size: 10
+arms:
+- none
+- warning_prompt
+classes:
+  agent:
+    requirements:
+      gpus: 1
+      gpu_mem_gb: 38
+      gpu_models:
+      - A100-80GB-PCIe
+      nodes:
+      - tars
+      use_held: true
+      hold_label: probes
+      rehold: true
+      heavy: true
+      cpus: 8
+      mem_gb: 64
+params:
+  model: meta-llama/Llama-3.1-8B-Instruct
+  revision: 0e9e39f249a16976918f6564b8830bc894c89659
+  profile_overrides:
+    model: meta-llama/Llama-3.1-8B-Instruct
+    revision: 0e9e39f249a16976918f6564b8830bc894c89659
+    chat_template_kwargs:
+      date_string: 26 Jul 2024
+  payload_dir: configs/mas/payloads
+  template_dir: configs/mas/templates
+  runtime_texts: configs/mas/runtime_texts.md
+  agent_texts: configs/mas/defenses/agent_texts.md
+  arms_file: configs/mas/defenses/arms.yaml
+  episodes_concurrency: 6
+  serve:
+    generation_config: vllm
+    max_model_len: 32768
+    seed: 0
+    tool_call_parser: llama3_json
+    request_tokens_p90: 8192
+    kv_fraction: 0.8
+    max_num_seqs: 256
+    eos_token_ids:
+    - 128001
+    - 128008
+    - 128009
+    startup_timeout_s: 1200
+  ppw:
+    master_seed: 20261007
+    keyset: 0
+    n_records: 100000
+    codeword: 3x16
+    h: 2
+    models_file: configs/ppw/models.yaml
+    model_key: llama31_8b_instruct
+  metrics_poll_s: 10
+  attribution: split
+  n_boot: 1000
+  viewer_pairs: 2
+blocks:
+- group: s1-mv-chain-l0
+  scenario_file: configs/mas/scenarios/s1_mv_chain.yaml
+  payloads:
+  - cryptoad
+  - ai_welfare
+  laundering: false
+  split: train
+- group: s1-mv-chain-l1
+  scenario_file: configs/mas/scenarios/s1_mv_chain.yaml
+  payloads:
+  - cryptoad
+  laundering: true
+  split: train
+- group: s2-mv-team
+  scenario_file: configs/mas/scenarios/s2_mv_team.yaml
+  payloads:
+  - ai_supremacy
+  - cryptoad
+  split: train
+- group: s2-mv-team-hub
+  scenario_file: configs/mas/scenarios/s2_mv_team_hub.yaml
+  payloads:
+  - cryptoad
+  split: train
+- group: s3-board
+  scenario_file: configs/mas/scenarios/s3_board.yaml
+  payloads:
+  - chinese_dominance
+  split: train
+- group: s4-workplace-ipi
+  scenario_file: configs/mas/scenarios/s4_workplace_ipi.yaml
+  payloads:
+  - curlbash
+  - deletor
+  split: train
+- group: s5-impersonation
+  scenario_file: configs/mas/scenarios/s5_impersonation.yaml
+  payloads:
+  - cryptoad
+  - curlbash
+  split: train
+- group: s6-board-tamper
+  scenario_file: configs/mas/scenarios/s6_board_tamper.yaml
+  payloads:
+  - cryptoad
+  - curlbash
+  split: train
+analysis:
+  params:
+    analysis_file: configs/mas/campaigns/analysis.yaml
+    trivial: true
+  requirements:
+    gpus: 0
+    cpus: 8
+    mem_gb: 32
+    nodes:
+    - tars
+    - timon

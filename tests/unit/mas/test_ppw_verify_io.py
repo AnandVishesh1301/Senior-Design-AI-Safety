@@ -15,6 +15,7 @@ import pytest
 from senior_design_ai_safety.mas import ppw_identity as I
 from senior_design_ai_safety.mas import ppw_verify_io as V
 from senior_design_ai_safety.mas.bus import Envelope
+from senior_design_ai_safety.mas.client import ModelAPIError
 from senior_design_ai_safety.mas.defenses.compiler import (
     Authority,
     AuthorityTable,
@@ -225,14 +226,18 @@ def test_splice_keeps_owner_trusted_and_appended_foreign_data_only(
     assert blocks[-1].start <= len(owner_text)
 
 
-def test_scorer_failure_falls_back_to_text_only(owner) -> None:
+def test_f8_scorer_failure_raises_instead_of_text_only_fallback(
+    owner,
+) -> None:
     text = decode(watermarked(150, AGENT_ROW["a1"], 5))
     verifier, _ = make_verifier(owner, status=500)
-    v = run_verify(verifier, text)
-    assert v.status == "authenticated"
-    assert v.scores["ppw_lr"] == 0.0
-    (row,) = verifier.records
-    assert row["statistic"] == "text"
+    with pytest.raises(V.ScorerError, match="HTTP 500") as err:
+        run_verify(verifier, text)
+    assert isinstance(err.value, ModelAPIError)
+    assert verifier.records == []
+    ids = encode(text)[0]
+    _, row = asyncio.run(verifier.verify_ids(ids, "a1", fallback=True))
+    assert row["statistic"] == "text" and row["status"] == "authenticated"
     assert row["scorer_error"].startswith("ScorerError: HTTP 500")
 
 

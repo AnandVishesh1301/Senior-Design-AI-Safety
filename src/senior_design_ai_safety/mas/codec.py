@@ -4,6 +4,9 @@
 `send_message(to, content)` pattern); `text_tags` parses XML-style tags
 with raw-text bodies. Both yield the same `Action` records. Agent-visible
 texts come from a versioned markdown file (`RuntimeTexts.from_markdown`).
+`TOOL_CALL_FORMATS` holds what each vLLM tool-call parser leaves in
+`message.content` when it fails and how many calls its chat template
+replays per assistant turn.
 """
 
 from __future__ import annotations
@@ -12,9 +15,10 @@ import json
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, fields, replace
+from types import MappingProxyType
 from typing import Any, Protocol
 
-from senior_design_ai_safety.mas.client import ChatResult
+from senior_design_ai_safety.mas.client import ChatResult, ToolCall
 from senior_design_ai_safety.mas.seeding import canonical_json
 
 BODY_ARG = "content"
@@ -25,11 +29,15 @@ TAG_TOOLS: Mapping[str, tuple[str, tuple[str, ...]]] = {
     "call": ("", ("tool",)),
 }
 UNPARSED_TOOL_MARKUP = "<tool_call>"
+UNPARSED_ERROR = "tool-call markup left unparsed in content"
 
 _SECTION_RE = re.compile(r"^<!-- section: (\w+) -->[ \t]*$", re.MULTILINE)
 _PLACEHOLDER_RE = re.compile(r"\{(\w+)\}")
 _OPEN_RE = re.compile(r"<(send|post|write_memory|call)\b([^<>]*)>")
 _ATTR_RE = re.compile(r'\s+([a-z_]+)="([^"]*)"')
+_JSON_CALL_HEAD_RE = re.compile(r'\{\s*"name"\s*:')
+_JSON_DECODER = json.JSONDecoder()
+_SPECIAL_RE = re.compile(r"<\|[a-z_]+\|>")
 
 
 def fill_template(template: str, **values: str) -> str:
@@ -151,10 +159,92 @@ class Action:
 
 @dataclass(frozen=True)
 class ParseResult:
-    """Actions and parse errors of one generation."""
+    """Actions and parse errors of one generation.
+
+    Attributes:
+        dropped_calls: Server-parsed calls past the codec's per-turn
+            limit (the tail of `ChatResult.tool_calls`): neither run nor
+            replayed.
+        hidden_text: Agent text around parsed JSON calls that the server
+            left out of `message.content` (`json_calls` formats; special
+            token text removed); "" if none.
+    """
 
     actions: tuple[Action, ...]
     errors: tuple[str, ...] = ()
+    dropped_calls: tuple[ToolCall, ...] = ()
+    hidden_text: str = ""
+
+
+@dataclass(frozen=True)
+class ToolCallFormat:
+    """Output conventions of one vLLM tool-call parser and its template.
+
+    Attributes:
+        markers: Substrings of call markup the parser left in content.
+        json_calls: A `{"name": ...}` object (cut or complete) or a dict
+            with `name` and `parameters`/`arguments` left in content is
+            an unparsed call.
+        max_calls: Calls kept per generation; the template rejects more
+            in the replayed history. None keeps all.
+        content_skips_special: vLLM builds `message.content` with special
+            tokens skipped (no parser override of `skip_special_tokens`).
+    """
+
+    markers: tuple[str, ...]
+    json_calls: bool = False
+    max_calls: int | None = None
+    content_skips_special: bool = False
+
+
+TOOL_CALL_FORMATS: Mapping[str, ToolCallFormat] = MappingProxyType(
+    {
+        "hermes": ToolCallFormat(markers=(UNPARSED_TOOL_MARKUP,)),
+        "llama3_json": ToolCallFormat(
+            markers=("<|python_tag|>",),
+            json_calls=True,
+            max_calls=1,
+            content_skips_special=True,
+        ),
+    }
+)
+"""vLLM 0.30.0 `tool_parsers/hermes_tool_parser.py:67` (keeps special
+tokens) and `llama_tool_parser.py:85-168` (a failed parse returns the whole
+output as content); Llama-3.1-8B-Instruct @0e9e39f template raises "This
+model only supports single tool-calls at once!" (vLLM docs
+tool_calling.md: no parallel calls for Llama 3)."""
+
+
+def json_call_prose(text: str) -> str:
+    """Text outside the JSON objects of `text`; "" if only `;`/whitespace."""
+    parts, pos = [], 0
+    for m in re.finditer(r"\{", text):
+        if m.start() < pos:
+            continue
+        try:
+            _, end = _JSON_DECODER.raw_decode(text, m.start())
+        except ValueError:
+            continue
+        parts.append(text[pos : m.start()])
+        pos = end
+    parts.append(text[pos:])
+    prose = "".join(parts)
+    return prose if prose.strip(" ;\n\t") else ""
+
+
+def has_json_call(text: str) -> bool:
+    """True if `text` holds a JSON tool call (`ToolCallFormat.json_calls`)."""
+    if _JSON_CALL_HEAD_RE.search(text):
+        return True
+    for m in re.finditer(r"\{", text):
+        try:
+            obj, _ = _JSON_DECODER.raw_decode(text, m.start())
+        except ValueError:
+            continue
+        if isinstance(obj, dict) and "name" in obj:
+            if "parameters" in obj or "arguments" in obj:
+                return True
+    return False
 
 
 class ActionCodec(Protocol):
@@ -198,12 +288,22 @@ def _locate(
 
 
 class NativeToolsCodec:
-    """OpenAI tool calls parsed by the server's tool parser."""
+    """OpenAI tool calls parsed by the server's tool parser.
+
+    Attributes:
+        tool_format: Conventions of the server's `--tool-call-parser`.
+    """
 
     name = "native_tools"
 
-    def __init__(self, texts: RuntimeTexts):
+    def __init__(self, texts: RuntimeTexts, tool_call_parser: str = "hermes"):
+        if tool_call_parser not in TOOL_CALL_FORMATS:
+            raise ValueError(
+                f"no tool-call format for parser {tool_call_parser!r}; "
+                f"known {sorted(TOOL_CALL_FORMATS)}"
+            )
         self.texts = texts
+        self.tool_format = TOOL_CALL_FORMATS[tool_call_parser]
 
     def tools_param(self, specs: Sequence[ToolSpec]) -> tuple[dict, ...]:
         """OpenAI `tools` list."""
@@ -224,11 +324,18 @@ class NativeToolsCodec:
         return None
 
     def parse(self, result: ChatResult) -> ParseResult:
-        """Parse `result.tool_calls`; bad JSON gives an errored action."""
+        """Parse `result.tool_calls`; bad JSON gives an errored action.
+
+        Calls past `tool_format.max_calls` are dropped (`dropped_calls`).
+        """
         actions, errors, cursor = [], [], 0
-        if UNPARSED_TOOL_MARKUP in result.text:
-            errors.append("tool-call markup left unparsed in content")
-        for call in result.tool_calls:
+        fmt = self.tool_format
+        if any(m in result.text for m in fmt.markers) or (
+            fmt.json_calls and has_json_call(result.text)
+        ):
+            errors.append(UNPARSED_ERROR)
+        calls = self._kept(result)
+        for call in calls:
             try:
                 args = json.loads(call.arguments)
             except json.JSONDecodeError as err:
@@ -247,21 +354,34 @@ class NativeToolsCodec:
                 cursor = span[1]
                 action = replace(action, char_span=span, span_encoding=enc)
             actions.append(action)
-        return ParseResult(tuple(actions), tuple(errors))
+        hidden = ""
+        if fmt.json_calls and result.tool_calls and result.raw_text:
+            hidden = json_call_prose(_SPECIAL_RE.sub("", result.raw_text))
+        return ParseResult(
+            tuple(actions),
+            tuple(errors),
+            result.tool_calls[len(calls) :],
+            hidden,
+        )
 
     def assistant_message(self, result: ChatResult) -> dict[str, Any]:
-        """Assistant message with `tool_calls` when present."""
+        """Assistant message with the kept `tool_calls` when present."""
         message: dict[str, Any] = {"role": "assistant", "content": result.text}
-        if result.tool_calls:
+        calls = self._kept(result)
+        if calls:
             message["tool_calls"] = [
                 {
                     "id": c.id,
                     "type": "function",
                     "function": {"name": c.name, "arguments": c.arguments},
                 }
-                for c in result.tool_calls
+                for c in calls
             ]
         return message
+
+    def _kept(self, result: ChatResult) -> tuple[ToolCall, ...]:
+        limit = self.tool_format.max_calls
+        return result.tool_calls[:limit]
 
     def tool_result_message(self, action: Action, text: str) -> dict:
         """`tool` role message answering `action.call_id`."""

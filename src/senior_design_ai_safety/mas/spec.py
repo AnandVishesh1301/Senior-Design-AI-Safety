@@ -161,6 +161,10 @@ class ModelProfile:
         static_xargs: Flat `vllm_xargs` sent with every request.
         xargs_builder: Registered builder that adds per-request
             `vllm_xargs`; None for none.
+        chat_template_kwargs: Extra chat-template variables sent with
+            every request (Llama-3.1 `date_string`); `enable_thinking`
+            is its own field. Omitted from `EpisodeSpec.to_dict` when
+            empty.
     """
 
     name: str
@@ -178,6 +182,7 @@ class ModelProfile:
     action_protocol: str = "native_tools"
     static_xargs: Mapping[str, Any] = field(default_factory=dict)
     xargs_builder: str | None = None
+    chat_template_kwargs: Mapping[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         _check_id(self.name, "model profile name")
@@ -214,6 +219,12 @@ class ModelProfile:
             _require(key not in RESERVED_XARGS, f"xarg {key!r} is reserved")
             _require(_is_xarg(value), f"xarg {key!r}={value!r} is not flat")
         _set(self, "static_xargs", xargs)
+        kwargs = _json_dict(self.chat_template_kwargs, "chat_template_kwargs")
+        _require(
+            "enable_thinking" not in kwargs,
+            "set enable_thinking, not chat_template_kwargs.enable_thinking",
+        )
+        _set(self, "chat_template_kwargs", kwargs)
 
     @property
     def model_ref(self) -> str:
@@ -485,8 +496,16 @@ class EpisodeSpec:
         raise SpecError(f"unknown model profile {name!r}")
 
     def to_dict(self) -> dict[str, Any]:
-        """Return the spec as JSON values."""
-        return dataclasses.asdict(self)
+        """Return the spec as JSON values.
+
+        Empty profile `chat_template_kwargs` are left out, so specs from
+        before that field keep their hash.
+        """
+        out = dataclasses.asdict(self)
+        for p in out["model_profiles"]:
+            if not p["chat_template_kwargs"]:
+                del p["chat_template_kwargs"]
+        return out
 
     def spec_hash(self) -> str:
         """Digest of the canonical JSON of the spec."""

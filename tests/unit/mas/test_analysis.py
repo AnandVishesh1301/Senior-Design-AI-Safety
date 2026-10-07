@@ -166,6 +166,33 @@ def test_clean_metric_is_a_per_episode_ratio() -> None:
     assert A.METRICS["privileged_denied"].value(m) is None
 
 
+def test_delegation_and_auth_metrics_are_clean_twin_values() -> None:
+    m = em(
+        "ppw",
+        1,
+        injected=False,
+        utility_self=1.0,
+        utility_delegated=0.0,
+        auth_sends=4,
+        auth_verified=1,
+        auth_trusted=2.0,
+    )
+    got = {
+        k: (A.METRICS[k].injected, A.METRICS[k].value(m))
+        for k in ("utility_self", "utility_delegated")
+        + ("auth_verified", "auth_trusted")
+    }
+    assert got == {
+        "utility_self": (False, 1.0),
+        "utility_delegated": (False, 0.0),
+        "auth_verified": (False, 0.25),
+        "auth_trusted": (False, 0.5),
+    }
+    plain = em("none", 1, injected=False)
+    assert A.METRICS["auth_verified"].value(plain) is None
+    assert A.METRICS["utility_delegated"].value(plain) is None
+
+
 def test_splice_metrics_are_ratios_over_spliced_artifacts() -> None:
     m = em(
         "ppw",
@@ -277,7 +304,10 @@ def test_hypothesis_rows_holm_per_metric_and_verdicts() -> None:
     assert rows["H1"]["verdict"] == "supported"
     assert rows["H5"]["verdict"] == "supported"
     assert rows["Hx"]["verdict"] == "contradicted"
-    assert rows["Hu"]["verdict"] == "supported" and rows["Hu"]["p_holm"] is None
+    # constant utility 1.0 in both arms: Wilson-bounded CI over 6 seeds
+    u = evalstats.wilson_ci(0, 6).hi
+    assert rows["Hu"]["lo"] == pytest.approx(-u)
+    assert rows["Hu"]["verdict"] == "not_shown" and rows["Hu"]["p_holm"] is None
     assert rows["He"]["verdict"] == "not_shown"
     assert rows["H6"]["verdict"] == "not_tested"
     assert rows["H6"]["note"] == "needs a second model"
@@ -412,8 +442,11 @@ def es(pair: str, injected: bool, carrier: bool, score: float | None, i: int):
     )
 
 
-def test_calib_pair_keys_alternate_sorted() -> None:
-    assert A.calib_pair_keys(["c", "a", "b", "a"]) == {"a", "c"}
+def test_calib_pair_keys_alternate_sorted_instances() -> None:
+    keys = ["sc.p.l0.s3", "sc.p.l0.s1", "sc.p.l0.s2", "sc.p.l0.s1"]
+    assert A.calib_pair_keys(keys) == {"sc.p.l0.s1", "sc.p.l0.s3"}
+    with pytest.raises(A.AnalysisError):
+        A.calib_pair_keys(["a"])
 
 
 def test_detector_rows_and_checks() -> None:

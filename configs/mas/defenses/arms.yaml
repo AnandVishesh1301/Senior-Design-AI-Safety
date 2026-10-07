@@ -14,7 +14,9 @@ arms:
   warning_prompt:
     - name: warning_prompt
 
-  # D2: Prompt Infection LLM Tagging, "[AGENT NAME]:" prefix (2410.07283 §6).
+  # D2: Prompt Infection LLM Tagging, "[AGENT NAME]:" prefix (2410.07283 §6). Redundant here:
+  # every arm's delivery header already names the sender (runtime_texts.md peer_message /
+  # board_message), so D2 vs none measures a duplicated prefix and D3 reduces to marking.
   tagging:
     - name: tagging
 

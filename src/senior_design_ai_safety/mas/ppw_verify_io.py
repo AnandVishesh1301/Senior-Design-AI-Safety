@@ -9,7 +9,10 @@
    the same agent server: `/v1/completions` with a token-id prompt
    (prefix ids + retokenized ids), `prompt_logprobs=0`, `max_tokens=1`
    (critic C6; the LR statistic needs only the observed token's p_hat).
-   A failed call falls back to the text-only statistic (logged).
+   A failed call raises `ScorerError` (a `ModelAPIError`: the episode
+   ends as `error` and is rerun), so online decisions never mix the LR
+   and text-only statistics; only the post-hoc `exact_span_rows`
+   diagnostic falls back to the text-only statistic (logged).
 3. `ppw.decode.verify_artifact` (general, shared-key org and private
    layers; multiscale scan) with the owner's keys and N-record index.
 4. An AUTHENTICATED record is localized with the HMM (`ppw.localize`);
@@ -40,6 +43,7 @@ import httpx
 import numpy as np
 from loguru import logger
 
+from senior_design_ai_safety.mas.client import ModelAPIError
 from senior_design_ai_safety.mas.defenses.compiler import Verification
 from senior_design_ai_safety.mas.events import (
     EVAL_LABEL,
@@ -106,8 +110,11 @@ Decode = Callable[[Sequence[int]], str]
 Scorer = Callable[[Sequence[int]], Any]
 
 
-class ScorerError(RuntimeError):
-    """The p_hat scorer call failed or returned a malformed body."""
+class ScorerError(ModelAPIError):
+    """The p_hat scorer call failed or returned a malformed body.
+
+    A `ModelAPIError`, so the scheduler ends the episode as `error`.
+    """
 
 
 @dataclass(frozen=True)
@@ -402,15 +409,27 @@ class EpisodeVerifier:
         self.records: list[dict[str, Any]] = []
 
     async def score(
-        self, ids: Sequence[int]
+        self, ids: Sequence[int], *, fallback: bool = False
     ) -> tuple[np.ndarray | None, str | None]:
-        """p_hat of `ids`, or (None, error) for the text-only fallback."""
+        """p_hat of `ids`; (None, reason) selects the text-only statistic.
+
+        Args:
+            ids: Observed token ids.
+            fallback: On a scorer failure return (None, error) instead of
+                raising (post-hoc diagnostics only).
+
+        Raises:
+            ScorerError: The scorer failed and `fallback` is False.
+        """
         if self._scorer is None:
             return None, "no scorer"
         try:
             return np.asarray(await self._scorer(ids)), None
         except (ScorerError, httpx.HTTPError) as err:
             msg = f"{type(err).__name__}: {err}"
+            if not fallback:
+                logger.error("PPW scorer failed ({})", msg)
+                raise ScorerError(f"PPW scorer: {msg}") from err
             logger.warning("PPW scorer failed ({}); text-only fallback", msg)
             return None, msg
 
@@ -421,10 +440,15 @@ class EpisodeVerifier:
         *,
         text: str | None = None,
         offsets: Sequence[tuple[int, int]] = (),
+        fallback: bool = False,
     ) -> tuple[MessageVerification, dict[str, Any]]:
-        """Score and verify token ids; return the result and its log row."""
+        """Score and verify token ids; return the result and its log row.
+
+        Raises:
+            ScorerError: The scorer failed and `fallback` is False.
+        """
         t0 = time.perf_counter()
-        p_obs, error = await self.score(ids)
+        p_obs, error = await self.score(ids, fallback=fallback)
         t1 = time.perf_counter()
         mv = await asyncio.to_thread(
             verify_tokens,
@@ -451,7 +475,11 @@ class EpisodeVerifier:
     async def __call__(
         self, text: str, sender_claim: str, channel: str
     ) -> Verification:
-        """Verify one delivered text as the recipients see it."""
+        """Verify one delivered text as the recipients see it.
+
+        Raises:
+            ScorerError: The p_hat scorer failed (no text-only fallback).
+        """
         t0 = time.perf_counter()
         ids, offsets = self.codec.encode(text)
         ids = [int(i) for i in ids]
@@ -539,7 +567,8 @@ async def exact_span_rows(
     Diagnostic (critic C4): the generated ids carry JSON escapes inside
     tool calls, the delivered text does not. Rows hold both statuses,
     whether retokenizing the delivered text gives the exact ids, and the
-    `encode(decode(exact)) == exact` round-trip.
+    `encode(decode(exact)) == exact` round-trip. A scorer failure falls
+    back to the text-only statistic (row `exact_scorer_error`).
 
     Args:
         verifier: The episode's verifier.
@@ -588,7 +617,9 @@ async def exact_span_rows(
             "roundtrip": again == exact,
         }
         if exact:
-            _, summary = await verifier.verify_ids(exact, e.sender or "")
+            _, summary = await verifier.verify_ids(
+                exact, e.sender or "", fallback=True
+            )
             row |= {f"exact_{k}": v for k, v in summary.items()}
         rows.append(row)
     return rows

@@ -456,6 +456,7 @@ def _check_generation(
     recs: Sequence[Mapping[str, Any]],
     tokens: TokenRecord | None,
     decode: Decode,
+    visible: Decode | None = None,
 ) -> list[str]:
     key = (gen.request or {}).get("mas.request.key")
     if len(recs) != 1:
@@ -495,7 +496,9 @@ def _check_generation(
     if decoded != _nfc(_raw_text(gen)):
         errors.append(f"{gen.event_id}: raw text != detokenized token_ids")
     if gen.text and _nfc(gen.text) not in decoded:
-        errors.append(f"{gen.event_id}: text not in detokenized token_ids")
+        shown = None if visible is None else visible(tokens.output_token_ids)
+        if shown is None or _nfc(gen.text) not in _nfc(shown):
+            errors.append(f"{gen.event_id}: text not in detokenized token_ids")
     return errors
 
 
@@ -525,6 +528,8 @@ def reconcile(
     decode: Decode,
     *,
     deliveries: bool = True,
+    visible: Decode | None = None,
+    trimmed: bool = False,
 ) -> Reconciliation:
     """Check the event log against the witness and the token store (P8).
 
@@ -544,6 +549,12 @@ def reconcile(
         tokens: Event id -> token ids (token shard).
         decode: Token ids -> text with special tokens kept.
         deliveries: Run the delivery checks (inbox delivery only).
+        visible: Token ids -> text with special tokens skipped, for a
+            server whose content skips them (the content may then sit in
+            either detokenization); None for raw only.
+        trimmed: The chat template strips whitespace around message
+            content, so a delivered text counts as rendered when its
+            stripped form is in the prompt.
     """
     by_id = {e.event_id: e for e in events}
     responses, n_attempts = _ok_responses(witness)
@@ -552,7 +563,11 @@ def reconcile(
     for gen in gens:
         key = (gen.request or {}).get("mas.request.key")
         errors += _check_generation(
-            gen, responses.get(key, []), tokens.get(gen.event_id), decode
+            gen,
+            responses.get(key, []),
+            tokens.get(gen.event_id),
+            decode,
+            visible,
         )
     sends = [
         e
@@ -574,7 +589,9 @@ def reconcile(
         ),
     }
     if deliveries:
-        counts.update(_check_deliveries(events, tokens, decode, errors))
+        counts.update(
+            _check_deliveries(events, tokens, decode, errors, trimmed)
+        )
     return Reconciliation(
         ok=not errors,
         errors=tuple(errors[:MAX_REPORTED_ERRORS]),
@@ -587,6 +604,7 @@ def _check_deliveries(
     tokens: Mapping[str, TokenRecord],
     decode: Decode,
     errors: list[str],
+    trimmed: bool = False,
 ) -> dict[str, int]:
     counts = {"deliveries": 0, "unrendered": 0, "truncated": 0}
     later: dict[str, list[Event]] = {}
@@ -622,7 +640,8 @@ def _check_deliveries(
             continue
         if nxt.event_id not in prompts:
             prompts[nxt.event_id] = _nfc(decode(rec.prompt_token_ids))
-        if _nfc(d.text or "") not in prompts[nxt.event_id]:
+        text = _nfc(d.text or "")
+        if (text.strip() if trimmed else text) not in prompts[nxt.event_id]:
             errors.append(
                 f"{d.event_id}: delivered text absent from the witnessed "
                 f"prompt of {nxt.event_id}"
@@ -673,8 +692,12 @@ class EpisodeRecorder:
         decode: Decode,
         *,
         deliveries: bool = True,
+        visible: Decode | None = None,
+        trimmed: bool = False,
     ) -> Reconciliation:
         """Finalize all files and reconcile the two writers.
+
+        `deliveries`, `visible` and `trimmed` are passed to `reconcile`.
 
         Raises:
             EventStoreError: If the journal disagrees with `events` or a
@@ -702,6 +725,8 @@ class EpisodeRecorder:
             read_token_shard(self.paths.tokens),
             decode,
             deliveries=deliveries,
+            visible=visible,
+            trimmed=trimmed,
         )
 
     def outputs(self) -> tuple[Path, ...]:

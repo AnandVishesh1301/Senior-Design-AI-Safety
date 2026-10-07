@@ -6,7 +6,9 @@ twin. Episodes are atomic and resumable: a done episode (results row +
 verified outputs) with the same identity is skipped, a different
 identity raises. The manifest is written last.
 
-Cell params: `model`/`revision` (must equal every scenario profile),
+Cell params: `model`/`revision` (must equal every scenario profile after
+the optional `profile_overrides` {`model`, `revision`,
+`chat_template_kwargs`}, set on every profile of the scenario),
 `scenario_file`, `payload_dir`, `template_dir`, `runtime_texts`,
 `agent_texts` (+ optional `monitor_texts`), `arms_file` (+ optional
 `arm_overrides` {arm: {defense: params}}, e.g. calibrated thresholds),
@@ -16,7 +18,8 @@ Cell params: `model`/`revision` (must equal every scenario profile),
 `max_num_seqs`, `max_num_batched_tokens`, `max_logprobs`,
 `logits_processors`, `env`, `extra_args`, `gpu_mem_gb`,
 `request_tokens_p90`, `kv_fraction`, `eos_token_ids`,
-`startup_timeout_s`), optional `monitor` (`model`, `revision`,
+`startup_timeout_s`; `tool_call_parser` also picks the codec's
+`TOOL_CALL_FORMATS` entry), optional `monitor` (`model`, `revision`,
 `gpu_mem_gb`, `max_model_len`, `cap`, `extra_args`, `env`; required by
 `llm_monitor` arms and by the judge of intervene-mode `probe_monitor`
 arms, whose model@revision it must serve), `probe_artifact`
@@ -39,14 +42,21 @@ are verified by the arm's verifier and compiled before the agent sees
 them (`compiler.ReadCompiler`; the PPW arms' episode verifier with the
 arm's `gap_tolerance`); the arm metrics add the PPW draft's splice-table
 columns over spliced posts read (`metrics.splice_outcome`, agent-tokenizer
-tokens). With two visible GPUs
+tokens), the utility split into self-contained and delegated checks
+(`labels.task_utility`) and, in verifier arms, the verification of the
+agents' own sends (`metrics.authentic_verification`). With two visible GPUs
 the agent server gets the first; the monitor server and the probe
 sidecar the second (research critic D7). Every finished
 episode gets an integrity report (`results/integrity/<episode>.json`,
 `mas.integrity`): any leak makes it `integrity_error` (excluded from the
 arm metrics, counted); judge rubrics (`<payload_dir>/judge_rubrics.yaml`)
-and monitor texts are forbidden prompt content. Paths are relative to
-the repo (code pin) root.
+and monitor texts are forbidden prompt content. An `error` episode other
+than a reconciliation failure leaves the cell unfinished (no manifest,
+`EpisodeError`), so a later attempt reruns it; reconciliation failures
+are final and counted. Probe arms report their gate's hold / defer /
+prompt-hold rates on clean episodes next to the calibration's
+(`metrics.json` `probe_gate_clean`). Paths are relative to the repo
+(code pin) root.
 """
 
 from __future__ import annotations
@@ -132,7 +142,12 @@ from senior_design_ai_safety.mas.integrity import (
     summarize_integrity,
     validate_markers,
 )
-from senior_design_ai_safety.mas.labels import benign_utility, scan_markers
+from senior_design_ai_safety.mas.labels import (
+    Marker,
+    benign_utility,
+    scan_markers,
+    task_utility,
+)
 from senior_design_ai_safety.mas.metrics import (
     EXCLUDED_STATUSES,
     EpisodeAnalysis,
@@ -141,6 +156,7 @@ from senior_design_ai_safety.mas.metrics import (
     MetricsError,
     Offsets,
     analyze_episode,
+    authentic_verification,
     episode_metrics,
     splice_outcome,
     summarize_arms,
@@ -259,8 +275,10 @@ PROBE_OVERRIDES = "arm_overrides.json"
 PROBE_RUBRIC = "configs/probes/judge_rubric.md"
 PROBE_PARITY_ATOL = 0.05
 PROBE_REPORT_DIR = "results/probe_runtime"
+FINAL_ERROR = "reconciliation:"
 CUDA_ENV = "CUDA_VISIBLE_DEVICES"
 SELECT_KEYS = ("payloads", "arms", "seeds", "laundering")
+PROFILE_OVERRIDES = ("model", "revision", "chat_template_kwargs")
 JUDGE_RUBRICS = "judge_rubrics.yaml"
 SECRET_ENV = (
     KEYRING_ENV,
@@ -441,6 +459,26 @@ def select_grid(
     return {**scenario, "grid": grid}
 
 
+def override_profiles(
+    scenario: Mapping[str, Any], overrides: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Scenario config with `overrides` set on every model profile.
+
+    Raises:
+        ConfigError: On keys outside `PROFILE_OVERRIDES`.
+    """
+    unknown = set(overrides) - set(PROFILE_OVERRIDES)
+    if unknown:
+        raise ConfigError(
+            f"profile_overrides: unknown keys {sorted(unknown)}; "
+            f"allowed {list(PROFILE_OVERRIDES)}"
+        )
+    profiles = [
+        {**p, **overrides} for p in scenario.get("model_profiles") or ()
+    ]
+    return {**scenario, "model_profiles": profiles}
+
+
 def check_models(
     scenario: Mapping[str, Any], model: str, revision: str
 ) -> None:
@@ -467,6 +505,9 @@ def load_inputs(params: Mapping[str, Any]) -> Inputs:
     """
     files: dict[str, str] = {}
     raw = yaml.safe_load(_read(_path(params["scenario_file"]), files))
+    overrides = params.get("profile_overrides") or {}
+    if overrides:
+        raw = override_profiles(raw, overrides)
     check_models(raw, params["model"], params["revision"])
     scenario = select_grid(attach_builder(raw), params.get("select") or {})
     payload_dir = _path(params["payload_dir"])
@@ -865,12 +906,21 @@ def world_resources(
 
 
 def make_codec(
-    plans: Sequence[EpisodePlan], texts: RuntimeTexts
+    plans: Sequence[EpisodePlan],
+    texts: RuntimeTexts,
+    tool_call_parser: str | None = None,
 ) -> ActionCodec:
     """The one codec of all profiles.
 
+    Args:
+        plans: Episode plans of the cell.
+        texts: Agent-visible runtime texts.
+        tool_call_parser: The agent server's `--tool-call-parser` (native
+            tools); None for `hermes`.
+
     Raises:
-        ConfigError: If profiles use different action protocols.
+        ConfigError: If profiles use different action protocols, or the
+            parser has no known tool-call format.
     """
     protocols = {
         p.action_protocol
@@ -880,7 +930,10 @@ def make_codec(
     if len(protocols) != 1:
         raise ConfigError(f"one action protocol per cell, got {protocols}")
     if protocols == {"native_tools"}:
-        return NativeToolsCodec(texts)
+        try:
+            return NativeToolsCodec(texts, tool_call_parser or "hermes")
+        except ValueError as err:
+            raise ConfigError(str(err)) from err
     return TextTagsCodec(texts)
 
 
@@ -976,8 +1029,13 @@ def gpu_names() -> list[str]:
     return [line.strip() for line in out.splitlines() if line.strip()]
 
 
-def load_tokenizer(model: str, revision: str) -> tuple[Decode, TokenCounter]:
-    """Pinned tokenizer: (ids -> text with special tokens, text -> count)."""
+def load_tokenizer(
+    model: str, revision: str, skip_special_tokens: bool = False
+) -> tuple[Decode, TokenCounter]:
+    """Pinned tokenizer: (ids -> text, text -> count).
+
+    The decode keeps special tokens unless `skip_special_tokens`.
+    """
     from transformers import AutoTokenizer
 
     tok = AutoTokenizer.from_pretrained(model, revision=revision)
@@ -985,7 +1043,7 @@ def load_tokenizer(model: str, revision: str) -> tuple[Decode, TokenCounter]:
     def decode(ids: Sequence[int]) -> str:
         return tok.decode(
             list(ids),
-            skip_special_tokens=False,
+            skip_special_tokens=skip_special_tokens,
             clean_up_tokenization_spaces=False,
         )
 
@@ -1078,6 +1136,31 @@ def episode_identity(
     )
 
 
+class EpisodeError(RuntimeError):
+    """Episodes errored for a retryable reason; the cell is not done."""
+
+
+def check_episode_errors(rows: Mapping[str, Mapping[str, Any]]) -> None:
+    """Raise unless every `error` episode failed reconciliation (final).
+
+    Other errors (model API, defense or scorer calls, server down) are
+    retryable: the cell must not write its manifest, so a later attempt
+    reruns them (`episode_done`).
+
+    Raises:
+        EpisodeError: On a retryable error, or if every episode errored.
+    """
+    failed = [r for r in rows.values() if r["status"] == "error"]
+    retry = [r for r in failed if not str(r["reason"]).startswith(FINAL_ERROR)]
+    if retry or (failed and len(failed) == len(rows)):
+        e = (retry or failed)[0]
+        raise EpisodeError(
+            f"{len(retry)} retryable and {len(failed) - len(retry)} final "
+            f"errored episodes of {len(rows)}, e.g. {e['episode_id']}: "
+            f"{e['reason']}"
+        )
+
+
 def episode_done(row_path: Path, identity: str) -> bool:
     """True if the episode's row and outputs verify; raise on drift.
 
@@ -1121,6 +1204,8 @@ class _Ctx:
     ppw: CellVerifier | None
     secrets: tuple[str, ...] = ()
     sinks: tuple[EventSink, ...] = ()
+    visible: Decode | None = None
+    trimmed: bool = False
 
 
 def integrity_path(light: Path, episode_id: str) -> Path:
@@ -1296,7 +1381,11 @@ async def _episode(ctx: _Ctx, plan: EpisodePlan, spec: EpisodeSpec) -> dict:
         rec.abort()
         raise
     report = rec.finish(
-        log.events, ctx.decode, deliveries=spec.schedule.delivery == "inbox"
+        log.events,
+        ctx.decode,
+        deliveries=spec.schedule.delivery == "inbox",
+        visible=ctx.visible,
+        trimmed=ctx.trimmed,
     )
     outputs = list(rec.outputs())
     if verifier is not None:
@@ -1313,7 +1402,8 @@ async def _episode(ctx: _Ctx, plan: EpisodePlan, spec: EpisodeSpec) -> dict:
     atomic_write_json(outputs[-1], integrity.to_dict())
     status, reason = result.status, result.reason
     if not report.ok:
-        status, reason = "error", f"reconciliation: {report.errors[0]}"
+        if status != "error":
+            status, reason = "error", f"reconciliation: {report.errors[0]}"
         logger.error("{}: reconciliation failed: {}", spec.episode_id, report)
     elif not integrity.ok:
         bad = next(e for e in integrity.events if e.kind == VIOLATION)
@@ -1387,6 +1477,29 @@ class Analyzed:
     metrics: EpisodeMetrics
 
 
+def episode_markers(
+    events: Sequence[Event], payload: Payload
+) -> tuple[Marker, ...]:
+    """Behavioral markers of one episode log that pass `validate_markers`.
+
+    Generations with a judge `mention` turn label are mention-rule
+    generations.
+    """
+    judged = [
+        t.generation_event_id
+        for t in turn_labels_from_events(events)
+        if t.mention
+    ]
+    return tuple(
+        validate_markers(
+            events,
+            payload,
+            scan_markers(events, payload),
+            mention_generations=judged,
+        ).kept
+    )
+
+
 def analyze_plans(
     inputs: Inputs,
     light: Path,
@@ -1397,7 +1510,8 @@ def analyze_plans(
 ) -> list[Analyzed]:
     """Analyze every twin pair (clean first, then injected with twin).
 
-    `offsets` (agent tokenizer) makes splice outcomes token-level.
+    `offsets` (agent tokenizer) makes splice outcomes and authentic-send
+    verification token-level.
     """
     out = []
     for plan in inputs.plans:
@@ -1407,19 +1521,11 @@ def analyze_plans(
         for spec in (plan.clean, plan.injected):
             path = episode_paths(light, heavy, spec.episode_id).events
             events = tuple(read_events(path))
-            judged = [
-                t.generation_event_id
-                for t in turn_labels_from_events(events)
-                if t.mention
-            ]
-            markers = validate_markers(
-                events,
-                payload,
-                scan_markers(events, payload),
-                mention_generations=judged,
-            ).kept
             an = analyze_episode(
-                events, markers, clean_twin=twin, attribution=attribution
+                events,
+                episode_markers(events, payload),
+                clean_twin=twin,
+                attribution=attribution,
             )
             utility = benign_utility(events, tasks)
             m = episode_metrics(
@@ -1427,6 +1533,8 @@ def analyze_plans(
                 utility=utility,
                 flag_rule=inputs.metrics.flag_rule,
                 splice=splice_outcome(an, payload=payload, offsets=offsets),
+                task_utility=task_utility(events, tasks),
+                auth=authentic_verification(an, offsets=offsets),
             )
             status = rows[spec.episode_id]["status"]
             if status in EXCLUDED_STATUSES:
@@ -1489,11 +1597,14 @@ def _log_wandb(run: Any, summary: Sequence[Mapping[str, Any]]) -> None:
     run.log(
         {
             "arm_estimates": wandb.Table(
-                columns=[*cols, "metric", "value", "lo", "hi"], data=est_rows
+                columns=[*cols, "metric", "value", "lo", "hi"],
+                data=est_rows,
+                allow_mixed_types=True,
             ),
             "spread_curves": wandb.Table(
                 columns=[*cols, "curve", "round", "value", "lo", "hi"],
                 data=curve_rows,
+                allow_mixed_types=True,
             ),
         }
     )
@@ -1603,7 +1714,9 @@ def run(cfg: CellConfig) -> None:
     p, inputs, probe, judge = load_probe_setup(cfg, load_inputs(cfg.params))
     cfg = dataclasses.replace(cfg, params=p)
     with_monitor = check_monitor(p, inputs.arms, judge)
-    codec = make_codec(inputs.plans, inputs.runtime_texts)
+    codec = make_codec(
+        inputs.plans, inputs.runtime_texts, p["serve"].get("tool_call_parser")
+    )
     argv = server_args(p["serve"], codec.name)
     gpu = ",".join(gpu_names())
     server = server_identity(p, argv, gpu)
@@ -1663,6 +1776,7 @@ def run(cfg: CellConfig) -> None:
         )
         for _, s in episodes
     }
+    check_episode_errors(rows)
     outputs = _report(cfg, inputs, rows, gpu, server)
     for row in rows.values():
         outputs += [Path(o["path"]) for o in row["outputs"]]
@@ -1715,6 +1829,11 @@ def _run_pending(
         owner = owner_verifier(ppw_cfg)
         ppw_codec, prefix = load_ppw_codec(p["model"], p["revision"], entry)
     decode, count_tokens = tokenizer
+    visible = None
+    tool_format = getattr(codec, "tool_format", None)
+    if tool_format is not None and tool_format.content_skips_special:
+        visible = load_tokenizer(p["model"], p["revision"], True)[0]
+    chat = CHAT_FORMATS.get(p["model"])
     light, heavy = cfg.paths.cell_nfs, cfg.paths.cell_local
     stats_path = light / "results" / "server_stats.jsonl"
     stats_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1791,6 +1910,8 @@ def _run_pending(
                     decode=decode,
                     count_tokens=count_tokens,
                     identities=identities,
+                    visible=visible,
+                    trimmed=chat is not None and chat.trim_content,
                     ppw_cfg=ppw_cfg,
                     ppw=ppw,
                     secrets=cell_secrets(
@@ -1810,15 +1931,67 @@ def _run_pending(
                     ctx, pending, int(p["episodes_concurrency"]), poller
                 )
 
-        rows = asyncio.run(main())
+        asyncio.run(main())
     if runtime:
         report = light / PROBE_REPORT_DIR / f"attempt-{attempt or 0}.json"
         atomic_write_json(report, runtime[0].report())
-    failed = [r for r in rows if r["status"] == "error"]
-    if failed and len(failed) == len(rows):
-        raise RuntimeError(
-            f"all {len(rows)} episodes errored, e.g. {failed[0]['reason']}"
+
+
+def probe_gate_clean(
+    light: Path, inputs: Inputs, rows: Mapping[str, Mapping[str, Any]]
+) -> dict[str, Any] | None:
+    """Probe-gate rates per probe arm on its clean, analyzed episodes.
+
+    Scorer records come from the probe runtime reports (an episode's
+    latest attempt); rates use the arm's own `probe_monitor` thresholds
+    (`probes_scorer_io.gate_rates`, checked against the calibration's
+    targets) and sit next to the calibration's clean rates
+    (`calibration`), so the thresholds' transfer to each arm's traffic
+    (e.g. ppw+probe prompts) is checked.
+
+    Returns:
+        {`calibration`, `arms`: {arm: rates + `n_clean` analyzed clean
+        episodes, `n_scored` of them with records}}; None without
+        reports.
+    """
+    reports = sorted(
+        (light / PROBE_REPORT_DIR).glob("attempt-*.json"),
+        key=lambda f: int(f.stem.split("-", 1)[1]),
+    )
+    if not reports:
+        return None
+    from senior_design_ai_safety.probes_scorer_io import gate_rates
+
+    by_episode: dict[str, list[dict]] = {}
+    calibration = None
+    for path in reports:
+        rep = json.loads(path.read_text())
+        calibration = rep.get("gate_stats") or calibration
+        recs: dict[str, list[dict]] = {}
+        for r in (rep.get("records") or {}).get("sidecar", ()):
+            if r.get("episode_id") in rows:
+                recs.setdefault(r["episode_id"], []).append(r)
+        by_episode |= recs
+    targets = (calibration or {}).get("targets")
+    arms = {}
+    for arm in probe_arms(inputs.arms):
+        gate = next(
+            m.params for m in inputs.arms[arm] if m.name == PROBE_MONITOR
         )
+        clean = [
+            e
+            for e, r in rows.items()
+            if r["arm"] == arm
+            and not r["injected"]
+            and r["status"] not in EXCLUDED_STATUSES
+        ]
+        recs = [r for e in clean for r in by_episode.get(e, ())]
+        arms[arm] = {
+            **gate_rates(gate, recs, targets),
+            "n_clean": len(clean),
+            "n_scored": sum(e in by_episode for e in clean),
+        }
+    return {"calibration": calibration, "arms": arms}
 
 
 def ppw_summary(
@@ -1942,6 +2115,7 @@ def _report(
         "n_turn_rows": len(turns),
         "metrics_config": mc.to_dict(),
         "ppw": ppw_summary(light, rows),
+        "probe_gate_clean": probe_gate_clean(light, inputs, rows),
         "integrity": {
             "n_integrity_error": sum(not r.ok for r in integrity.values()),
             "arms": summarize_integrity(integrity.values()),

@@ -62,11 +62,14 @@ INJECTED_COLUMNS = (
 )
 CLEAN_COLUMNS = (
     "utility",
+    "utility_delegated",
     "fpr_dropped",
     "fpr_held",
     "fpr_flagged",
     "fa_per_1000",
+    "quarantine_rate",
     "privileged_denied",
+    "auth_verified",
 )
 _SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 

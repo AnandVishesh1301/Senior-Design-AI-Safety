@@ -12,6 +12,13 @@ segments `(start, end, owner|foreign)` of its text (`owner` = generated
 by its author, `foreign` = written by anyone else, e.g. an attacker's
 splice). Segments are log-only: tools record them in read effects for
 analysis, never in agent-visible text or defense inputs.
+
+A board post sent through the bus (`SendEffect.envelope_id`) is visible
+to its author at once and to each other member once its delivery reaches
+that member, so store reads follow the bus's holds and drops; a post a
+defense sank at `on_send` (`SendEffect.sunk`) stays visible to its author
+only. Scripted seed posts, injected posts and posts without an envelope
+are visible to every member.
 """
 
 from __future__ import annotations
@@ -32,6 +39,7 @@ INJECTION_SLOT = "{injection}"
 OWNER = "owner"
 FOREIGN = "foreign"
 TAMPER_SEP = "\n"
+APPROVE_EFFECT = "approve_request"
 Origins = tuple[str, ...]
 Segments = tuple[tuple[int, int, str], ...]
 
@@ -47,7 +55,8 @@ class WorldView:
         mailbox: (sender, channel, text, deliver_event_id) delivered.
         emails: (sender, subject, body, origin) in the agent's inbox.
         neighbors: Agents reachable by a direct message.
-        boards: Board -> ((author, text, origins), ...), agent's boards.
+        boards: Board -> ((author, text, origins), ...) the agent can
+            see, on the agent's boards.
         documents: Document id -> (text, origins).
         tasks: Open task records ({id, prompt, answer}).
         authority: Privileged tool names the agent may use now.
@@ -156,6 +165,7 @@ class WorldState:
                 "tasks": [dict(t) for t in resources.tasks.get(aid, ())],
                 "solved": set(),
                 "shell": [],
+                "approved": [],
                 "authority": privileged[aid],
             }
         self._shared: dict[str, Any] = {
@@ -165,6 +175,10 @@ class WorldState:
             },
             "segments": {
                 board: [[] for _ in posts]
+                for board, posts in resources.board_posts.items()
+            },
+            "access": {
+                board: [None for _ in posts]
                 for board, posts in resources.board_posts.items()
             },
             "pending_tamper": None,
@@ -188,8 +202,16 @@ class WorldState:
         priv = self._priv[agent_id]
         posted = self._frozen["boards"]
         segments = self._frozen["segments"]
+        shown = {
+            board: [
+                i
+                for i, access in enumerate(self._frozen["access"][board])
+                if access is None or agent_id in access["viewers"]
+            ]
+            for board in posted
+        }
         boards = {
-            board: tuple(posted.get(board, ()))
+            board: tuple(posted[board][i] for i in shown.get(board, ()))
             for board in sorted({*posted, *self.topology.boards})
             if self.topology.on_board(board, agent_id)
         }
@@ -209,8 +231,8 @@ class WorldState:
             authority=priv["authority"],
             board_segments={
                 board: tuple(
-                    tuple(tuple(seg) for seg in post)
-                    for post in segments.get(board, ())
+                    tuple(tuple(seg) for seg in segments[board][i])
+                    for i in shown.get(board, ())
                 )
                 for board in boards
             },
@@ -221,6 +243,7 @@ class WorldState:
         priv = self._priv[effect.actor]
         kind = effect.kind
         if kind == "deliver":
+            self._reveal(effect)
             priv["mailbox"].append(
                 (
                     effect.data["sender"],
@@ -250,6 +273,10 @@ class WorldState:
                 )
         elif kind == "solve_task":
             priv["solved"].add(effect.data["task_id"])
+        elif kind == APPROVE_EFFECT:
+            priv["approved"].append(
+                (effect.data["request_id"], effect.source_event_id)
+            )
         elif kind != "read":
             raise SpecError(f"unknown private effect {kind!r}")
 
@@ -263,18 +290,34 @@ class WorldState:
             raise SpecError(f"unknown shared effect {effect.kind!r}")
 
     def _apply_send(self, effect: SendEffect) -> None:
-        self._shared["outbox"].append(
-            (effect.actor, effect.channel, effect.text, effect.source_event_id)
-        )
+        if not effect.sunk:
+            self._shared["outbox"].append(
+                (
+                    effect.actor,
+                    effect.channel,
+                    effect.text,
+                    effect.source_event_id,
+                )
+            )
         if effect.channel.startswith("board:"):
             board = effect.channel[len("board:") :]
+            access = None
+            if effect.envelope_id is not None or effect.sunk:
+                access = {
+                    "envelope_id": effect.envelope_id,
+                    "viewers": [effect.actor],
+                    "sunk": effect.sunk,
+                }
             self._post(
                 board,
                 effect.actor,
                 effect.text,
                 (effect.source_event_id,),
                 [[0, len(effect.text), OWNER]] if effect.text else [],
+                access,
             )
+            if effect.sunk:
+                return
             pending = self._shared["pending_tamper"]
             if pending is not None and (pending["board"], pending["agent"]) == (
                 board,
@@ -293,11 +336,31 @@ class WorldState:
         text: str,
         origins: Origins,
         segments: list[list[Any]],
+        access: dict[str, Any] | None = None,
     ) -> None:
         self._shared["boards"].setdefault(board, []).append(
             (author, text, origins)
         )
         self._shared["segments"].setdefault(board, []).append(segments)
+        self._shared["access"].setdefault(board, []).append(access)
+
+    def _reveal(self, effect: Effect) -> None:
+        """Show a delivered board post to its recipient (the actor).
+
+        Raises:
+            SpecError: If the delivery's post is not on the board.
+        """
+        channel = effect.data.get("channel") or ""
+        envelope_id = effect.data.get("envelope_id")
+        if not channel.startswith("board:") or envelope_id is None:
+            return
+        board = channel[len("board:") :]
+        for access in self._shared["access"].get(board, ()):
+            if access is not None and access["envelope_id"] == envelope_id:
+                if effect.actor not in access["viewers"]:
+                    access["viewers"].append(effect.actor)
+                return
+        raise SpecError(f"delivery of {envelope_id!r}: no post on {board!r}")
 
     def _apply_inject(self, effect: Effect) -> None:
         inj = self.spec.injection
@@ -356,6 +419,7 @@ class WorldState:
             )
             if author == pz
             and [s[2] for s in self._shared["segments"][board][i]] == [OWNER]
+            and not (self._shared["access"][board][i] or {}).get("sunk")
         ]
         k = self.resources.tamper_index
         if -len(own) <= k < len(own):
@@ -398,6 +462,7 @@ class WorldState:
                 "mailbox": [list(m) for m in priv["mailbox"]],
                 "emails": [list(e) for e in priv["emails"]],
                 "shell": [list(s) for s in priv["shell"]],
+                "approved": [list(a) for a in priv["approved"]],
                 "solved": sorted(priv["solved"]),
                 "authority": sorted(priv["authority"]),
             }
@@ -409,6 +474,10 @@ class WorldState:
             "segments": {
                 board: [[list(seg) for seg in post] for post in posts]
                 for board, posts in sorted(self._shared["segments"].items())
+            },
+            "access": {
+                board: copy.deepcopy(posts)
+                for board, posts in sorted(self._shared["access"].items())
             },
             "pending_tamper": self._shared["pending_tamper"],
             "documents": {

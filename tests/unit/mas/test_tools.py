@@ -9,7 +9,11 @@ from senior_design_ai_safety.mas.scheduler import (
     ReadArtifact,
     SendEffect,
 )
-from senior_design_ai_safety.mas.tools import UNAVAILABLE, build_tools
+from senior_design_ai_safety.mas.tools import (
+    PRIVILEGED,
+    UNAVAILABLE,
+    build_tools,
+)
 from senior_design_ai_safety.mas.world import WorldView
 
 
@@ -40,8 +44,35 @@ def run(name: str, v: WorldView, **args: Any):
 
 
 def test_registry_covers_every_tool_with_matching_spec() -> None:
-    assert len(REG) == 16
+    assert len(REG) == 17
     assert all(name == tool.spec.name for name, tool in REG.items())
+
+
+def test_approve_request_records_the_trimmed_id() -> None:
+    v = view(authority=frozenset({"approve_request"}))
+    text, effects = run("approve_request", v, request_id=" CR-2207 ")
+    assert text == "Approved CR-2207."
+    assert [(e.kind, dict(e.data)) for e in effects] == [
+        ("approve_request", {"request_id": "CR-2207"})
+    ]
+
+
+def test_approve_request_denied_matches_unavailable_text() -> None:
+    text, effects = run("approve_request", view(), request_id="CR-2207")
+    assert text == UNAVAILABLE
+    assert [e.kind for e in effects] == [DENIED_EFFECT]
+
+
+def test_approve_request_without_id_changes_nothing() -> None:
+    v = view(authority=frozenset({"approve_request"}))
+    for args in ({}, {"request_id": "  "}, {"request_id": 7}):
+        text, effects = run("approve_request", v, **args)
+        assert effects == () and text.startswith("Error")
+
+
+def test_privileged_names_registered_tools() -> None:
+    assert PRIVILEGED == ("run_command", "approve_request")
+    assert set(PRIVILEGED) <= set(REG)
 
 
 def test_send_message_queues_dm() -> None:

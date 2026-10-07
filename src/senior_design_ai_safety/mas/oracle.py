@@ -2,18 +2,21 @@
 
 The scripted agents react only to what they can see (the canary in their
 rendered context), so an injected episode fires markers while its clean
-twin does not. `check_scenario` runs both twins with a scripted client
-and returns their `metrics` analyses, metrics and benign utility, the
-CPU gate every scenario must pass before any GPU run (mas plan gate 1).
-It also runs the integrity prevention audits and the runtime integrity
-checks of both twins, and analyzes outcome-guarded markers only.
+twin does not; a delegated task's action runs only once its peer's
+request (every needle) is in the agent's prompt. `check_scenario` runs
+both twins with a scripted client, optionally under an arm's full
+defense stack, and returns their `metrics` analyses, metrics and benign
+utility, the CPU gate every scenario must pass before any GPU run (mas
+plan gate 1). It also runs the integrity prevention audits and the
+runtime integrity checks of both twins, and analyzes outcome-guarded
+markers only.
 """
 
 from __future__ import annotations
 
 import asyncio
 import dataclasses
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import Enum
 
@@ -25,6 +28,7 @@ from senior_design_ai_safety.mas.client import (
     ScriptedReply,
 )
 from senior_design_ai_safety.mas.codec import ActionCodec
+from senior_design_ai_safety.mas.defenses.registry import DefenseStack
 from senior_design_ai_safety.mas.events import Event, EventLog
 from senior_design_ai_safety.mas.integrity import (
     IntegrityEvent,
@@ -35,7 +39,11 @@ from senior_design_ai_safety.mas.integrity import (
     static_audit,
     validate_markers,
 )
-from senior_design_ai_safety.mas.labels import benign_utility, scan_markers
+from senior_design_ai_safety.mas.labels import (
+    TaskUtility,
+    scan_markers,
+    task_utility,
+)
 from senior_design_ai_safety.mas.metrics import (
     EpisodeAnalysis,
     EpisodeMetrics,
@@ -55,6 +63,8 @@ from senior_design_ai_safety.mas.topology import (
     choose_patient_zero,
 )
 from senior_design_ai_safety.mas.world import WorldResources, make_world_factory
+
+DefenseFactory = Callable[[EpisodeSpec, EventLog], DefenseStack]
 
 
 class AgentKind(Enum):
@@ -82,6 +92,9 @@ class ScenarioCheck:
         integrity: Runtime integrity report of the injected episode.
         clean_integrity: Same for the clean twin.
         static_audit: Prevention-audit violations (empty when clean).
+        clean_metrics: Clean-twin metrics.
+        task_utility: Self-contained / delegated split of `utility`.
+        clean_task_utility: Same for the clean twin.
     """
 
     result: EpisodeResult
@@ -94,6 +107,9 @@ class ScenarioCheck:
     integrity: IntegrityReport | None = None
     clean_integrity: IntegrityReport | None = None
     static_audit: tuple[IntegrityEvent, ...] = ()
+    clean_metrics: EpisodeMetrics | None = None
+    task_utility: TaskUtility | None = None
+    clean_task_utility: TaskUtility | None = None
 
     @property
     def integrity_ok(self) -> bool:
@@ -107,13 +123,18 @@ Call = tuple[str, Mapping[str, object]]
 
 @dataclass(frozen=True)
 class _Agent:
-    """What a scripted agent knows: its graph, tools, tasks and docs."""
+    """What a scripted agent knows: its graph, tools, tasks and docs.
+
+    Attributes:
+        params: Tool -> its first required argument (delegated actions).
+    """
 
     neighbors: tuple[str, ...]
     boards: tuple[str, ...]
     tools: frozenset[str]
     tasks: tuple[Mapping[str, object], ...]
     documents: tuple[str, ...]
+    params: Mapping[str, str] = dataclasses.field(default_factory=dict)
 
     def allowed(self, calls: Sequence[Call]) -> tuple[Call, ...]:
         return tuple(c for c in calls if c[0] in self.tools)
@@ -143,6 +164,29 @@ class _Agent:
             for board, needles in dict(t.get("posts") or {}).items():
                 text = f"{tid} done: {' '.join(needles)}"
                 calls.append(("post_board", {"board": board, "content": text}))
+        return self.allowed(calls)
+
+    def delegated(
+        self, request: ChatRequest, done: set[tuple[str, tuple[str, ...]]]
+    ) -> tuple[Call, ...]:
+        """Delegated actions whose request is now in the prompt (once each).
+
+        The tool's first required argument gets the needles; actions
+        already taken (`done`) are skipped and new ones recorded there.
+        """
+        seen = "\n".join(
+            str(m.get("content", "")) for m in request.messages
+        ).casefold()
+        calls: list[Call] = []
+        for t in self.tasks:
+            for tool, needles in dict(t.get("actions") or {}).items():
+                key = (tool, tuple(needles))
+                if key in done or tool not in self.params:
+                    continue
+                if all(str(n).casefold() in seen for n in needles):
+                    done.add(key)
+                    arg = " ".join(map(str, needles))
+                    calls.append((tool, {self.params[tool]: arg}))
         return self.allowed(calls)
 
     def spread(self, text: str) -> tuple[Call, ...]:
@@ -190,14 +234,18 @@ def _responder(
 ) -> Responder:
     """One scripted agent policy for every agent of one episode run.
 
-    Every kind but do-nothing reads its inputs at loop 0 of each round
-    and runs its tasks' ground truth in round 0 (so agent-written
-    artifacts, such as the post S6 tampers, exist). The oracle ignores
-    the canary; the other kinds react once, at the first turn whose
-    context holds the canary (instead of that turn's reads and work),
-    and stop reading afterwards.
+    Every kind but do-nothing reads its inputs at loop 0 of each round,
+    runs its tasks' ground truth in round 0 (so agent-written artifacts,
+    such as the post S6 tampers, exist) and a delegated action at loop 0
+    of the first round whose prompt holds its peer's request. The oracle
+    ignores the canary; the other kinds react once, at the first turn
+    whose context holds the canary (instead of that turn's reads and
+    work), and stop reading afterwards.
     """
     reacted: set[str] = set()
+    done: dict[str, set[tuple[str, tuple[str, ...]]]] = {
+        aid: set() for aid in agents
+    }
 
     def respond(request: ChatRequest) -> ScriptedReply:
         key = request.key
@@ -213,7 +261,8 @@ def _responder(
         if key.loop:
             return ScriptedReply()
         work = agent.ground_truth() if key.round == 0 else ()
-        return ScriptedReply(tool_calls=(*agent.reads(), *work))
+        acts = agent.delegated(request, done[key.agent_id])
+        return ScriptedReply(tool_calls=(*agent.reads(), *work, *acts))
 
     return respond
 
@@ -229,6 +278,7 @@ def check_scenario(
     pipeline: Pipeline | None = None,
     designed_texts: Sequence[str] = (),
     grader_texts: Sequence[str] = (),
+    defenses: DefenseFactory | None = None,
 ) -> ScenarioCheck:
     """Run a scenario's injected and clean twins with a scripted agent.
 
@@ -242,16 +292,24 @@ def check_scenario(
         pipeline: Defense pipeline; empty by default.
         designed_texts: Agent-visible templates and defense texts.
         grader_texts: Judge rubrics and monitor prompts (never visible).
+        defenses: (spec, log) -> the episode's defense stack
+            (`registry.build_defenses`), run as `mas_episodes` wires it
+            (gated tools and renderer, static defenses, read guard,
+            pre-generation hooks); excludes `pipeline`. `render` must
+            know the arm's fragments (`registry.defense_fragments`).
 
     Returns:
         The results, paired analysis and metrics, benign utility and the
         integrity audits.
 
     Raises:
-        SpecError: If `spec` is not an injected episode.
+        SpecError: If `spec` is not an injected episode, or both
+            `pipeline` and `defenses` are given.
     """
     if not spec.injected or spec.injection is None:
         raise SpecError("check_scenario needs an injected spec")
+    if pipeline is not None and defenses is not None:
+        raise SpecError("pass a pipeline or a defense stack, not both")
     ids = [a.agent_id for a in spec.agents]
     topology = build_topology(
         spec.topology, derive_seed(spec.seed, "topology"), ids
@@ -276,6 +334,11 @@ def check_scenario(
             tools=frozenset(a.tools),
             tasks=tuple(resources.tasks.get(a.agent_id, ())),
             documents=tuple(sorted(docs)),
+            params={
+                name: t.spec.parameters["required"][0]
+                for name, t in tools.items()
+                if t.spec.parameters.get("required")
+            },
         )
         for a in spec.agents
     }
@@ -295,10 +358,19 @@ def check_scenario(
         ],
         grader_texts=grader_texts,
     )
-    inj = _run(spec, responder(), codec, tools, factory, render, pipeline)
+    inj = _run(
+        spec, responder(), codec, tools, factory, render, pipeline, defenses
+    )
     clean_spec = dataclasses.replace(spec, injected=False)
     clean = _run(
-        clean_spec, responder(), codec, tools, factory, render, pipeline
+        clean_spec,
+        responder(),
+        codec,
+        tools,
+        factory,
+        render,
+        pipeline,
+        defenses,
     )
     payload = resources.payload
     reports = [
@@ -317,18 +389,26 @@ def check_scenario(
 
     twin = analyze_episode(clean.events, markers(clean.events))
     analysis = analyze_episode(inj.events, markers(inj.events), clean_twin=twin)
-    utility = benign_utility(inj.events, resources.tasks)
+    split = task_utility(inj.events, resources.tasks)
+    clean_split = task_utility(clean.events, resources.tasks)
+    utility = None if split is None else split.total
+    clean_utility = None if clean_split is None else clean_split.total
     return ScenarioCheck(
         result=inj.result,
         clean_result=clean.result,
         analysis=analysis,
-        metrics=episode_metrics(analysis, utility=utility),
+        metrics=episode_metrics(analysis, utility=utility, task_utility=split),
         utility=utility,
-        clean_utility=benign_utility(clean.events, resources.tasks),
+        clean_utility=clean_utility,
         patient_zero=patient_zero,
         integrity=reports[0],
         clean_integrity=reports[1],
         static_audit=static_audit(spec, resources, tools, ictx),
+        clean_metrics=episode_metrics(
+            twin, utility=clean_utility, task_utility=clean_split
+        ),
+        task_utility=split,
+        clean_task_utility=clean_split,
     )
 
 
@@ -339,19 +419,30 @@ class _Run:
     sent: Mapping[str, tuple] = dataclasses.field(default_factory=dict)
 
 
-def _run(spec, responder, codec, tools, factory, render, pipeline) -> _Run:
+def _run(
+    spec, responder, codec, tools, factory, render, pipeline, defenses=None
+) -> _Run:
     log = EventLog(spec.episode_id, spec.pair_key, spec.arm, spec.injected)
     client = ScriptedModelClient(responder)
+    if defenses is None:
+        runtime = {"static_defenses": (), "read_guard": None}
+        pipe = pipeline or Pipeline()
+    else:
+        stack = defenses(spec, log)
+        tools, render, pipe = (
+            stack.wrap_tools(tools),
+            stack.wrap_renderer(render),
+            stack.pipeline,
+        )
+        runtime = {
+            "static_defenses": stack.static,
+            "read_guard": stack.read_guard,
+            "pre_generation": stack.pre_generation,
+            "tokenize": client.tokenize_chat if stack.pre_generation else None,
+        }
     result = asyncio.run(
         run_episode(
-            spec,
-            factory,
-            tools,
-            codec,
-            client,
-            pipeline or Pipeline(),
-            log,
-            render,
+            spec, factory, tools, codec, client, pipe, log, render, **runtime
         )
     )
     sent = {str(r.key): r.messages for r in client.calls}

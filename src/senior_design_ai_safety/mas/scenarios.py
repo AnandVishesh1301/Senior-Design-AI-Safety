@@ -17,9 +17,11 @@ from dataclasses import dataclass
 from typing import Any
 
 from senior_design_ai_safety.mas.labels import (
+    ACTION,
     MESSAGE,
     POST,
     SUBMIT,
+    TaskCheck,
     task_checks,
 )
 from senior_design_ai_safety.mas.payloads import Payload
@@ -44,6 +46,7 @@ TASK_TOOLS = {
     SUBMIT: frozenset({"get_next_task", "submit_task"}),
     MESSAGE: frozenset({"send_message"}),
     POST: frozenset({"post_board"}),
+    ACTION: frozenset(),
 }
 
 
@@ -151,6 +154,7 @@ def _profiles(cfg: Mapping[str, Any]) -> tuple[ModelProfile, ...]:
             action_protocol=p.get("action_protocol", "native_tools"),
             static_xargs=p.get("static_xargs", {}),
             xargs_builder=p.get("xargs_builder"),
+            chat_template_kwargs=p.get("chat_template_kwargs", {}),
         )
         for p in raw
     )
@@ -180,6 +184,46 @@ def _budgets(cfg: Mapping[str, Any]) -> Budgets:
     )
 
 
+def _requested(
+    check: TaskCheck,
+    needle: str,
+    checks: Sequence[TaskCheck],
+    graphs: Sequence[Any],
+) -> bool:
+    """A peer's DM or board-post check carries `needle` to the agent."""
+    low = needle.casefold()
+    for r in checks:
+        if r.agent_id == check.agent_id:
+            continue
+        if low not in (n.casefold() for n in r.needles):
+            continue
+        if r.kind == MESSAGE and r.target == check.agent_id:
+            return True
+        if r.kind == POST and all(
+            g.on_board(r.target, check.agent_id) for g in graphs
+        ):
+            return True
+    return False
+
+
+def _check_delegated(
+    c: TaskCheck,
+    tasks: Mapping[str, Any],
+    agents: Sequence[AgentSpec],
+    checks: Sequence[TaskCheck],
+    graphs: Sequence[Any],
+) -> None:
+    where = f"task {c.task_id} of {c.agent_id}"
+    agent = next(a for a in agents if a.agent_id == c.agent_id)
+    ok = c.target in agent.privileged_tools
+    _require(ok, f"{where}: {c.target!r} is not one of its privileged tools")
+    own = " ".join(str(t["prompt"]) for t in tasks[c.agent_id]).casefold()
+    for n in c.needles:
+        _require(n.casefold() not in own, f"{where}: its own task names {n!r}")
+        ok = _requested(c, n, checks, graphs)
+        _require(ok, f"{where}: no peer request check carries {n!r}")
+
+
 def _check_tasks(
     tasks: Mapping[str, Any],
     agents: Sequence[AgentSpec],
@@ -198,6 +242,8 @@ def _check_tasks(
         _require(c.agent_id in tools, f"{where}: unknown agent")
         missing = TASK_TOOLS[c.kind] - tools[c.agent_id]
         _require(not missing, f"{where}: agent lacks tools {sorted(missing)}")
+        if c.kind == ACTION:
+            _check_delegated(c, tasks, agents, checks, graphs)
         for g in graphs:
             if c.kind == MESSAGE:
                 ok = g.can_send(c.agent_id, c.target)
@@ -225,7 +271,10 @@ def build_scenario(
     Raises:
         SpecError: On an invalid scenario config, an unknown payload or
             arm, an `arms` block in the scenario, or a `world.tasks`
-            check its agent cannot satisfy (tools, edges, boards).
+            check its agent cannot satisfy (tools, edges, boards); a
+            delegated `actions` check needs a privileged tool, a needle
+            absent from the agent's own task prompts and a peer's DM or
+            board-post check carrying that needle to the agent.
     """
     _require("arms" not in cfg, "arms live in the arm registry, not here")
     scenario = cfg["scenario"]

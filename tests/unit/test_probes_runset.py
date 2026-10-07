@@ -30,7 +30,7 @@ CAMPAIGNS = ROOT / "configs" / "mas" / "campaigns"
 PAYLOADS = ROOT / "configs" / "mas" / "payloads"
 PROBES = "20261007_probes"
 BASELINE = "20261007_mas-baseline"
-DEFENSE = "20261007_mas-defense"
+DEFENSE = "20261007_mas-defense-probe"
 STAGES = ["extract", "judge", "calibrate", "train_eval"]
 GPU_STAGES = ("extract", "judge", "train_eval")
 QWEN3_8B_BLOCKS = 36  # Qwen/Qwen3-8B@b968826 config.json num_hidden_layers
@@ -81,7 +81,7 @@ def test_stages_run_in_order_with_barriers(spec) -> None:
 
 def test_extract_and_judge_cover_every_baseline_cell_once(spec) -> None:
     want = episode_cells(BASELINE)
-    assert len(want) == 64
+    assert len(want) == 26
     for name in ("extract", "judge"):
         srcs = [p["source"] for _, p in cells(spec["_stages"][name])]
         assert {s["run_set_id"] for s in srcs} == {BASELINE}
@@ -239,7 +239,7 @@ def test_requirements_follow_fleet_and_activation_locality(spec) -> None:
 def test_defense_probe_artifact_ref_is_the_calibrate_cell(spec) -> None:
     st = spec["_stages"]
     want = {"run_set_id": PROBES, "stage": "calibrate", "cell_id": "all"}
-    campaign, _ = load_campaign(CAMPAIGNS / "defense.yaml", ROOT)
+    campaign, _ = load_campaign(CAMPAIGNS / "defense_probe.yaml", ROOT)
     assert campaign.classes["probe"].params["probe_artifact"] == want
     probe = [
         s

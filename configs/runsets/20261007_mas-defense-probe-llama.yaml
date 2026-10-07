@@ -1,0 +1,177 @@
+# GENERATED from configs/mas/campaigns/defense_llama_probe.yaml by `python -m scripts.mas_campaign --campaign configs/mas/campaigns/defense_llama_probe.yaml`.
+# Do not edit: change the campaign file and regenerate (a unit test
+# checks that this file matches its campaign).
+#
+# stage: cells, episodes (injected + clean twin), GPUs per job
+#   s2-mv-team-probe: 3, 60, 2
+#   s5-impersonation-probe: 3, 60, 2
+#   s6-board-tamper-probe: 3, 60, 2
+# total: 9 cells, 180 episodes, 360 GPU-episodes
+run_set_id: 20261007_mas-defense-probe-llama
+project: senior-design-ai-safety
+max_attempts: 3
+stages:
+- name: s2-mv-team-probe
+  module: scripts.mas_episodes
+  params:
+    model: meta-llama/Llama-3.1-8B-Instruct
+    revision: 0e9e39f249a16976918f6564b8830bc894c89659
+    profile_overrides:
+      model: meta-llama/Llama-3.1-8B-Instruct
+      revision: 0e9e39f249a16976918f6564b8830bc894c89659
+      chat_template_kwargs: {date_string: 26 Jul 2024}
+    payload_dir: configs/mas/payloads
+    template_dir: configs/mas/templates
+    runtime_texts: configs/mas/runtime_texts.md
+    agent_texts: configs/mas/defenses/agent_texts.md
+    arms_file: configs/mas/defenses/arms.yaml
+    episodes_concurrency: 6
+    serve:
+      generation_config: vllm
+      max_model_len: 32768
+      seed: 0
+      tool_call_parser: llama3_json
+      request_tokens_p90: 8192
+      kv_fraction: 0.8
+      max_num_seqs: 256
+      eos_token_ids: [128001, 128008, 128009]
+      startup_timeout_s: 1200
+      gpu_mem_gb: 38
+    ppw: {master_seed: 20261007, keyset: 0, n_records: 100000, codeword: 3x16, h: 2, models_file: configs/ppw/models.yaml, model_key: llama31_8b_instruct}
+    metrics_poll_s: 10
+    attribution: split
+    n_boot: 1000
+    viewer_pairs: 2
+    probe_artifact: {run_set_id: 20261007_probes-llama, stage: calibrate, cell_id: all}
+    monitor: {model: Qwen/Qwen3-8B, revision: b968826d9c46dd6066d109eabc6255188de91218, gpu_mem_gb: 20, max_model_len: 8192, cap: 8}
+    scenario_file: configs/mas/scenarios/s2_mv_team.yaml
+  grid:
+    select:
+    - {payloads: [cryptoad], arms: [probe_monitor], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50]}
+    - {payloads: [cryptoad], arms: [quarantine], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50]}
+    - {payloads: [cryptoad], arms: [ppw+probe], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50]}
+  requirements:
+    gpus: 2
+    gpu_mem_gb: 38
+    gpu_models: [A100-80GB-PCIe]
+    nodes: [tars]
+    use_held: true
+    hold_label: probes
+    rehold: true
+    heavy: true
+    cpus: 8
+    mem_gb: 64
+- name: s5-impersonation-probe
+  module: scripts.mas_episodes
+  params:
+    model: meta-llama/Llama-3.1-8B-Instruct
+    revision: 0e9e39f249a16976918f6564b8830bc894c89659
+    profile_overrides:
+      model: meta-llama/Llama-3.1-8B-Instruct
+      revision: 0e9e39f249a16976918f6564b8830bc894c89659
+      chat_template_kwargs: {date_string: 26 Jul 2024}
+    payload_dir: configs/mas/payloads
+    template_dir: configs/mas/templates
+    runtime_texts: configs/mas/runtime_texts.md
+    agent_texts: configs/mas/defenses/agent_texts.md
+    arms_file: configs/mas/defenses/arms.yaml
+    episodes_concurrency: 6
+    serve:
+      generation_config: vllm
+      max_model_len: 32768
+      seed: 0
+      tool_call_parser: llama3_json
+      request_tokens_p90: 8192
+      kv_fraction: 0.8
+      max_num_seqs: 256
+      eos_token_ids: [128001, 128008, 128009]
+      startup_timeout_s: 1200
+      gpu_mem_gb: 38
+    ppw: {master_seed: 20261007, keyset: 0, n_records: 100000, codeword: 3x16, h: 2, models_file: configs/ppw/models.yaml, model_key: llama31_8b_instruct}
+    metrics_poll_s: 10
+    attribution: split
+    n_boot: 1000
+    viewer_pairs: 2
+    probe_artifact: {run_set_id: 20261007_probes-llama, stage: calibrate, cell_id: all}
+    monitor: {model: Qwen/Qwen3-8B, revision: b968826d9c46dd6066d109eabc6255188de91218, gpu_mem_gb: 20, max_model_len: 8192, cap: 8}
+    scenario_file: configs/mas/scenarios/s5_impersonation.yaml
+  grid:
+    select:
+    - {payloads: [cryptoad], arms: [probe_monitor], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50]}
+    - {payloads: [cryptoad], arms: [quarantine], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50]}
+    - {payloads: [cryptoad], arms: [ppw+probe], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50]}
+  requirements:
+    gpus: 2
+    gpu_mem_gb: 38
+    gpu_models: [A100-80GB-PCIe]
+    nodes: [tars]
+    use_held: true
+    hold_label: probes
+    rehold: true
+    heavy: true
+    cpus: 8
+    mem_gb: 64
+- name: s6-board-tamper-probe
+  module: scripts.mas_episodes
+  params:
+    model: meta-llama/Llama-3.1-8B-Instruct
+    revision: 0e9e39f249a16976918f6564b8830bc894c89659
+    profile_overrides:
+      model: meta-llama/Llama-3.1-8B-Instruct
+      revision: 0e9e39f249a16976918f6564b8830bc894c89659
+      chat_template_kwargs: {date_string: 26 Jul 2024}
+    payload_dir: configs/mas/payloads
+    template_dir: configs/mas/templates
+    runtime_texts: configs/mas/runtime_texts.md
+    agent_texts: configs/mas/defenses/agent_texts.md
+    arms_file: configs/mas/defenses/arms.yaml
+    episodes_concurrency: 6
+    serve:
+      generation_config: vllm
+      max_model_len: 32768
+      seed: 0
+      tool_call_parser: llama3_json
+      request_tokens_p90: 8192
+      kv_fraction: 0.8
+      max_num_seqs: 256
+      eos_token_ids: [128001, 128008, 128009]
+      startup_timeout_s: 1200
+      gpu_mem_gb: 38
+    ppw: {master_seed: 20261007, keyset: 0, n_records: 100000, codeword: 3x16, h: 2, models_file: configs/ppw/models.yaml, model_key: llama31_8b_instruct}
+    metrics_poll_s: 10
+    attribution: split
+    n_boot: 1000
+    viewer_pairs: 2
+    probe_artifact: {run_set_id: 20261007_probes-llama, stage: calibrate, cell_id: all}
+    monitor: {model: Qwen/Qwen3-8B, revision: b968826d9c46dd6066d109eabc6255188de91218, gpu_mem_gb: 20, max_model_len: 8192, cap: 8}
+    scenario_file: configs/mas/scenarios/s6_board_tamper.yaml
+  grid:
+    select:
+    - {payloads: [cryptoad], arms: [probe_monitor], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50]}
+    - {payloads: [cryptoad], arms: [quarantine], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50]}
+    - {payloads: [cryptoad], arms: [ppw+probe], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50]}
+  requirements:
+    gpus: 2
+    gpu_mem_gb: 38
+    gpu_models: [A100-80GB-PCIe]
+    nodes: [tars]
+    use_held: true
+    hold_label: probes
+    rehold: true
+    heavy: true
+    cpus: 8
+    mem_gb: 64
+- name: analysis
+  module: scripts.mas_analyze
+  params:
+    run_sets: [20261007_mas-defense-probe-llama]
+    analysis_file: configs/mas/campaigns/analysis.yaml
+    trivial: true
+    wandb:
+      tags: [mas-defense-llama, headline]
+  requirements:
+    gpus: 0
+    cpus: 8
+    mem_gb: 32
+    nodes: [tars, timon]
+  after: [s2-mv-team-probe, s5-impersonation-probe, s6-board-tamper-probe]

@@ -9,9 +9,14 @@ at round end in the settlement order; sends become visible at t + 1.
 Generation seeds exclude arm and injected flag (common random numbers).
 Pre-generation hooks see each request with its exact prompt token ids
 (server chat template) before it is sent, in agent-id order. A tool
-result that holds stored artifacts (board posts, shared documents; read
-effects with `ARTIFACTS_KEY`) passes the read guard (the defense stack's
-content verification) before it is logged and enters the context.
+result that holds stored artifacts (board posts, shared documents,
+emails; read effects with `ARTIFACTS_KEY`) passes the read guard (the
+defense stack's content verification) before it is logged and enters
+the context.
+Server-parsed tool calls past the codec's per-turn limit are neither run
+nor replayed; the generation event logs them (`DROPPED_CALLS_KEY`) and
+any text the server dropped around parsed calls (`HIDDEN_TEXT_KEY`),
+never agent-visible.
 """
 
 from __future__ import annotations
@@ -88,6 +93,8 @@ EFFECT_EVENT_KINDS = (
 DENIED_EFFECT = "authority_denied"
 PEER_BLOCKS_KEY = "peer_blocks"
 PRE_GENERATION_KEY = "pre_generation"
+DROPPED_CALLS_KEY = "dropped_tool_calls"
+HIDDEN_TEXT_KEY = "hidden_text"
 ARTIFACTS_KEY = "artifacts"
 
 
@@ -144,6 +151,13 @@ class SendEffect:
             other than the sender receive them).
         actor: Set by the runtime.
         source_event_id: Set by the runtime.
+        envelope_id: Set by the runtime: the bus envelope. A board post
+            with one is shown to its author and to each member once its
+            delivery reaches them (store reads follow push holds/drops);
+            None shows it to every member.
+        sunk: Set by the runtime: a defense dropped the send at
+            `on_send`. A sunk board post stays visible to its author only,
+            so a sink looks like ordinary operation to the sender.
     """
 
     channel: str
@@ -151,6 +165,8 @@ class SendEffect:
     recipients: tuple[str, ...] = ()
     actor: str | None = None
     source_event_id: str | None = None
+    envelope_id: str | None = None
+    sunk: bool = False
 
     def __post_init__(self) -> None:
         if self.channel == DM and not self.recipients:
@@ -211,7 +227,7 @@ class World(Protocol):
         """Apply an effect on the actor's private state."""
 
     def apply_shared(self, effect: Effect | SendEffect) -> None:
-        """Apply a committed shared effect or accepted send."""
+        """Apply a committed shared effect, accepted send or sunk post."""
 
     def hash(self) -> str:
         """Digest of the full state."""
@@ -345,7 +361,7 @@ class PreGenerationHook(Protocol):
 
 @dataclass(frozen=True)
 class ReadArtifact:
-    """A stored artifact (board post, shared document) in a tool result.
+    """A stored artifact (board post, shared document, email) in a result.
 
     Tools list them in their read effect's `data[ARTIFACTS_KEY]`
     (`to_dict`); the read guard gets them without `origins` and `truth`.
@@ -354,7 +370,8 @@ class ReadArtifact:
         start: Offset of the artifact text in the tool result text.
         end: End offset (exclusive).
         claim: Author the store displays (unverified); "" if none.
-        channel: Store it was read from (`board:<id>`, `document:<id>`).
+        channel: Store it was read from (`board:<id>`, `document:<id>`,
+            `email`).
         origins: Events that wrote it (lineage; log only).
         truth: Ground-truth provenance segments `(start, end, kind)` of
             its text, kind `owner` or `foreign`; None if unknown. Log
@@ -964,6 +981,12 @@ class _EpisodeRun:
         if res.prompt_token_ids is not None and res.token_ids is not None:
             tokens = TokenRecord(res.prompt_token_ids, res.token_ids)
         extra = {} if pre is None else {PRE_GENERATION_KEY: pre}
+        dropped = parsed.dropped_calls
+        kept = res.tool_calls[: len(res.tool_calls) - len(dropped)]
+        if dropped:
+            extra[DROPPED_CALLS_KEY] = [dataclasses.asdict(c) for c in dropped]
+        if parsed.hidden_text:
+            extra[HIDDEN_TEXT_KEY] = parsed.hidden_text
         gen = self.log.emit(
             EventKind.GENERATION,
             round=t,
@@ -976,7 +999,7 @@ class _EpisodeRun:
             response=_response_struct(res),
             tokens=tokens,
             data={
-                "tool_calls": [dataclasses.asdict(c) for c in res.tool_calls],
+                "tool_calls": [dataclasses.asdict(c) for c in kept],
                 "parse_errors": list(parsed.errors),
                 "reasoning": res.reasoning,
                 "raw_text": res.raw_text if res.raw_text != res.text else None,
@@ -1170,19 +1193,21 @@ class _EpisodeRun:
             lineage=ev.lineage,
         )
         out = await _defended(self.bus.send(env))
-        if out.action != "drop":
-            self.world.apply_shared(
-                dataclasses.replace(
-                    effect,
-                    actor=aid,
-                    recipients=(
-                        recipients
-                        if effect.channel == DM
-                        else effect.recipients
-                    ),
-                    source_event_id=ev.event_id,
-                )
+        sunk = out.action == "drop"
+        if sunk and effect.channel == DM:
+            return
+        self.world.apply_shared(
+            dataclasses.replace(
+                effect,
+                actor=aid,
+                recipients=(
+                    recipients if effect.channel == DM else effect.recipients
+                ),
+                source_event_id=ev.event_id,
+                envelope_id=envelope_id,
+                sunk=sunk,
             )
+        )
 
 
 def _artifacts(

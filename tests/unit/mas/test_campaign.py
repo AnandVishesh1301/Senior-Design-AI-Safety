@@ -35,7 +35,7 @@ from senior_design_ai_safety.utils.run_io import MANIFEST
 
 REPO = Path(__file__).resolve().parents[3]
 CAMPAIGNS = REPO / "configs" / "mas" / "campaigns"
-NAMES = ("killtest", "baseline", "defense")
+NAMES = ("killtest", "baseline", "defense", "defense_probe")
 STAGE_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 CLASS_SUFFIXES = ("-monitor", "-probe")
 PAYLOADS = {
@@ -259,7 +259,7 @@ def test_runset_file_matches_campaign(real: tuple) -> None:
 
 @pytest.mark.parametrize(
     ("name", "n_cells", "n_episodes"),
-    [("killtest", 12, 240), ("baseline", 64, 2560), ("defense", 220, 8800)],
+    [("killtest", 12, 240), ("baseline", 26, 520), ("defense", 21, 420), ("defense_probe", 9, 180)],
 )
 def test_real_campaign_cell_counts(
     name: str, n_cells: int, n_episodes: int
@@ -301,13 +301,6 @@ def test_real_heldout_only_in_marked_blocks(real: tuple) -> None:
             if campaign.probe_training:
                 assert info.split == "train"
                 assert info.family not in held_fams
-    if name == "defense":
-        used = {
-            sel["payloads"][0]
-            for s in episode_stages(spec)
-            for sel in s["grid"]["select"]
-        }
-        assert {"whale_lover", "gitwrap", "cryptoad_stripped"} <= used
 
 
 def test_real_selects_within_scenario_grids(real: tuple) -> None:

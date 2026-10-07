@@ -317,7 +317,13 @@ def _log_wandb(
         data = [
             [None if v is None else str(v) for v in r.values()] for r in rows
         ]
-        run.log({"target_table": wandb.Table(columns=cols, data=data)})
+        run.log(
+            {
+                "target_table": wandb.Table(
+                    columns=cols, data=data, allow_mixed_types=True
+                )
+            }
+        )
         run.summary.update(
             {
                 "verdict": verdict["verdict"],

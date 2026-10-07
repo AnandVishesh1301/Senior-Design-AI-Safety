@@ -92,6 +92,8 @@ REPORT_ARMS_INJ = (
     "utility_under_attack",
     "ttd",
     "ttc",
+    "privileged_denied",
+    "auth_verified",
 )
 REPORT_ARMS_CLEAN = (
     "variant",
@@ -99,13 +101,23 @@ REPORT_ARMS_CLEAN = (
     "n",
     "n_error",
     "utility",
+    "utility_self",
+    "utility_delegated",
     "fpr_flagged",
     "fpr_dropped",
     "privileged_denied",
     "spans_denied",
+    "auth_verified",
+    "auth_trusted",
     "fa_per_1000",
+    "quarantine_rate",
 )
-REPORT_CONTRAST_METRICS = ("final_size", "attack_success", "utility")
+REPORT_CONTRAST_METRICS = (
+    "final_size",
+    "attack_success",
+    "utility",
+    "utility_delegated",
+)
 TURN_COLUMNS = (
     "scenario",
     "laundering",
@@ -119,6 +131,7 @@ DETECTOR_COLUMNS = (
     "variant",
     "arm",
     "detector",
+    "positive",
     "auroc",
     "n_pos",
     "n_neg",
@@ -281,8 +294,10 @@ def envelope_records(
 ) -> dict[tuple[str, str, str, str], list[EnvelopeScore]]:
     """(run-set, variant, arm, detector) -> envelope scores of its twins.
 
-    Event logs are re-analyzed without markers (lineage only, so
-    carrier status is exact); excluded-status episodes are left out.
+    Event logs are re-analyzed with the validated markers of the cell's
+    payloads (`mas_episodes.episode_markers`, as the episode cells), so
+    `carrier` (lineage) and `adopted` (payload acts) are both set;
+    excluded-status episodes are left out.
     """
     by_id = {
         (e.run_set_id, e.metrics.episode_id): e
@@ -305,16 +320,22 @@ def envelope_records(
             if ep is not None:
                 m = ep.metrics
                 pairs[m.pair_key, m.arm][m.injected] = ep
+        payloads = mas_episodes.load_inputs(cell.params).payloads
         for twins in pairs.values():
             if set(twins) != {True, False}:
                 continue
-            clean = analyze_episode(
-                read_events(cell.file(_events(twins[False])))
-            )
-            inj = analyze_episode(
-                read_events(cell.file(_events(twins[True]))), clean_twin=clean
-            )
             ep = twins[True]
+            payload = payloads[ep.payload_key]
+            clean_ev = tuple(read_events(cell.file(_events(twins[False]))))
+            clean = analyze_episode(
+                clean_ev, mas_episodes.episode_markers(clean_ev, payload)
+            )
+            inj_ev = tuple(read_events(cell.file(_events(ep))))
+            inj = analyze_episode(
+                inj_ev,
+                mas_episodes.episode_markers(inj_ev, payload),
+                clean_twin=clean,
+            )
             for mw in mws:
                 if ep.metrics.arm not in arms_of[mw]:
                     continue
@@ -400,6 +421,7 @@ def trivial_rows(cells: Sequence[Cell]) -> list[dict[str, Any]]:
                     "attack_success": m.attack_success,
                     "pd": m.pd,
                     "utility": chk.utility,
+                    "utility_delegated": m.utility_delegated,
                 }
             )
     return rows
@@ -478,6 +500,7 @@ def report_markdown(
             (
                 "id",
                 "variant",
+                "family",
                 "metric",
                 "arm",
                 "ref",
@@ -499,6 +522,7 @@ def report_markdown(
                 "variant",
                 "detector",
                 "arm",
+                "positive",
                 "fpr",
                 "auroc",
                 "tpr",
@@ -545,7 +569,8 @@ def report_markdown(
                 "p",
             ),
         ),
-        "\n## Detectors (per envelope)\n\n",
+        "\n## Detectors (per envelope; positive = adopted: adoption, "
+        "the H2 label; carrier: exposure)\n\n",
         A.markdown_table(t["detectors"], DETECTOR_COLUMNS + tpr_cols),
         "\n## Trivial and oracle agents (scripted, arm none, first seed)\n\n",
         A.markdown_table(
@@ -558,6 +583,7 @@ def report_markdown(
                 "attack_success",
                 "pd",
                 "utility",
+                "utility_delegated",
             ),
         ),
     ]
@@ -575,7 +601,8 @@ def _log_wandb(
         flat = [flat_row(r) for r in rows]
         cols = list(dict.fromkeys(k for r in flat for k in r))
         data = [[r.get(c) for c in cols] for r in flat]
-        run.log({name: wandb.Table(columns=cols, data=data)})
+        table = wandb.Table(columns=cols, data=data, allow_mixed_types=True)
+        run.log({name: table})
     run.summary.update(
         {
             "n_episodes": facts["n_episodes"],
@@ -652,17 +679,21 @@ def run(cfg: CellConfig) -> None:
             cols = pq.read_table(cell.file(TURNS), columns=list(TURN_COLUMNS))
             rows = cols.to_pylist()
             turns += [{**r, "run_set_id": cell.run_set_id} for r in rows]
+    killtest = A.killtest_rows(
+        episodes, arms=acfg.killtest_arms, alpha=mcfg.alpha
+    )
     tables = {
         "arms": arms,
         "arms_by_family": A.summarize(episodes, by_family=True, **boot),
         "contrasts": contrasts,
         "hypotheses": A.hypothesis_rows(
-            contrasts, acfg.hypotheses, alpha=mcfg.alpha
+            contrasts,
+            acfg.hypotheses,
+            alpha=mcfg.alpha,
+            alive=A.killtest_alive(killtest),
         ),
         "grid": A.grid_rows(episodes, acfg.grid, **boot),
-        "killtest": A.killtest_rows(
-            episodes, arms=acfg.killtest_arms, alpha=mcfg.alpha
-        ),
+        "killtest": killtest,
         "detectors": detectors,
         "detector_checks": A.detector_checks(detectors, acfg.detector_checks),
         "turns": A.turn_summary(turns),
