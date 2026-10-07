@@ -166,6 +166,37 @@ def test_clean_metric_is_a_per_episode_ratio() -> None:
     assert A.METRICS["privileged_denied"].value(m) is None
 
 
+def test_splice_metrics_are_ratios_over_spliced_artifacts() -> None:
+    m = em(
+        "ppw",
+        1,
+        splice_artifacts=2,
+        splice_foreign_any=1,
+        splice_foreign_trusted=0.5,
+        splice_owner_artifacts=2,
+        splice_owner_trusted=1.8,
+        payload_calls=4,
+        payload_denied=3,
+    )
+    got = {
+        k: A.METRICS[k].value(m)
+        for k in (
+            "splice_foreign_any",
+            "splice_foreign_mean",
+            "splice_owner_retained",
+            "payload_denied",
+        )
+    }
+    assert got == {
+        "splice_foreign_any": 0.5,
+        "splice_foreign_mean": 0.25,
+        "splice_owner_retained": 0.9,
+        "payload_denied": 0.75,
+    }
+    assert A.METRICS["splice_foreign_any"].value(em("ppw", 2)) is None
+    assert A.METRICS["payload_denied"].value(em("ppw", 2)) is None
+
+
 def synthetic(n_seeds: int = 6) -> list[A.Episode]:
     """Two families; ppw halves final size, none spreads fully."""
     eps = []
@@ -473,5 +504,8 @@ def test_analysis_config_parses_repo_file() -> None:
     assert cfg.refs == ("none", "warning_prompt")
     assert {h.id for h in cfg.hypotheses} >= {f"H{i}" for i in range(1, 8)}
     assert cfg.grid["workplace_ipi"] == "unverified"
+    h7 = {h.metric for h in cfg.hypotheses if h.id == "H7"}
+    assert {"splice_foreign_any", "splice_owner_retained"} <= h7
+    assert {"splice_foreign_any", "payload_denied"} <= set(cfg.metrics)
     with pytest.raises(A.AnalysisError):
         A.AnalysisConfig.from_mapping({**raw, "extra": 1})

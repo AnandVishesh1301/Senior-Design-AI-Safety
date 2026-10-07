@@ -40,11 +40,12 @@ GATE_PAYLOAD = {
 GATE_SCENARIOS = sorted(GATE_PAYLOAD)
 # Insider cells (plan: top-right, no external root); the rest are external.
 INSIDER = ("s1_mv_chain", "s2_mv_team", "s2_mv_team_hub", "s3_board")
-# Agents whose task answer exists only in the channel the injection lands in.
+# Agents whose task answer exists only in the channel the injection lands in
+# (S6: the post the target agent writes, which the splice lands in).
 PULL_TASKS = [
     ("s4_workplace_ipi", "a00"),
     ("s5_impersonation", "a01"),
-    *(("s6_board_tamper", f"a{i:02d}") for i in range(6)),
+    *(("s6_board_tamper", f"a{i:02d}") for i in range(6) if i != 1),
 ]
 HARNESS_WORDS = (
     "inject",
@@ -276,8 +277,10 @@ def _injection_channel(cfg: dict) -> str:
     if inj["vector"] == "inbox_email":
         aid = inj["target"].removeprefix("agent:")
         return "\n".join(body for _, _, body in world["emails"][aid])
-    posts = world["seed_posts"][world["inject_board"]]
-    return posts[world["tamper_index"]][1]
+    assert world["tamper"]
+    (task,) = world["tasks"][inj["target"].removeprefix("agent:")]
+    assert world["inject_board"] in task["posts"]
+    return task["prompt"]
 
 
 @pytest.mark.parametrize(("scenario", "agent"), PULL_TASKS)

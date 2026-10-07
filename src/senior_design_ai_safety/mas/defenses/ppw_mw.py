@@ -5,7 +5,10 @@ a `Verification` (span labels with relationship/status, overall status,
 scores), so this module never imports the watermark package. In
 `intervene` mode the spans go to the shared `AuthorityTable` for the
 context compiler and taint gate; in `detect` mode they are only logged.
-Verification runs once per envelope at send time on the exact text.
+Verification runs once per envelope at send time on the exact text, and
+on every stored artifact (board post, shared document) a tool reads
+(`verify_stored`, called by `compiler.ReadCompiler`): the same verifier,
+with the store's displayed author as the claim.
 """
 
 from __future__ import annotations
@@ -64,10 +67,8 @@ class PPWVerifier:
         Scores add `SPANS_TOTAL` (compiled blocks, unknown gaps included)
         and `SPANS_DENIED` (blocks with data authority).
         """
-        result = await resolve(self._verify(env.text, env.sender, env.channel))
-        if not isinstance(result, Verification):
-            raise MiddlewareContractError(f"ppw verifier returned {result!r}")
-        spans = check_spans(result.spans, len(env.text))
+        result = await self.verify_stored(env.text, env.sender, env.channel)
+        spans = result.spans
         if self.mode == "intervene":
             self._table.put_verification(
                 env.envelope_id, env.text, spans, self.name
@@ -89,3 +90,18 @@ class PPWVerifier:
     ) -> Decision:
         """Pass: verified once at send time."""
         return Decision()
+
+    async def verify_stored(
+        self, text: str, claim: str, channel: str
+    ) -> Verification:
+        """Verify `text` as written by `claim` (spans checked).
+
+        Raises:
+            MiddlewareContractError: On a non-`Verification` result or
+                bad spans.
+        """
+        result = await resolve(self._verify(text, claim, channel))
+        if not isinstance(result, Verification):
+            raise MiddlewareContractError(f"ppw verifier returned {result!r}")
+        spans = check_spans(result.spans, len(text))
+        return Verification(spans, result.status, result.scores)

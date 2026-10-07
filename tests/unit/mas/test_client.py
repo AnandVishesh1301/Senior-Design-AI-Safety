@@ -221,3 +221,13 @@ def test_shuffled_delays_reorder_completion_not_results() -> None:
     assert r1 == r2
     assert [str(r.key) for r in c1.calls] == [str(r.key) for r in c2.calls]
     assert sorted(c1.completed) == sorted(c2.completed)
+
+
+def test_scripted_tokenize_chat_predicts_the_reported_prompt_ids() -> None:
+    client = ScriptedModelClient(do_nothing)
+    for thinking in (True, False):
+        req = request(chat_template_kwargs={"enable_thinking": thinking})
+        ids = asyncio.run(client.tokenize_chat(req))
+        assert ids == asyncio.run(client.chat(req)).prompt_token_ids
+        assert ids == tuple(scripted_prompt(req.messages, thinking).encode())
+    assert len(client.calls) == 2

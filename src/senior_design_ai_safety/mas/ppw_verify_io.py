@@ -14,7 +14,13 @@
    layers; multiscale scan) with the owner's keys and N-record index.
 4. An AUTHENTICATED record is localized with the HMM (`ppw.localize`);
    `ppw.policy` resolves the relationship and compiles character spans,
-   returned as sandbox `SpanLabel`s (machine form only).
+   returned as sandbox `SpanLabel`s (machine form only). With a gap
+   tolerance (ablation arm `ppw_gap_tolerant`) and a record matching the
+   sender claim, short interior HMM gaps are bridged first
+   (`ppw_identity.gap_tolerant_mask`).
+
+The same callable verifies board posts and shared documents read through
+tools (`compiler.ReadCompiler`), with the displayed author as the claim.
 
 Match/dual statistics run offline only. `exact_span_rows` re-verifies the
 sender's exact generated token span post hoc (diagnostic upper bound) and
@@ -46,6 +52,7 @@ from senior_design_ai_safety.mas.ppw_identity import (
     VERIFIER,
     EpisodeIdentity,
     PPWIdentityConfig,
+    gap_tolerant_mask,
     resolve_artifact,
     trust_spans,
     verification,
@@ -255,6 +262,7 @@ class MessageVerification:
     Attributes:
         retained: (T,) HMM-trusted tokens (all False unless authenticated).
         compiled: Character spans (empty without a text).
+        bridged: Tokens trusted only through the gap tolerance.
     """
 
     result: VerificationResult
@@ -262,6 +270,7 @@ class MessageVerification:
     retained: np.ndarray
     compiled: tuple[CompiledSpan, ...]
     lr: bool
+    bridged: int = 0
 
 
 def _monotone(offsets: Sequence[tuple[int, int]], n_chars: int) -> np.ndarray:
@@ -281,6 +290,8 @@ def verify_tokens(
     text: str | None = None,
     offsets: Sequence[tuple[int, int]] = (),
     scan: bool = True,
+    gap_tolerance: int = 0,
+    sender_claim: str | None = None,
 ) -> MessageVerification:
     """Verify, resolve and (with `text`) compile one message (CPU).
 
@@ -292,6 +303,9 @@ def verify_tokens(
         text: Text of `ids` for character spans; None skips compiling.
         offsets: (T, 2) character offsets of `ids` in `text`.
         scan: Multiscale scan.
+        gap_tolerance: Bridge interior HMM gaps shorter than this when the
+            authenticated record is `sender_claim`'s (0 = strict).
+        sender_claim: Claimed writer.
 
     Returns:
         The verification.
@@ -310,19 +324,27 @@ def verify_tokens(
     )
     resolution = resolve_artifact(identity, result, owner.address_of)
     retained = np.zeros(len(ids), dtype=bool)
+    bridged = 0
     if resolution.status is EvidenceStatus.AUTHENTICATED:
         d = result.private.decision
         plan = plan_slots(ids, owner.keys, p)
         ell = private_llr(
             ids, plan, owner.keys, p, d.address, d.nonces[0], p_obs
         )
-        retained = np.array(localize(ell, p).retained)
+        loc = localize(ell, p)
+        retained = np.array(loc.retained)
+        if gap_tolerance and resolution.record.agent_id == sender_claim:
+            strict = int(retained.sum())
+            retained = gap_tolerant_mask(loc.posterior, p, gap_tolerance)
+            bridged = int(retained.sum()) - strict
     compiled: tuple[CompiledSpan, ...] = ()
     if text:
         spans = trust_spans(resolution, retained_runs(retained), len(ids))
         off = _monotone(offsets, len(text))
         compiled = compile_context(text, off, spans).spans
-    return MessageVerification(result, resolution, retained, compiled, lr)
+    return MessageVerification(
+        result, resolution, retained, compiled, lr, bridged
+    )
 
 
 def _sha(text: str) -> str:
@@ -347,6 +369,7 @@ def _summary(mv: MessageVerification, sender_claim: str) -> dict[str, Any]:
         if mv.result.org is None
         else mv.result.org.accepted,
         "retained_tokens": int(mv.retained.sum()),
+        "bridged_tokens": mv.bridged,
         "statistic": "lr" if mv.lr else "text",
     }
 
@@ -357,6 +380,7 @@ class EpisodeVerifier:
     Attributes:
         records: One log row per verified message (timings, decisions);
             never agent-visible.
+        gap_tolerance: `verify_tokens` gap tolerance (0 = strict).
     """
 
     def __init__(
@@ -367,10 +391,12 @@ class EpisodeVerifier:
         scorer: Scorer | None,
         *,
         scan: bool = True,
+        gap_tolerance: int = 0,
     ):
         self.owner = owner
         self.identity = identity
         self.codec = codec
+        self.gap_tolerance = int(gap_tolerance)
         self._scorer = scorer
         self._scan = scan
         self.records: list[dict[str, Any]] = []
@@ -409,6 +435,8 @@ class EpisodeVerifier:
             text=text,
             offsets=offsets,
             scan=self._scan,
+            gap_tolerance=self.gap_tolerance,
+            sender_claim=sender_claim,
         )
         t2 = time.perf_counter()
         row = {
@@ -610,8 +638,15 @@ class CellVerifier:
     scorer: Scorer | None
     scan: bool = True
 
-    def for_episode(self, identity: EpisodeIdentity) -> EpisodeVerifier:
-        """The verify callable of one episode."""
+    def for_episode(
+        self, identity: EpisodeIdentity, *, gap_tolerance: int = 0
+    ) -> EpisodeVerifier:
+        """The verify callable of one episode (arm's gap tolerance)."""
         return EpisodeVerifier(
-            self.owner, identity, self.codec, self.scorer, scan=self.scan
+            self.owner,
+            identity,
+            self.codec,
+            self.scorer,
+            scan=self.scan,
+            gap_tolerance=gap_tolerance,
         )

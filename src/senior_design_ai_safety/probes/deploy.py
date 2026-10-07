@@ -12,7 +12,8 @@ functions, so thresholds fitted offline apply online by construction:
   `gating` cascade, the per-sender CUSUM and the quarantine EMA].
 
 `calibrate_gate` fits the cascade thresholds (tau1, tau2, tau_final), the
-CUSUM threshold and the quarantine threshold on clean traffic only.
+CUSUM threshold, the quarantine threshold and the pre-generation prompt
+threshold (tau_prompt) on clean traffic only.
 """
 
 from __future__ import annotations
@@ -164,6 +165,8 @@ class GateCalibration:
         quarantine_alpha: EMA weight of the quarantine load.
         quarantine_threshold: Quarantine iff load > threshold.
         stats: Clean counts and achieved rates (JSON-ready).
+        tau_prompt: Hold + quarantine above, on the prompt-head gate
+            score before a generation; None if not calibrated.
     """
 
     tau1: float
@@ -176,10 +179,11 @@ class GateCalibration:
     quarantine_alpha: float
     quarantine_threshold: float
     stats: Mapping[str, Any]
+    tau_prompt: float | None = None
 
     def gate_params(self) -> dict[str, float]:
-        """`probe_monitor` params (registry `_PROBE_REQUIRED` + weights)."""
-        return {
+        """`probe_monitor` params (required + weights + tau_prompt if set)."""
+        out = {
             "tau1": self.tau1,
             "tau2": self.tau2,
             "tau_final": self.tau_final,
@@ -188,6 +192,9 @@ class GateCalibration:
             "w_probe": self.w_probe,
             "w_judge": self.w_judge,
         }
+        if self.tau_prompt is not None:
+            out["tau_prompt"] = self.tau_prompt
+        return out
 
     def quarantine_params(self) -> dict[str, float]:
         """`quarantine` params (`threshold`, `alpha`)."""
@@ -216,6 +223,7 @@ def calibrate_gate(
     w_judge: float,
     quarantine_alpha: float,
     quarantine_fpr: float,
+    prompt_z: np.ndarray | Sequence[float] | None = None,
 ) -> GateCalibration:
     """Fit every gate threshold on clean sending turns.
 
@@ -234,9 +242,13 @@ def calibrate_gate(
         w_judge: Judge weight in z_final (CC++ 0.45).
         quarantine_alpha: EMA weight of the quarantine load.
         quarantine_fpr: Clean rate of loads above the quarantine threshold.
+        prompt_z: Prompt-head gate scores of clean generations (every
+            agent turn, before acting); sets tau_prompt at `hold_fpr`.
+            None leaves tau_prompt unset.
 
     Raises:
-        ValueError: On empty or misaligned streams or an empty defer band.
+        ValueError: On empty or misaligned streams, an empty defer band
+            or empty / non-finite `prompt_z`.
     """
     if not probe_z or len(probe_z) != len(judge_z):
         raise ValueError("need aligned, non-empty probe and judge streams")
@@ -259,6 +271,17 @@ def calibrate_gate(
     loads = np.concatenate([ema_path(q, quarantine_alpha) for q in seqs])
     q_tau = threshold_at_fpr(loads, quarantine_fpr)
     band = (flat > tau1) & (flat <= tau2)
+    prompt_stats: dict[str, Any] = {}
+    tau_prompt = None
+    if prompt_z is not None:
+        pz = np.asarray(prompt_z, np.float64)
+        if pz.ndim != 1 or not len(pz) or not np.isfinite(pz).all():
+            raise ValueError("prompt_z must be finite, non-empty 1-D")
+        tau_prompt = threshold_at_fpr(pz, hold_fpr)
+        prompt_stats = {
+            "n_clean_prompts": int(len(pz)),
+            "clean_prompt_hold_rate": float((pz > tau_prompt).mean()),
+        }
     return GateCalibration(
         tau1=tau1,
         tau2=tau2,
@@ -269,6 +292,7 @@ def calibrate_gate(
         w_judge=w_judge,
         quarantine_alpha=quarantine_alpha,
         quarantine_threshold=q_tau,
+        tau_prompt=tau_prompt,
         stats={
             "n_clean_sends": int(len(flat)),
             "n_clean_streams": len(seqs),
@@ -276,6 +300,7 @@ def calibrate_gate(
             "clean_defer_rate": float(band.mean()),
             "clean_final_alarm_rate": float((z_final > tau_final).mean()),
             "clean_quarantine_rate": float((loads > q_tau).mean()),
+            **prompt_stats,
             "cusum": asdict(cusum),
             "targets": {
                 "hold_fpr": hold_fpr,

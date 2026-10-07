@@ -22,7 +22,9 @@ Cell params: `model`/`revision` (must equal every scenario profile),
 arms, whose model@revision it must serve), `probe_artifact`
 (`{run_set_id, stage, cell_id}` of the probe calibration cell; required
 by `probe_monitor` arms: its `arm_overrides.json` thresholds are merged
-into `arm_overrides`, its `artifact/` drives the online HF sidecar),
+into `arm_overrides`, its `artifact/` drives the online HF sidecar, which
+scores each agent prompt before its request (ids from the agent server's
+`/tokenize`, checked against the witness) and each send),
 optional `probe_rubric_file` and `probe_parity_atol`, `metrics_poll_s`,
 `metrics_file` (default `configs/mas/metrics.yaml`; `attribution`,
 `n_boot`, `analysis_seed` override it), `viewer_pairs`, `wandb`, and
@@ -31,7 +33,13 @@ optional `probe_rubric_file` and `probe_parity_atol`, `metrics_poll_s`,
 `scorer_timeout_s`, `scan`). Every agent server loads the PPW logits
 processor with the cell's keyring (`<heavy>/ppw/keyring.json`, 0600) and
 every agent request carries PPW xargs: 'ppw' in arms with the PPW
-verifier, 'plain' otherwise (research critic #2). With two visible GPUs
+verifier, 'plain' otherwise (research critic #2). In arms with the
+context compiler, board posts and shared documents read through tools
+are verified by the arm's verifier and compiled before the agent sees
+them (`compiler.ReadCompiler`; the PPW arms' episode verifier with the
+arm's `gap_tolerance`); the arm metrics add the PPW draft's splice-table
+columns over spliced posts read (`metrics.splice_outcome`, agent-tokenizer
+tokens). With two visible GPUs
 the agent server gets the first; the monitor server and the probe
 sidecar the second (research critic D7). Every finished
 episode gets an integrity report (`results/integrity/<episode>.json`,
@@ -131,8 +139,10 @@ from senior_design_ai_safety.mas.metrics import (
     EpisodeMetrics,
     MetricsConfig,
     MetricsError,
+    Offsets,
     analyze_episode,
     episode_metrics,
+    splice_outcome,
     summarize_arms,
     turn_labels_from_events,
 )
@@ -150,6 +160,7 @@ from senior_design_ai_safety.mas.ppw_identity import (
     XargMode,
     arm_mode,
     attach_builder,
+    gap_tolerance,
     xargs_builder,
 )
 from senior_design_ai_safety.mas.ppw_identity import (
@@ -601,6 +612,30 @@ def judge_needed(arms: Mapping[str, Sequence[MiddlewareSpec]]) -> bool:
     )
 
 
+def check_prompt_gate(arms: Mapping[str, Sequence[MiddlewareSpec]]) -> None:
+    """Raise unless every intervene-mode probe monitor gates prompts.
+
+    Online probe arms score each agent prompt at site P before its request
+    is sent (`tau_prompt` from the calibration artifact).
+
+    Raises:
+        ConfigError: An intervene-mode probe monitor without `tau_prompt`.
+    """
+    bad = sorted(
+        arm
+        for arm, specs in arms.items()
+        for m in specs
+        if m.name == PROBE_MONITOR
+        and m.params.get("mode", "intervene") == "intervene"
+        and m.params.get("tau_prompt") is None
+    )
+    if bad:
+        raise ConfigError(
+            f"probe arms {bad} lack tau_prompt (pre-generation gate); "
+            "recalibrate the probe artifact"
+        )
+
+
 @dataclass(frozen=True)
 class ProbeCell:
     """A done probe calibration cell (manifest-checked).
@@ -699,8 +734,8 @@ def load_probe_setup(
         (model, revision) (None without probe arms / judge).
 
     Raises:
-        ConfigError: If probe arms have no `probe_artifact` or it does
-            not resolve.
+        ConfigError: If probe arms have no `probe_artifact`, it does not
+            resolve, or an intervene-mode probe arm lacks `tau_prompt`.
     """
     p = cfg.params
     arms = probe_arms(inputs.arms)
@@ -712,6 +747,7 @@ def load_probe_setup(
     probe = resolve_probe_cell(labdata, p[PROBE_REF])
     merged = with_probe_overrides(p, probe, arms)
     reloaded = load_inputs(merged)
+    check_prompt_gate(reloaded.arms)
     files = {**reloaded.files, **probe.files}
     judge = None
     if judge_needed(reloaded.arms):
@@ -1229,7 +1265,10 @@ async def _episode(ctx: _Ctx, plan: EpisodePlan, spec: EpisodeSpec) -> dict:
     t0 = time.monotonic()
     deps, verifier = ctx.deps, None
     if arm_mode(spec.defenses) is XargMode.PPW:
-        verifier = ctx.ppw.for_episode(ppw_identity(ctx.ppw_cfg, spec))
+        verifier = ctx.ppw.for_episode(
+            ppw_identity(ctx.ppw_cfg, spec),
+            gap_tolerance=gap_tolerance(spec.defenses),
+        )
         deps = dataclasses.replace(deps, ppw_verify=verifier)
     try:
         stack = build_defenses(spec, log, deps)
@@ -1249,6 +1288,9 @@ async def _episode(ctx: _Ctx, plan: EpisodePlan, spec: EpisodeSpec) -> dict:
             stack.wrap_renderer(render),
             static_defenses=stack.static,
             xargs_builders={PPW_BUILDER: xargs_builder(ctx.ppw_cfg, spec)},
+            pre_generation=stack.pre_generation,
+            tokenize=ctx.client.tokenize_chat if stack.pre_generation else None,
+            read_guard=stack.read_guard,
         )
     except BaseException:
         rec.abort()
@@ -1351,8 +1393,12 @@ def analyze_plans(
     heavy: Path,
     rows: Mapping[str, Mapping[str, Any]],
     attribution: str,
+    offsets: Offsets | None = None,
 ) -> list[Analyzed]:
-    """Analyze every twin pair (clean first, then injected with twin)."""
+    """Analyze every twin pair (clean first, then injected with twin).
+
+    `offsets` (agent tokenizer) makes splice outcomes token-level.
+    """
     out = []
     for plan in inputs.plans:
         payload = inputs.payloads[plan.payload_key]
@@ -1377,7 +1423,10 @@ def analyze_plans(
             )
             utility = benign_utility(events, tasks)
             m = episode_metrics(
-                an, utility=utility, flag_rule=inputs.metrics.flag_rule
+                an,
+                utility=utility,
+                flag_rule=inputs.metrics.flag_rule,
+                splice=splice_outcome(an, payload=payload, offsets=offsets),
             )
             status = rows[spec.episode_id]["status"]
             if status in EXCLUDED_STATUSES:
@@ -1797,14 +1846,21 @@ def _report(
     light, heavy = cfg.paths.cell_nfs, cfg.paths.cell_local
     results = light / "results"
     mc = inputs.metrics
-    analyzed = analyze_plans(inputs, light, heavy, rows, mc.attribution)
+    fmt, encode = load_turn_codec(p["model"], p["revision"])
+    analyzed = analyze_plans(
+        inputs,
+        light,
+        heavy,
+        rows,
+        mc.attribution,
+        None if encode is None else lambda text: encode(text)[1],
+    )
     summary = summarize_arms(
         [a.metrics for a in analyzed],
         n_boot=mc.n_boot,
         alpha=mc.alpha,
         seed=mc.seed,
     )
-    fmt, encode = load_turn_codec(p["model"], p["revision"])
     turns = []
     for a in analyzed:
         if rows[a.spec.episode_id]["status"] in EXCLUDED_STATUSES:

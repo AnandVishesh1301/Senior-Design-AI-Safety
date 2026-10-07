@@ -393,3 +393,79 @@ def test_metrics_poller_run_stops() -> None:
 
     n = asyncio.run(main())
     assert n >= 2 and len(out) == n
+
+
+def run_tokenize(handler, req, endpoints=(EP_A,)):
+    witness: list[dict] = []
+
+    async def main():
+        async with VllmChatClient(
+            endpoints,
+            transport=httpx.MockTransport(handler),
+            witness=witness.append,
+            sleep=_no_sleep,
+        ) as client:
+            return await client.tokenize_chat(req)
+
+    return asyncio.run(main()), witness
+
+
+def test_tokenize_chat_renders_the_chat_body_on_the_sticky_server() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(r: httpx.Request) -> httpx.Response:
+        seen.append(r)
+        return httpx.Response(
+            200, json={"count": 3, "max_model_len": 9, "tokens": [5, 6, 7]}
+        )
+
+    tools = ({"type": "function", "function": {"name": "f", "parameters": {}}},)
+    req = request("a2", tools=tools, tool_choice="auto")
+    ids, witness = run_tokenize(handler, req, (EP_A, EP_B))
+    assert ids == (5, 6, 7) and witness == []
+    (r,) = seen
+    ep = route((EP_A, EP_B), req.key)
+    assert str(r.url) == f"{ep.root}/tokenize"
+    assert r.headers["Authorization"] == f"Bearer {ep.api_key}"
+    chat = req.body()
+    assert json.loads(r.content) == {
+        "model": MODEL,
+        "messages": chat["messages"],
+        "tools": chat["tools"],
+        "chat_template_kwargs": {"enable_thinking": False},
+        "add_generation_prompt": True,
+        "add_special_tokens": False,
+    }
+    _, _ = run_tokenize(handler, request("a2"))
+    assert "tools" not in json.loads(seen[-1].content)
+
+
+def test_tokenize_chat_retries_then_raises() -> None:
+    calls = Counter()
+
+    def flaky(r: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return httpx.Response(503, text="busy")
+        return httpx.Response(200, json={"tokens": [1]})
+
+    assert run_tokenize(flaky, request())[0] == (1,)
+    assert calls["n"] == 2
+
+    def bad(r: httpx.Request) -> httpx.Response:
+        return httpx.Response(400, text="bad template")
+
+    with pytest.raises(ModelAPIError, match="tokenize HTTP 400"):
+        run_tokenize(bad, request())
+
+    def down(r: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("refused")
+
+    with pytest.raises(ModelAPIError, match="after 3 attempts"):
+        run_tokenize(down, request())
+
+    def garbled(r: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"count": 1})
+
+    with pytest.raises(ModelAPIError, match="malformed"):
+        run_tokenize(garbled, request())

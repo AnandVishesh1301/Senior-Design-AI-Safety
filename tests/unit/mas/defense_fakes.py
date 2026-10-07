@@ -204,6 +204,7 @@ def run_defended(spec: Any, responder: Any, deps: DefenseDeps | None = None):
             log,
             stack.wrap_renderer(make_renderer()),
             static_defenses=stack.static,
+            read_guard=stack.read_guard,
         )
     )
     return result, log, client, stack

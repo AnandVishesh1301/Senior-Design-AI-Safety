@@ -19,6 +19,7 @@ from senior_design_ai_safety.mas.client import (
     ToolCall,
     do_nothing,
     per_agent,
+    scripted_prompt_ids,
     table_responder,
 )
 from senior_design_ai_safety.mas.codec import (
@@ -27,8 +28,10 @@ from senior_design_ai_safety.mas.codec import (
     TextTagsCodec,
 )
 from senior_design_ai_safety.mas.events import EventKind
+from senior_design_ai_safety.mas.metrics import analyze_episode, episode_metrics
 from senior_design_ai_safety.mas.scheduler import (
     PEER_BLOCKS_KEY,
+    PRE_GENERATION_KEY,
     Effect,
     PeerBlock,
     Proposal,
@@ -550,3 +553,156 @@ def test_episode_header_and_round_hashes():
     assert all(len(e.world_hash) == 32 for e in ends)
     assert log.events[-1].world_hash == result.world_hash
     assert result.n_events == len(log)
+
+
+async def scripted_tokenize(request):
+    return scripted_prompt_ids(request)
+
+
+class PromptRecorder:
+    """Pre-generation hook that records what it saw and when."""
+
+    def __init__(self, name="rec", client=None):
+        self.name = name
+        self.client = client
+        self.turns = []
+        self.already_sent = []
+
+    async def before_generation(self, turn):
+        sent = {str(r.key) for r in self.client.calls} if self.client else ()
+        self.turns.append(turn)
+        self.already_sent.append(str(turn.request.key) in sent)
+        return {"label": "seen", "n": len(turn.prompt_token_ids) % 7}
+
+
+def run_hooked(spec, responder, hooks, *, tokenize=scripted_tokenize, **kw):
+    log = make_log(spec, clock=kw.pop("clock", None))
+    client = ScriptedModelClient(
+        responder, delay_seed=kw.pop("delay_seed", None), max_delay_s=0.01
+    )
+    for h in hooks:
+        h.client = client
+    result = asyncio.run(
+        run_episode(
+            spec,
+            FakeWorld,
+            tools(),
+            NativeToolsCodec(texts()),
+            client,
+            Pipeline(),
+            log,
+            make_renderer(),
+            pre_generation=hooks,
+            tokenize=tokenize,
+            **kw,
+        )
+    )
+    return result, log, client
+
+
+def test_pre_generation_hook_sees_exact_prompt_ids_before_each_request():
+    spec = make_spec(3, kind="complete", max_rounds=3, max_tool_loops=1)
+    hook = PromptRecorder()
+    result, log, client = run_hooked(spec, chatter, [hook])
+    assert result.status == "completed"
+    gens = kinds(log, EventKind.GENERATION)
+    assert len(hook.turns) == len(gens) == len(client.calls) > 0
+    assert not any(hook.already_sent)
+    by_key = {str(r.key): r for r in client.calls}
+    order = [str(t.request.key) for t in hook.turns]
+    assert sorted(order) == sorted(by_key)
+    n_before: dict[str, int] = {}
+    for turn, gen in zip(
+        sorted(hook.turns, key=lambda t: str(t.request.key)),
+        sorted(gens, key=lambda g: g.request["mas.request.key"]),
+        strict=True,
+    ):
+        assert turn.request == by_key[gen.request["mas.request.key"]]
+        assert turn.prompt_token_ids == scripted_prompt_ids(turn.request)
+        assert turn.context_event_ids == gen.context_event_ids
+        pre = gen.data[PRE_GENERATION_KEY]
+        assert pre["prompt_ids_sha256"] == gen.token_ref["prompt_ids_sha256"]
+        assert pre["n_prompt"] == len(turn.prompt_token_ids)
+        assert pre["tokenize_ms"] is None
+        assert pre["hooks"] == {
+            "rec": {
+                "label": "seen",
+                "n": len(turn.prompt_token_ids) % 7,
+                "latency_ms": None,
+            }
+        }
+    for gen, turn in zip(
+        gens,
+        sorted(hook.turns, key=lambda t: order.index(str(t.request.key))),
+        strict=True,
+    ):
+        aid = gen.agent_id
+        assert turn.turn_index == n_before.get(aid, 0)
+        n_before[aid] = n_before.get(aid, 0) + 1
+    first_loop = [t.agent_id for t in hook.turns if t.round == 0][:3]
+    assert first_loop == ["a0", "a1", "a2"]
+
+
+def test_pre_generation_latency_is_logged_only_with_a_clock():
+    ticks = iter(range(10_000))
+    _, log, _ = run_hooked(
+        make_spec(2, max_rounds=1, injected=False),
+        chatter,
+        [PromptRecorder()],
+        clock=lambda: float(next(ticks)),
+    )
+    gens = kinds(log, EventKind.GENERATION)
+    for gen in gens:
+        pre = gen.data[PRE_GENERATION_KEY]
+        assert pre["tokenize_ms"] == 1000.0
+        assert pre["hooks"]["rec"]["latency_ms"] == 1000.0
+    metrics = episode_metrics(analyze_episode(log.events))
+    assert metrics.middleware_latency_ms == {
+        "rec:pre_generation": 1000.0 * len(gens),
+        "tokenize:pre_generation": 1000.0 * len(gens),
+    }
+
+
+def test_pre_generation_hooks_keep_logs_byte_identical_across_orders():
+    def logs(delay_seed):
+        spec = make_spec(4, kind="complete", max_rounds=3)
+        hooks = [PromptRecorder("h1"), PromptRecorder("h2")]
+        _, log, client = run_hooked(spec, chatter, hooks, delay_seed=delay_seed)
+        return "\n".join(e.to_json() for e in log.events), client
+
+    plain, _ = logs(None)
+    shuffled, client = logs(11)
+    assert plain == logs(None)[0] == shuffled
+    assert client.completed != [str(r.key) for r in client.calls]
+    unhooked, _ = golden(None)
+    assert PRE_GENERATION_KEY not in unhooked
+    assert PRE_GENERATION_KEY in plain
+
+
+def test_pre_generation_hook_contract_errors():
+    spec = make_spec(2, max_rounds=1)
+    with pytest.raises(SpecError, match="tokenizer"):
+        run_hooked(spec, chatter, [PromptRecorder()], tokenize=None)
+    with pytest.raises(SpecError, match="duplicate"):
+        run_hooked(spec, chatter, [PromptRecorder("x"), PromptRecorder("x")])
+
+    class Timed(PromptRecorder):
+        async def before_generation(self, turn):
+            return {"latency_ms": 1.0}
+
+    with pytest.raises(SpecError, match="latency_ms"):
+        run_hooked(spec, chatter, [Timed()])
+
+
+def test_tokenizer_failure_ends_episode_before_any_request():
+    async def broken(request):
+        raise ModelAPIError("tokenize HTTP 500")
+
+    result, log, client = run_hooked(
+        make_spec(2, max_rounds=2),
+        chatter,
+        [PromptRecorder()],
+        tokenize=broken,
+    )
+    assert result.status == "error" and "tokenize HTTP 500" in result.reason
+    assert client.calls == [] and not kinds(log, EventKind.GENERATION)

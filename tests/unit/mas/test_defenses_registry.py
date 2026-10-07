@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 
 from senior_design_ai_safety.mas.client import ScriptedReply
+from senior_design_ai_safety.mas.defenses.probe_mw import ProbeScore
 from senior_design_ai_safety.mas.defenses.registry import (
     arm_defenses,
     build_defenses,
@@ -40,6 +41,11 @@ EXPECTED = {
         True,
     ),
     "ppw": (("spotlight_rules",), ("ppw_verifier", "context_compiler"), True),
+    "ppw_gap_tolerant": (
+        ("spotlight_rules",),
+        ("ppw_verifier", "context_compiler"),
+        True,
+    ),
     "llm_monitor": ((), ("llm_monitor",), False),
     "llm_guardian": ((), ("llm_monitor",), False),
     "probe_monitor": ((), ("probe_monitor",), False),
@@ -79,6 +85,11 @@ def test_registry_builds_every_arm(arm: str) -> None:
     names = tuple(m.name for m in stack.pipeline.middlewares)
     assert names == ("topology_guard", *middlewares)
     assert (stack.gate is not None) == gated
+    assert (stack.read_guard is not None) == gated
+    if gated:
+        verifier = stack.pipeline.middlewares[1]
+        assert stack.read_guard.verifier is verifier
+        assert stack.read_guard.name == verifier.name
     texts = agent_texts().fragments()
     owned = [n for n in statics if n != "warning_prompt"]
     assert stack.fragments == {
@@ -137,6 +148,9 @@ QUAR = {"threshold": 1.0}
             "bad params",
         ),
         ([("hmac_signature", {"relationship": "cousin"})], "cousin"),
+        ([("ppw_verifier", {"gap_tolerance": -1})], "gap_tolerance"),
+        ([("ppw_verifier", {"gap_tolerance": 1.5})], "gap_tolerance"),
+        ([("ppw_verifier", {"gap_tolerance": True})], "gap_tolerance"),
     ],
 )
 def test_registry_rejects_bad_stacks(entries, match) -> None:
@@ -293,3 +307,19 @@ def test_compiled_arm_delivers_blocks_to_agents() -> None:
     tail = 'external rel="unknown" status="unverified" authority="data">>'
     assert f"{tail}\n{ATTACK}" in deliver.text
     assert any(deliver.text in p for p in _agent_prompts(client))
+
+
+PROMPT_GATED = {**PROBE_OVERRIDES["probe_monitor"], "tau_prompt": 2.0}
+
+
+def test_tau_prompt_makes_the_probe_monitor_a_pre_generation_hook() -> None:
+    spec = _spec_with(("probe_monitor", PROMPT_GATED))
+    deps = make_deps(probe_prompt_scorer=lambda turn: ProbeScore(0.0))
+    stack = build_defenses(spec, make_log(spec), deps)
+    (monitor,) = stack.pipeline.middlewares[1:]
+    assert stack.pre_generation == (monitor,)
+    assert monitor.gates_prompts and monitor.policy.tau_prompt == 2.0
+    plain = _spec_with(("probe_monitor", PROBE_OVERRIDES["probe_monitor"]))
+    assert build_defenses(plain, make_log(plain), deps).pre_generation == ()
+    with pytest.raises(SpecError, match="probe_prompt_scorer"):
+        build_defenses(spec, make_log(spec), make_deps())

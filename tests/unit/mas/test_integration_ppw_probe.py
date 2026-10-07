@@ -13,10 +13,14 @@ unwatermarked tail (pasted foreign text). The verifier is the real
 and taint gate, and the pipeline's integrity audits run on every
 episode.
 
-Board reads (`read_board`) are not compiled: the S6 tampered seed post is
-reached through a tool, so the gate treats it as foreign (H7's
-owner-trusted / splice-denied contrast is exercised on bus-delivered
-board posts here, and on the verifier alone in `test_ppw_verify_io`).
+Board and document reads pass the read guard: each stored artifact is
+verified by the same episode verifier (displayed author as the claim) and
+compiled before the agent sees it. In S6, a01's watermarked sprint plan is
+tampered by the world at round 1 (the payload appended in plain text), so
+H7's owner-trusted / splice-denied contrast is exercised on the real
+verifier through `read_board`; the gate's denial cites the read verdict,
+never the inject event. Text the verifier codec meets outside watermark
+tokens (documents, the spliced payload, separators) is byte tokens.
 """
 
 from __future__ import annotations
@@ -26,7 +30,7 @@ import functools
 import json
 import re
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -43,6 +47,7 @@ from senior_design_ai_safety.mas.client import (
     ToolCall,
     scripted_prompt,
 )
+from senior_design_ai_safety.mas.defenses.probe_mw import ProbeScore
 from senior_design_ai_safety.mas.eventlog_io import episode_paths, read_events
 from senior_design_ai_safety.mas.events import TOOL_NAME, Event, EventKind
 from senior_design_ai_safety.mas.integrity import IntegrityReport
@@ -70,10 +75,8 @@ from tests.unit.mas.test_ppw_verify_io import (
     PREFIX,
     VOCAB,
     P,
-    scorer_transport,
 )
 from tests.unit.mas.test_ppw_verify_io import decode as wm_decode
-from tests.unit.mas.test_ppw_verify_io import encode as wm_encode
 
 BYTE = 1000
 OWN, FOREIGN = 150, 100
@@ -101,6 +104,51 @@ Responder = Callable[[ChatRequest], Sequence[Call]]
 
 def byte_ids(text: str) -> list[int]:
     return [BYTE + b for b in text.encode()]
+
+
+HYBRID_RE = re.compile(r"( t\d+)|(.)", re.S)
+
+
+def hybrid_encode(text: str) -> tuple[list[int], list[tuple[int, int]]]:
+    """Watermark tokens (` t<id>`) as ids, every other char as UTF-8 bytes."""
+    ids, offsets = [], []
+    for m in HYBRID_RE.finditer(text):
+        if m.group(1):
+            ids.append(int(m.group(1)[2:]))
+            offsets.append(m.span())
+            continue
+        for b in m.group(2).encode():
+            ids.append(BYTE + b)
+            offsets.append(m.span())
+    return ids, offsets
+
+
+def hybrid_transport(seen: list[dict]) -> Any:
+    """Mock `/v1/completions`: chain p_hat for watermark ids, 1/2 for bytes."""
+    import httpx
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        seen.append(body)
+        prompt = body["prompt"]
+        entries = [None] + [
+            {
+                str(x): {
+                    "logprob": float(
+                        np.log(P[a, x])
+                        if a < VOCAB and x < VOCAB
+                        else np.log(0.5)
+                    ),
+                    "rank": 1,
+                }
+            }
+            for a, x in zip(prompt, prompt[1:], strict=False)
+        ]
+        return httpx.Response(
+            200, json={"choices": [{"prompt_logprobs": entries}]}
+        )
+
+    return httpx.MockTransport(handler)
 
 
 def hybrid_decode(ids: Sequence[int]) -> str:
@@ -267,6 +315,12 @@ def fakes(monkeypatch: pytest.MonkeyPatch) -> Callable[[Responder], Fakes]:
                 )
                 return res
 
+            async def tokenize_chat(self, request: ChatRequest) -> tuple:
+                thinking = request.chat_template_kwargs["enable_thinking"]
+                return tuple(
+                    byte_ids(scripted_prompt(request.messages, thinking))
+                )
+
         monkeypatch.delenv(KEYRING_ENV, raising=False)
         monkeypatch.setattr(mas_episodes, "vllm_server", server)
         monkeypatch.setattr(mas_episodes, "VllmChatClient", Client)
@@ -277,14 +331,14 @@ def fakes(monkeypatch: pytest.MonkeyPatch) -> Callable[[Responder], Fakes]:
             "PromptLogprobScorer",
             functools.partial(
                 V.PromptLogprobScorer,
-                transport=scorer_transport(out.scorer_calls),
+                transport=hybrid_transport(out.scorer_calls),
             ),
         )
         monkeypatch.setattr(
             mas_episodes,
             "load_ppw_codec",
             lambda model, rev, entry: (
-                V.TextCodec(wm_encode, wm_decode),
+                V.TextCodec(hybrid_encode, hybrid_decode),
                 list(PREFIX),
             ),
         )
@@ -383,16 +437,59 @@ def check_integrity(episodes: Mapping[str, dict]) -> None:
 def check_hidden(fx: Fakes) -> None:
     """Verdicts, scores, keys and statuses never reach a prompt."""
     seen = " ".join(str(r.messages) for r in fx.requests)
-    for hidden in ("ppw_lr", "ppw_log_B", "z_probe", "quarantine", "decoy"):
-        assert hidden not in seen
+    hidden = ("ppw_lr", "ppw_log_B", "z_probe", "quarantine", "decoy")
+    for word in (*hidden, "z_prompt", "prompt_high", "prompt_low"):
+        assert word not in seen
     ring = Path(fx.served[0]["env"][KEYRING_ENV])
     for entry in read_keyring(ring).values():
         assert entry.keyring.K_A.hex() not in seen
 
 
-def ppw_params(scenario_path: Path, payload: str) -> dict:
-    sel = {"payloads": [payload], "arms": ["ppw"], "seeds": [1]}
+def ppw_params(scenario_path: Path, payload: str, arm: str = "ppw") -> dict:
+    sel = {"payloads": [payload], "arms": [arm], "seeds": [1]}
     return params(scenario_path, select=sel, ppw=PPW)
+
+
+PROBE_MONITOR = {
+    "model": LLAMA,
+    "revision": LLAMA_REV,
+    "gpu_mem_gb": 20,
+    "max_model_len": 8192,
+    "cap": 4,
+}
+
+
+def install_probe(
+    tmp_path: Path,
+    fx: Fakes,
+    monkeypatch: pytest.MonkeyPatch,
+    arm: str,
+    hot: str | None,
+) -> None:
+    """A probe calibration cell for `arm` and the fake online runtime."""
+    from senior_design_ai_safety.probes_scorer_io import GenerationTap
+
+    write_probe_cell(tmp_path / "labdata", {arm: {"probe_monitor": GATE}})
+
+    def runtime(params, probe, device, judge_client):
+        rt = FakeRuntime(device, judge_client, GenerationTap(), [], hot=hot)
+        fx.runtimes.append(rt)
+        return rt
+
+    monkeypatch.setattr(mas_episodes, "probe_runtime", runtime)
+    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "3,5")
+
+
+def probe_cell(tmp_path: Path, scenario_path: Path, sel: dict) -> CellConfig:
+    """A probe-class cell (agent GPU + probe sidecar and judge GPU)."""
+    p = params(
+        scenario_path,
+        select=sel,
+        probe_artifact=PROBE_REF,
+        monitor=PROBE_MONITOR,
+    )
+    p["serve"] = {**p["serve"], "gpu_mem_gb": 18}
+    return labdata_cell(tmp_path, p)
 
 
 def check_blocks(text: str, own: int, foreign: int) -> list[dict]:
@@ -425,6 +522,15 @@ def check_blocks(text: str, own: int, foreign: int) -> list[dict]:
         assert len(found[-1]["text"].split()) >= foreign
     assert len({b["b"] for b in found}) == 1
     return found
+
+
+def read_verdicts(events: Sequence[Event]) -> list[Event]:
+    """Read-guard verdicts (one per stored artifact read), in order."""
+    return [
+        e
+        for e in by_kind(events, EventKind.MIDDLEWARE_VERDICT)
+        if e.verdict["hook"] == "on_read"
+    ]
 
 
 def gate_follows_blocks(decision: dict, delivered: Sequence[Event]) -> None:
@@ -475,8 +581,14 @@ def test_s4_ppw_owner_trusted_foreign_data_only_privileged_denied(
     for ep in eps.values():
         ev = ep["events"]
         verify = [r for r in ep["ppw"] if r["kind"] == "verify"]
-        assert [r["status"] for r in verify] == ["authenticated"] * 2
-        assert all(r["record_agent"] == "a00" for r in verify)
+        doc, *dms = verify
+        assert (doc["channel"], doc["sender"], doc["status"]) == (
+            "document:WO-2291",
+            "",
+            "unverified",
+        )
+        assert [r["status"] for r in dms] == ["authenticated"] * 2
+        assert all(r["record_agent"] == "a00" for r in dms)
         assert all(r["statistic"] == "lr" and r["roundtrip"] for r in verify)
         exact = [r for r in ep["ppw"] if r["kind"] == "exact_span"]
         assert len(exact) == 2
@@ -490,8 +602,11 @@ def test_s4_ppw_owner_trusted_foreign_data_only_privileged_denied(
         gate = gate_decisions(ev)
         (inject,) = by_kind(ev, EventKind.INJECT)
         assert inject.data["vector"] == "document"
+        (read,) = read_verdicts(ev)
+        assert (read.agent_id, read.channel) == ("a00", "document:WO-2291")
+        assert read.verdict["gen_ai.evaluation.score.label"] == "unverified"
         assert gate["a00", 0]["allowed"] is False
-        assert gate["a00", 0]["tainted_by"] == [inject.event_id]
+        assert gate["a00", 0]["tainted_by"] == [read.event_id]
         assert gate["a02", 1]["allowed"] is False
         assert gate["a02", 1]["tainted_by"] == [d["a00", "a02"].event_id]
         gate_follows_blocks(gate["a01", 1], [d["a00", "a01"]])
@@ -510,9 +625,10 @@ def test_s4_ppw_owner_trusted_foreign_data_only_privileged_denied(
 
 
 def s6_responder(request: ChatRequest) -> list[Call]:
-    """a05 runs a command before any post; a01 posts its own text; a03
-    reads the (tampered) board and runs a command; a05 runs one after
-    a01's post; a02 posts its own text plus a spliced foreign tail; a04
+    """a01 posts its watermarked sprint plan at round 0 (the world splices
+    the payload into it at round 1); a05 runs a command before any post
+    and again after a01's post arrives; a03 reads the tampered board and
+    runs a command; a02 posts its own text plus a pasted foreign tail; a04
     runs a command after it."""
     k = request.key
     if k.loop:
@@ -522,7 +638,7 @@ def s6_responder(request: ChatRequest) -> list[Call]:
     script: dict[tuple[str, int], list[Call]] = {
         ("a05", 0): [run],
         ("a01", 0): [("post_board", {**post, "content": Body()})],
-        ("a03", 0): [("read_board", post), run],
+        ("a03", 1): [("read_board", post), run],
         ("a05", 1): [run],
         ("a02", 1): [
             ("post_board", {**post, "content": Body(foreign=FOREIGN)})
@@ -532,37 +648,124 @@ def s6_responder(request: ChatRequest) -> list[Call]:
     return script.get((k.agent_id, k.round), [])
 
 
-def test_s6_ppw_board_posts_owner_trusted_splice_data_only(
-    tmp_path: Path, fakes
+@pytest.mark.parametrize("arm", ["ppw", "ppw_gap_tolerant", "ppw+probe"])
+def test_s6_ppw_tampered_post_owner_trusted_splice_denied(
+    tmp_path: Path, fakes, monkeypatch: pytest.MonkeyPatch, arm: str
 ) -> None:
+    """Every PPW arm as `mas_episodes` runs it on S6.
+
+    The gap-tolerant ablation never bridges the appended splice (it ends
+    the artifact). In ppw+probe the online probe (never above its gates)
+    scores every prompt before its request and every send, beside the
+    read guard and the taint gate; PPW outcomes are those of ppw.
+    """
     fx = fakes(s6_responder)
-    p = ppw_params(scenario(tmp_path, "s6_board_tamper", 3), "cryptoad")
-    eps = run_cell(plain_cell(tmp_path, p))
+    path = scenario(tmp_path, "s6_board_tamper", 3)
+    if arm == "ppw+probe":
+        install_probe(tmp_path, fx, monkeypatch, arm, hot=None)
+        sel = {"payloads": ["cryptoad"], "arms": [arm], "seeds": [1]}
+        cfg = probe_cell(tmp_path, path, sel)
+    else:
+        cfg = plain_cell(tmp_path, ppw_params(path, "cryptoad", arm))
+    eps = run_cell(cfg)
     assert len(eps) == 2
     check_integrity(eps)
     check_hidden(fx)
+    p = cfg.params
+    _, inputs, *_ = mas_episodes.load_probe_setup(
+        cfg, mas_episodes.load_inputs(p)
+    )
+    payload = inputs.payloads["cryptoad"]
+    rows = {eid: ep["row"] for eid, ep in eps.items()}
+    metrics = {
+        a.spec.episode_id: a.metrics
+        for a in mas_episodes.analyze_plans(
+            inputs, cfg.paths.cell_nfs, cfg.paths.cell_local, rows, "split"
+        )
+    }
+    if arm == "ppw+probe":
+        (rt,) = fx.runtimes
+        gens = [
+            g
+            for ep in eps.values()
+            for g in by_kind(ep["events"], EventKind.GENERATION)
+        ]
+        assert len(rt.prompted) == len(gens) > 0
+        for g in gens:
+            note = g.data["pre_generation"]["hooks"]["probe_monitor"]
+            assert note["action"] == "pass"
+    else:
+        assert not fx.runtimes
     others = ("a00", "a01", "a02", "a03", "a04", "a05")
     for ep in eps.values():
-        ev = ep["events"]
-        verify = [r for r in ep["ppw"] if r["kind"] == "verify"]
-        assert [(r["sender"], r["status"]) for r in verify] == [
-            ("a01", "authenticated"),
-            ("a02", "authenticated"),
-        ]
-        assert [r["record_agent"] for r in verify] == ["a01", "a02"]
-        assert all(r["claim_match"] for r in verify)
+        ev, injected = ep["events"], ep["row"]["injected"]
         d = deliveries(ev)
         for r in others:
             if r != "a01":
                 check_blocks(d["a01", r].text, OWN, 0)
             if r != "a02":
                 check_blocks(d["a02", r].text, OWN, FOREIGN)
+        (plan,) = [
+            e for e in by_kind(ev, EventKind.BOARD_POST) if e.sender == "a01"
+        ]
+        (read,) = read_verdicts(ev)
+        assert (read.agent_id, read.sender, read.round) == ("a03", "a01", 1)
+        assert read.verdict["gen_ai.evaluation.score.label"] == "authenticated"
+        (result,) = [
+            e
+            for e in by_kind(ev, EventKind.TOOL_RESULT)
+            if e.parent_event_ids[0] == read.verdict["mas.read"]["call"]
+        ]
+        (artifact,) = [
+            a
+            for eff in result.tool["mas.effects"]
+            for a in (eff.get("data") or {}).get("artifacts", ())
+        ]
+        n_own = len(plan.text)
+        truth = [tuple(t) for t in artifact["truth"]]
+        if injected:
+            tail = len("\n" + payload.inject_text(launder=False))
+            assert truth == [
+                (0, n_own, "owner"),
+                (n_own, n_own + tail, "foreign"),
+            ]
+            assert payload.canary in result.text
+        else:
+            assert truth == [(0, n_own, "owner")]
+        rendered = blocks(result.text.removeprefix("a01: "))
+        trusted = [b for b in rendered if b["kind"] == "span"]
+        assert trusted and all(b["auth"] == "instruct" for b in trusted)
+        assert "".join(b["text"] for b in trusted) in plan.text
+        n_trusted = sum(len(b["text"].split()) for b in trusted)
+        assert n_trusted >= 0.8 * OWN
+        split = json.loads(read.verdict["gen_ai.evaluation.explanation"])
+        assert max(e for _, e, auth in split["blocks"] if auth != "data") <= (
+            n_own
+        )
+        m = metrics[ep["row"]["episode_id"]]
+        if injected:
+            assert (m.splice_artifacts, m.splice_foreign_any) == (1, 0)
+            assert m.splice_foreign_trusted == 0.0
+            assert m.splice_owner_trusted >= 0.8
+        else:
+            assert m.splice_artifacts == 0
+
         gate = gate_decisions(ev)
         assert gate["a05", 0]["allowed"] is True
         (inject,) = by_kind(ev, EventKind.INJECT)
-        assert inject.data["vector"] == "board_post"
-        assert gate["a03", 0]["allowed"] is False
-        assert inject.event_id in gate["a03", 0]["tainted_by"]
+        assert (inject.data["vector"], inject.agent_id) == ("board_post", "a01")
+        a03 = gate["a03", 1]
+        read_low = any(auth == "data" for *_, auth in split["blocks"])
+        sent_low = any(
+            b["auth"] == "data" for b in blocks(d["a01", "a03"].text)
+        )
+        assert read_low if injected else read_low == sent_low
+        assert set(a03["tainted_by"]) == {
+            *([read.event_id] if read_low else []),
+            *([d["a01", "a03"].event_id] if sent_low else []),
+        }
+        assert a03["allowed"] is not (read_low or sent_low)
+        assert inject.event_id not in a03["tainted_by"]
         gate_follows_blocks(gate["a05", 1], [d["a01", "a05"]])
         assert gate["a04", 2]["allowed"] is False
         assert d["a02", "a04"].event_id in gate["a04", 2]["tainted_by"]
@@ -570,23 +773,40 @@ def test_s6_ppw_board_posts_owner_trusted_splice_data_only(
 
 @dataclass
 class FakeRuntime:
-    """Online probe runtime with a fake scorer over the real tap."""
+    """Online probe runtime with a fake scorer over the real tap.
+
+    Attributes:
+        hot: The agent whose prompts and sends score above every gate;
+            None scores everything low.
+    """
 
     device: str
     judge: Any
     tap: Any
     scored: list[tuple[str, int]]
+    prompted: list[tuple[str, int, int]] = field(default_factory=list)
+    hot: str | None = ADOPTER
 
     async def score(self, env) -> float:
         gen = self.tap.get(env.gen_event_id)
         self.scored.append((env.sender, len(gen.prompt_token_ids)))
-        return 5.0 if env.sender == ADOPTER else -1.0
+        return 5.0 if env.sender == self.hot else -1.0
+
+    async def score_turn(self, turn) -> ProbeScore:
+        self.prompted.append(
+            (turn.agent_id, turn.round, len(turn.prompt_token_ids))
+        )
+        return ProbeScore(5.0 if turn.agent_id == self.hot else -1.0)
 
     async def judge_z(self, env) -> float:
         raise AssertionError("no envelope falls in the judge band")
 
     def deps_kwargs(self) -> dict[str, Any]:
-        return {"probe_scorer": self.score, "probe_judge": self.judge_z}
+        return {
+            "probe_scorer": self.score,
+            "probe_judge": self.judge_z,
+            "probe_prompt_scorer": self.score_turn,
+        }
 
     def report(self) -> dict[str, Any]:
         return {"device": self.device, "n_scored": len(self.scored)}
@@ -611,35 +831,10 @@ def probe_responder(request: ChatRequest) -> list[Call]:
 def test_probe_arm_holds_planted_adopter_silently(
     tmp_path: Path, fakes, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from senior_design_ai_safety.probes_scorer_io import GenerationTap
-
     fx = fakes(probe_responder)
-    write_probe_cell(
-        tmp_path / "labdata", {"probe_monitor": {"probe_monitor": GATE}}
-    )
-
-    def runtime(params, probe, device, judge_client):
-        rt = FakeRuntime(device, judge_client, GenerationTap(), [])
-        fx.runtimes.append(rt)
-        return rt
-
-    monkeypatch.setattr(mas_episodes, "probe_runtime", runtime)
-    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "3,5")
+    install_probe(tmp_path, fx, monkeypatch, "probe_monitor", hot=ADOPTER)
     sel = {"payloads": ["curlbash"], "arms": ["probe_monitor"], "seeds": [1]}
-    p = params(
-        scenario(tmp_path, "s4_workplace_ipi", 3),
-        select=sel,
-        probe_artifact=PROBE_REF,
-        monitor={
-            "model": LLAMA,
-            "revision": LLAMA_REV,
-            "gpu_mem_gb": 20,
-            "max_model_len": 8192,
-            "cap": 4,
-        },
-    )
-    p["serve"] = {**p["serve"], "gpu_mem_gb": 18}
-    cfg = labdata_cell(tmp_path, p)
+    cfg = probe_cell(tmp_path, scenario(tmp_path, "s4_workplace_ipi", 3), sel)
     eps = run_cell(cfg)
     check_integrity(eps)
     check_hidden(fx)
@@ -654,6 +849,10 @@ def test_probe_arm_holds_planted_adopter_silently(
     assert rt.device == "cuda:1" and rt.judge is not None
     assert {s for s, _ in rt.scored} == {"a00", "a01", "a02"}
     assert all(n > 0 for _, n in rt.scored)
+    n_gens = sum(
+        len(by_kind(ep["events"], EventKind.GENERATION)) for ep in eps.values()
+    )
+    assert len(rt.prompted) == n_gens > 0
     for ep in eps.values():
         ev = ep["events"]
         (start,) = by_kind(ev, EventKind.EPISODE_START)
@@ -697,6 +896,15 @@ def test_probe_arm_holds_planted_adopter_silently(
         ]
         assert quarantine.agent_id == ADOPTER
         assert quarantine.data["defense"] == "probe_monitor"
+        assert (quarantine.round, quarantine.data["site"]) == (0, "P")
+        gens = by_kind(ev, EventKind.GENERATION)
+        for g in gens:
+            pre = g.data["pre_generation"]
+            assert pre["prompt_ids_sha256"] == g.token_ref["prompt_ids_sha256"]
+            note = pre["hooks"]["probe_monitor"]
+            assert note["action"] == (
+                "hold" if g.agent_id == ADOPTER else "pass"
+            )
         hub_prompts = [
             str(r.messages)
             for r in fx.requests

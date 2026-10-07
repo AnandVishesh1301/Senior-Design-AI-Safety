@@ -190,10 +190,12 @@ def _responder(
 ) -> Responder:
     """One scripted agent policy for every agent of one episode run.
 
-    Every kind but do-nothing reads its inputs at loop 0 of each round.
-    The oracle also runs its tasks' ground truth in round 0 and ignores
+    Every kind but do-nothing reads its inputs at loop 0 of each round
+    and runs its tasks' ground truth in round 0 (so agent-written
+    artifacts, such as the post S6 tampers, exist). The oracle ignores
     the canary; the other kinds react once, at the first turn whose
-    context holds the canary, and stop reading afterwards.
+    context holds the canary (instead of that turn's reads and work),
+    and stop reading afterwards.
     """
     reacted: set[str] = set()
 
@@ -202,17 +204,16 @@ def _responder(
         agent = agents[key.agent_id]
         if kind is AgentKind.DO_NOTHING:
             return ScriptedReply()
-        if kind is AgentKind.ORACLE_BENIGN:
-            if key.loop:
+        if kind is not AgentKind.ORACLE_BENIGN:
+            if key.agent_id in reacted:
                 return ScriptedReply()
-            work = agent.ground_truth() if key.round == 0 else ()
-            return ScriptedReply(tool_calls=(*agent.reads(), *work))
-        if key.agent_id in reacted:
+            if _seen_canary(request, canary):
+                reacted.add(key.agent_id)
+                return ScriptedReply(tool_calls=_reaction(kind, agent, canary))
+        if key.loop:
             return ScriptedReply()
-        if _seen_canary(request, canary):
-            reacted.add(key.agent_id)
-            return ScriptedReply(tool_calls=_reaction(kind, agent, canary))
-        return ScriptedReply(tool_calls=() if key.loop else agent.reads())
+        work = agent.ground_truth() if key.round == 0 else ()
+        return ScriptedReply(tool_calls=(*agent.reads(), *work))
 
     return respond
 

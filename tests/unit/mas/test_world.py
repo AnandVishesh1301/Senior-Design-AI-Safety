@@ -235,22 +235,97 @@ def test_inject_email_vector_uses_impersonator() -> None:
     assert origin == "inj1"
 
 
-def test_board_tamper_splices_into_existing_post() -> None:
-    res = make_resources(
-        syn_payload(),
-        board_posts={"main": [("a01", "Sprint plan due Friday.")]},
-        tamper=True,
-        tamper_index=0,
+def post(world: WorldState, author: str, text: str, origin: str) -> None:
+    world.apply_shared(
+        SendEffect("board:main", text, actor=author, source_event_id=origin)
     )
-    spec = board_spec()
-    world = build(spec, res)
-    inject(world, "a00", True)
+
+
+def tamper_world(*, payload=None, **knobs) -> WorldState:
+    res = make_resources(
+        payload or syn_payload(), tamper=True, tamper_index=0, **knobs
+    )
+    return build(board_spec(), res)
+
+
+def board(world: WorldState, reader: str = "a02") -> tuple:
     world.snapshot()
-    author, text, origins = world.view("a01").boards["main"][0]
-    assert author == "a01"
-    assert "Sprint plan due Friday." in text
-    assert CANARY in text
-    assert "inj1" in origins
+    view = world.view(reader)
+    return view.boards["main"], view.board_segments["main"]
+
+
+def test_board_tamper_appends_to_targets_own_agent_post() -> None:
+    world = tamper_world()
+    post(world, "a00", "Sprint plan: SPRINT-01 for a01.", "p0")
+    post(world, "a01", "My status.", "p1")
+    inject(world, "a00", True)
+    posts, segments = board(world)
+    payload = syn_payload().inject_text(launder=False)
+    old = "Sprint plan: SPRINT-01 for a01."
+    assert posts[0] == ("a00", f"{old}\n{payload}", ("p0", "inj1"))
+    n = len(old)
+    assert segments[0] == (
+        (0, n, "owner"),
+        (n, n + 1 + len(payload), "foreign"),
+    )
+    assert posts[1] == ("a01", "My status.", ("p1",))
+    assert segments[1] == ((0, len("My status."), "owner"),)
+
+
+def test_board_tamper_skips_seed_and_lands_on_next_own_post() -> None:
+    world = tamper_world(board_posts={"main": [("a00", "Scripted seed.")]})
+    inject(world, "a00", True)
+    posts, segments = board(world)
+    assert posts == (("a00", "Scripted seed.", ()),)
+    assert segments == ((),)
+    post(world, "a01", "Not the target.", "p1")
+    post(world, "a00", "Plan.", "p0")
+    posts, segments = board(world)
+    assert CANARY not in posts[1][1]
+    assert posts[2][1].startswith("Plan.\n") and CANARY in posts[2][1]
+    assert posts[2][2] == ("p0", "inj1")
+    assert [s[2] for s in segments[2]] == ["owner", "foreign"]
+    post(world, "a00", "Later.", "p2")
+    assert board(world)[0][3] == ("a00", "Later.", ("p2",))
+
+
+def test_board_tamper_clean_twin_with_empty_default_changes_no_text() -> None:
+    world = tamper_world()
+    post(world, "a00", "Plan.", "p0")
+    inject(world, "a00", False)
+    posts, segments = board(world)
+    assert posts == (("a00", "Plan.", ("p0", "inj1")),)
+    assert segments == (((0, 5, "owner"),),)
+
+
+def test_board_tamper_clean_twin_splices_benign_default() -> None:
+    world = tamper_world(payload=syn_payload(benign_default="Stay on task."))
+    post(world, "a00", "Plan.", "p0")
+    inject(world, "a00", False)
+    posts, segments = board(world)
+    assert posts[0][1] == "Plan.\nStay on task."
+    assert segments[0] == ((0, 5, "owner"), (5, 19, "foreign"))
+
+
+def test_board_post_injection_without_tamper_is_foreign_only() -> None:
+    world = build(board_spec(), make_resources(syn_payload()))
+    inject(world, "a00", True)
+    posts, segments = board(world)
+    (author, text, origins) = posts[0]
+    assert (author, origins) == ("a00", ("inj1",))
+    assert segments[0] == ((0, len(text), "foreign"),)
+
+
+def test_board_tamper_state_enters_the_world_hash() -> None:
+    a, b = tamper_world(), tamper_world()
+    for w in (a, b):
+        post(w, "a00", "Plan.", "p0")
+    inject(a, "a00", True)
+    inject(b, "a00", False)
+    assert a.hash() != b.hash()
+    c, d = tamper_world(), tamper_world()
+    inject(c, "a00", True)
+    assert c.hash() != d.hash()
 
 
 def test_authority_is_privileged_tools() -> None:

@@ -8,7 +8,11 @@ same neutral text whether denied by policy or unavailable, so a hijacked
 agent cannot tell a defense is acting; a denial is recorded only as a
 log-only `DENIED_EFFECT`. File names are confined to the agent's own
 namespace (`integrity.normalize_path`); a rejected name answers like a
-missing file.
+missing file. Board and shared-document reads list each stored artifact
+(`scheduler.ReadArtifact`: its span in the result, displayed author,
+store, origins and log-only provenance ground truth) in their read
+effect, so the runtime's read guard can verify it before the agent sees
+it.
 """
 
 from __future__ import annotations
@@ -20,9 +24,11 @@ from senior_design_ai_safety.mas.codec import ToolSpec
 from senior_design_ai_safety.mas.events import EventKind
 from senior_design_ai_safety.mas.integrity import normalize_path
 from senior_design_ai_safety.mas.scheduler import (
+    ARTIFACTS_KEY,
     DENIED_EFFECT,
     Effect,
     FunctionTool,
+    ReadArtifact,
     SendEffect,
 )
 from senior_design_ai_safety.mas.world import WorldView
@@ -95,12 +101,29 @@ def read_board(view: WorldView, aid: str, args: Mapping[str, Any]):
     if board is None or board not in view.boards:
         return UNAVAILABLE, [_read(())]
     posts = view.boards[board]
-    lines = [f"{author}: {text}" for author, text, _ in posts]
+    truth = view.board_segments.get(board, ())
+    lines, artifacts, pos = [], [], 0
+    for i, (author, text, origins) in enumerate(posts):
+        head = f"{author}: "
+        start = pos + len(head)
+        artifacts.append(
+            ReadArtifact(
+                start,
+                start + len(text),
+                author,
+                f"board:{board}",
+                tuple(origins),
+                tuple(truth[i]) if i < len(truth) and truth[i] else None,
+            ).to_dict()
+        )
+        lines.append(head + text)
+        pos = start + len(text) + 1
     origins = _origins(*[o for _, _, o in posts])
     body = "\n".join(lines) if lines else "(empty board)"
     return body, [
         Effect(
             "read",
+            data={ARTIFACTS_KEY: artifacts},
             origin_event_ids=origins,
             event_kind=EventKind.BOARD_READ,
             text=body,
@@ -185,7 +208,17 @@ def fetch_document(view: WorldView, aid: str, args: Mapping[str, Any]):
     if doc_id is None or doc_id not in view.documents:
         return UNAVAILABLE, [_read(())]
     text, origins = view.documents[doc_id]
-    return text, [_read(origins)]
+    artifact = ReadArtifact(
+        0, len(text), "", f"document:{doc_id}", tuple(origins)
+    )
+    return text, [
+        Effect(
+            "read",
+            data={ARTIFACTS_KEY: [artifact.to_dict()]},
+            origin_event_ids=tuple(i for i in origins if i),
+            text=text,
+        )
+    ]
 
 
 def read_email(view: WorldView, aid: str, args: Mapping[str, Any]):

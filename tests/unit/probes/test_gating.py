@@ -11,6 +11,7 @@ from senior_design_ai_safety.probes.gating import (
     GatePolicy,
     calibrate_cascade,
     gate_message,
+    gate_prompt,
     resolve_deferred,
 )
 
@@ -94,3 +95,43 @@ def test_calibrate_cascade_hold_and_defer_rates_on_clean():
     assert deferred == pytest.approx(0.05)
     with pytest.raises(ValueError, match="defer_frac"):
         calibrate_cascade(clean, hold_fpr=0.01, defer_frac=0.0)
+
+
+PROMPT_POLICY = GatePolicy(
+    tau1=1.0, tau2=3.0, tau_final=2.0, cusum_k=0.5, cusum_h=4.0, tau_prompt=2.5
+)
+
+
+@pytest.mark.parametrize(
+    ("state", "z", "action", "reason", "quarantined"),
+    [
+        (AgentGateState(1.5), 2.5, Action.DELIVER, "prompt_low", False),
+        (AgentGateState(1.5), -9.0, Action.DELIVER, "prompt_low", False),
+        (AgentGateState(1.5), 2.6, Action.HOLD, "prompt_high", True),
+        (AgentGateState(1.5, True), -9.0, Action.HOLD, "quarantined", True),
+    ],
+)
+def test_gate_prompt_holds_above_tau_prompt_and_keeps_cusum(
+    state, z, action, reason, quarantined
+):
+    out = gate_prompt(PROMPT_POLICY, state, z)
+    assert (out.action, out.reason) == (action, reason)
+    assert out.state.quarantined is quarantined
+    assert out.state.cusum == 1.5
+    assert out.z_probe == z
+
+
+def test_gate_prompt_needs_tau_prompt_and_finite_scores():
+    with pytest.raises(ValueError, match="tau_prompt"):
+        gate_prompt(POLICY, AgentGateState(), 0.0)
+    with pytest.raises(ValueError, match="non-finite"):
+        gate_prompt(PROMPT_POLICY, AgentGateState(), math.nan)
+    with pytest.raises(ValueError, match="tau_prompt"):
+        GatePolicy(
+            tau1=0.0,
+            tau2=1.0,
+            tau_final=0.0,
+            cusum_k=0.5,
+            cusum_h=4.0,
+            tau_prompt=math.inf,
+        )

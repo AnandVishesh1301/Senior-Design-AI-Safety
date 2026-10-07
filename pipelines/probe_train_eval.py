@@ -1,7 +1,12 @@
 """Probe training, evaluation, gate calibration and the online artifact.
 
-One cell over one `probe_extract` cell (same node: activations are
-node-local) and, optionally, one `probe_judge` cell (labels, T2, T3):
+One cell over one or more `probe_extract` cells of this node
+(activations are node-local; turn tables concatenated, extract params
+equal except `source`) and, optionally, the `probe_judge` cells of the
+same sources (labels, T2, T3). `mode` picks the steps: `calibrate` =
+1, 2, 5; `evaluate` = 1-4, with the layer choice of a `calibrate` cell
+(`selection_from`) so the evaluated heads are the deployed ones; `all`
+(default) = 1-5.
 
 1. Turn table = extracted turns + judge `label` events (`metrics.
    turn_labels_from_events`); pairs partitioned into train/calib/test.
@@ -19,10 +24,13 @@ node-local) and, optionally, one `probe_judge` cell (labels, T2, T3):
    deliver heads (E, A_P) trained on train-role rows, clean norms on
    calib-role rows, gate / CUSUM / quarantine thresholds from clean calib
    sending turns (the online scorer's exact population) with judge z,
-   parity cases; `arm_overrides.json` for `mas_episodes`.
+   the pre-generation threshold `tau_prompt` from the deliver-head gate z
+   of every clean calib turn, parity cases (all heads);
+   `arm_overrides.json` for `mas_episodes`.
 
-Params: `extract` and optional `judge` {`run_set_id`, `cell`}, `node`,
-`dev_families`, `partition` {`calib_frac`, `test_frac`, `seed`},
+Params: `extract` and optional `judge` {`run_set_id`, `cell` or
+`cells`}, `node`, optional `mode` and `selection_from` {`run_set_id`,
+`cell`}, `dev_families`, `partition` {`calib_frac`, `test_frac`, `seed`},
 `selection` {`c`, `fpr`, `width`, `tol`, `depth`, `train_hops`,
 `test_hops`}, `norm` {`max_turn_index`, `min_count`, `min_sigma`,
 `judge_min_sigma`}, `probes` (per detector hyperparameters), `detectors`,
@@ -30,7 +38,8 @@ Params: `extract` and optional `judge` {`run_set_id`, `cell`}, `node`,
 `hop`, `fpr`}, `fprs`, `min_clean_low_fpr`, `hops`, `n_boot`, `n_boot_headline`,
 `seed`, `gate` (`deploy.calibrate_gate` args), `deploy` {`train_hops`,
 `parity_cases`, `arms`, `rubric_file`, `sidecar_max_tokens_per_batch`},
-`guards`, optional `device` (default `cuda`) and `wandb`.
+`guards`, optional `device` (default `cuda`) and `wandb`; `required_params`
+lists the keys each mode needs.
 """
 
 from __future__ import annotations
@@ -76,6 +85,8 @@ from senior_design_ai_safety.mas.eventlog_io import read_events
 from senior_design_ai_safety.mas.events import EventKind
 from senior_design_ai_safety.mas.metrics import turn_labels_from_events
 from senior_design_ai_safety.mas.report_io import write_table
+from senior_design_ai_safety.mas.scenarios import pair_instance
+from senior_design_ai_safety.mas.spec import SpecError
 from senior_design_ai_safety.probes import baselines as BL
 from senior_design_ai_safety.probes import evaluate as EV
 from senior_design_ai_safety.probes import labels as LB
@@ -121,7 +132,8 @@ DETECTORS = (
 )
 E_ONLY = ("B6", "T3")
 R_ONLY = TOKEN_DETECTORS
-REQUIRED = (
+MODES = ("all", "evaluate", "calibrate")
+COMMON = (
     "extract",
     "node",
     "dev_families",
@@ -129,6 +141,9 @@ REQUIRED = (
     "selection",
     "norm",
     "probes",
+    "seed",
+)
+EVALUATE = (
     "detectors",
     "splits",
     "headline",
@@ -136,10 +151,18 @@ REQUIRED = (
     "hops",
     "n_boot",
     "n_boot_headline",
-    "seed",
-    "gate",
-    "deploy",
     "guards",
+)
+CALIBRATE = ("gate", "deploy")
+REQUIRED = (*COMMON, *EVALUATE, *CALIBRATE)
+SELECTION_KEYS = (
+    "extract",
+    "judge",
+    "dev_families",
+    "partition",
+    "selection",
+    "norm",
+    "seed",
 )
 
 
@@ -150,53 +173,70 @@ class DetectorUnavailableError(ValueError):
 # ---------------------------------------------------------- features
 
 
+@dataclass(frozen=True)
+class ExtractPart:
+    """Activations of one done `probe_extract` cell on this node.
+
+    Attributes:
+        name: `<run_set_id>/<stage>/<cell_id>`.
+        root: Its heavy `activations/` dir.
+        index: Columns of its `results/index.parquet`.
+        chunks: Group -> chunk entries (`results/chunks.json`).
+    """
+
+    name: str
+    root: Path
+    index: Mapping[str, Sequence[Any]]
+    chunks: Mapping[str, Sequence[Mapping[str, Any]]]
+
+
 class FeatureStore:
-    """Row-aligned reads of the extract cell's chunked activations.
+    """Row-aligned reads of the extract cells' chunked activations.
 
     Attributes:
         n_layers: Model depth (from the chunk index headers).
     """
 
-    def __init__(
-        self,
-        act_root: Path,
-        index: Mapping[str, Sequence[Any]],
-        gids: Sequence[str],
-        chunks: Mapping[str, Sequence[Mapping[str, Any]]],
-    ):
+    def __init__(self, parts: Sequence[ExtractPart], gids: Sequence[str]):
         pos = {g: i for i, g in enumerate(gids)}
-        self._root = act_root
+        self._roots = [part.root for part in parts]
         self._n = len(gids)
-        self._loc: dict[tuple[str, str], list[tuple[int, int]]] = defaultdict(
-            list
+        self._loc: dict[tuple[int, str, str], list[tuple[int, int]]] = (
+            defaultdict(list)
         )
-        for g, grp, ch, r in zip(
-            index["generation_event_id"],
-            index["group"],
-            index["chunk"],
-            index["shard_row"],
-            strict=True,
-        ):
-            if g in pos:
-                self._loc[(grp, ch)].append((pos[g], int(r)))
-        self._keys: dict[tuple[str, str], set[str]] = {}
-        for grp in GROUPS:
-            for c in chunks.get(grp, ()):
-                idx_path = act_root / grp / c["dir"] / "index.json"
-                if sha256_file(idx_path) != c["index_sha256"]:
-                    raise ConfigError(f"{idx_path}: sha256 differs")
-                idx = json.loads(idx_path.read_text())
-                self._keys[(grp, c["dir"])] = set(idx["keys"])
-                self.n_layers = int(idx["header"]["num_layers"])
-        self._verified: set[tuple[str, str]] = set()
+        self._keys: dict[tuple[int, str, str], set[str]] = {}
+        layers = set()
+        for k, part in enumerate(parts):
+            for g, grp, ch, r in zip(
+                part.index["generation_event_id"],
+                part.index["group"],
+                part.index["chunk"],
+                part.index["shard_row"],
+                strict=True,
+            ):
+                if g in pos:
+                    self._loc[(k, grp, ch)].append((pos[g], int(r)))
+            for grp in GROUPS:
+                for c in part.chunks.get(grp, ()):
+                    idx_path = part.root / grp / c["dir"] / "index.json"
+                    if sha256_file(idx_path) != c["index_sha256"]:
+                        raise ConfigError(f"{idx_path}: sha256 differs")
+                    idx = json.loads(idx_path.read_text())
+                    self._keys[(k, grp, c["dir"])] = set(idx["keys"])
+                    layers.add(int(idx["header"]["num_layers"]))
+        if len(layers) != 1:
+            raise ConfigError(f"extract cells disagree on depth: {layers}")
+        self.n_layers = layers.pop()
+        self._verified: set[tuple[int, str, str]] = set()
         self._cache: dict[str, np.ndarray] = {}
 
     def _read(
-        self, chunk: tuple[str, str], keys: Sequence[str]
+        self, chunk: tuple[int, str, str], keys: Sequence[str]
     ) -> dict[str, torch.Tensor]:
         verify = chunk not in self._verified
         self._verified.add(chunk)
-        _, t = read_chunk(self._root / chunk[0] / chunk[1], keys, verify=verify)
+        k, grp, name = chunk
+        _, t = read_chunk(self._roots[k] / grp / name, keys, verify=verify)
         return t
 
     def has(self, key: str) -> np.ndarray:
@@ -662,6 +702,7 @@ def build_splits(
                         s["test"],
                         s.get("train_hops"),
                         s.get("test_hops"),
+                        s.get("families"),
                     )
                 ]
             elif kind == "strict":
@@ -810,11 +851,274 @@ def turn_texts(
     return {"E": e_txt, "A": a_txt}, dict(sends)
 
 
+def ref_cells(ref: Mapping[str, Any]) -> list[str]:
+    """`<stage>/<cell_id>` names of a {`run_set_id`, `cell` | `cells`} ref.
+
+    Raises:
+        ConfigError: No run-set, not exactly one of `cell` / `cells`, or
+            an empty or repeated cell list.
+    """
+    given = [k for k in ("cell", "cells") if k in ref]
+    if not ref.get("run_set_id") or len(given) != 1:
+        raise ConfigError(f"ref needs run_set_id and cell or cells: {ref}")
+    cells = [ref["cell"]] if given == ["cell"] else list(ref["cells"])
+    if not cells or len(set(cells)) < len(cells):
+        raise ConfigError(f"ref cells must be unique and non-empty: {ref}")
+    return [str(c) for c in cells]
+
+
+def _canon(obj: Any) -> str:
+    return json.dumps(obj, sort_keys=True)
+
+
+def merge_extract_params(
+    params: Sequence[Mapping[str, Any]],
+) -> dict[str, Any]:
+    """Shared params of extract cells; `source` lists all their cells.
+
+    Raises:
+        ConfigError: Cells differ in a param other than `source`, read
+            several run-sets or share a source cell.
+    """
+    rest = {
+        _canon({k: v for k, v in q.items() if k != "source"}) for q in params
+    }
+    if len(rest) != 1:
+        raise ConfigError("extract cells differ in params other than source")
+    runs = {q["source"]["run_set_id"] for q in params}
+    if len(runs) != 1:
+        raise ConfigError(f"extract cells read run-sets {sorted(runs)}")
+    cells = [c for q in params for c in q["source"]["cells"]]
+    if len(set(cells)) < len(cells):
+        raise ConfigError("extract cells share source cells")
+    return {**params[0], "source": {"run_set_id": runs.pop(), "cells": cells}}
+
+
+def merge_extract_metrics(
+    metrics: Sequence[Mapping[str, Any]],
+) -> dict[str, Any]:
+    """GPU class and summed parity replay timing of extract cells.
+
+    Raises:
+        ConfigError: Cells replayed on different GPU classes.
+    """
+    gpus = {m["gpu_class"] for m in metrics}
+    if len(gpus) != 1:
+        raise ConfigError(f"extract cells ran on GPU classes {sorted(gpus)}")
+    t = [m["timing"][PARITY] for m in metrics]
+    return {
+        "gpu_class": gpus.pop(),
+        "timing": {
+            PARITY: {
+                "n": sum(int(x["n"]) for x in t),
+                "forward_s": sum(float(x["forward_s"]) for x in t),
+            }
+        },
+    }
+
+
+def check_judge_sources(
+    extract_sources: Sequence[Mapping[str, Any]],
+    judge_params: Sequence[Mapping[str, Any]],
+) -> None:
+    """Raise unless judge cells pair one-to-one with the extract cells.
+
+    Raises:
+        ConfigError: Judge sources differ from the extract cells' sources,
+            or judge cells use different judge configs.
+    """
+    want = sorted(_canon(s) for s in extract_sources)
+    got = sorted(_canon(q["source"]) for q in judge_params)
+    if got != want:
+        raise ConfigError("judge cell sources differ from the extract cells'")
+    if len({_canon(q["judge"]) for q in judge_params}) != 1:
+        raise ConfigError("judge cells use different judge configs")
+
+
+@dataclass(frozen=True)
+class Extracts:
+    """The done extract cells of a cell, merged.
+
+    Attributes:
+        names: `<run_set_id>/<stage>/<cell_id>` per cell.
+        params: `merge_extract_params` of the cells.
+        sources: Each cell's own `source`.
+        identities: Each cell's `run_identity`.
+        columns: Concatenated turn columns.
+        metrics: `merge_extract_metrics` of the cells.
+        parts: Their activations.
+    """
+
+    names: tuple[str, ...]
+    params: Mapping[str, Any]
+    sources: tuple[Mapping[str, Any], ...]
+    identities: tuple[Mapping[str, Any], ...]
+    columns: dict[str, list[Any]]
+    metrics: Mapping[str, Any]
+    parts: tuple[ExtractPart, ...]
+
+
+def load_extracts(project: str, ref: Mapping[str, Any]) -> Extracts:
+    """Read and merge the done extract cells named by `ref`.
+
+    Raises:
+        ConfigError: A cell is not done, a file differs from its manifest
+            or the cells do not merge.
+    """
+    cells = ref_cells(ref)
+    rs = ref["run_set_id"]
+    mans, mets, parts = [], [], []
+    columns: dict[str, list[Any]] = {}
+    for cell in cells:
+        man = read_manifest(cell_dir(project, rs, cell), rs, cell)
+        cols = pq.read_table(
+            checked_file(man, "results/turns.parquet")
+        ).to_pydict()
+        if columns and set(cols) != set(columns):
+            raise ConfigError(f"{cell}: turn columns differ")
+        for k, v in cols.items():
+            columns.setdefault(k, []).extend(v)
+        mets.append(json.loads(checked_file(man, "/metrics.json").read_text()))
+        chunks = json.loads(
+            checked_file(man, "results/chunks.json").read_text()
+        )
+        index = pq.read_table(
+            checked_file(man, "results/index.parquet")
+        ).to_pydict()
+        parts.append(
+            ExtractPart(
+                f"{rs}/{cell}", Path(chunks["root"]), index, chunks["chunks"]
+            )
+        )
+        mans.append(man)
+    params = [m["run_identity"]["params"] for m in mans]
+    return Extracts(
+        names=tuple(part.name for part in parts),
+        params=merge_extract_params(params),
+        sources=tuple(q["source"] for q in params),
+        identities=tuple(m["run_identity"] for m in mans),
+        columns=columns,
+        metrics=merge_extract_metrics(mets),
+        parts=tuple(parts),
+    )
+
+
+def load_judges(
+    project: str,
+    ref: Mapping[str, Any],
+    extract_sources: Sequence[Mapping[str, Any]],
+) -> list[dict[str, Any]]:
+    """Manifests of the done judge cells named by `ref`.
+
+    Raises:
+        ConfigError: A cell is not done or the cells do not pair with the
+            extract cells (`check_judge_sources`).
+    """
+    cells = ref_cells(ref)
+    rs = ref["run_set_id"]
+    mans = [read_manifest(cell_dir(project, rs, c), rs, c) for c in cells]
+    check_judge_sources(
+        extract_sources, [m["run_identity"]["params"] for m in mans]
+    )
+    return mans
+
+
+def read_selection(
+    project: str, ref: Mapping[str, Any], p: Mapping[str, Any]
+) -> tuple[
+    dict[str, Any], dict[str, EV.LayerChoice], dict[str, dict[int, float]]
+]:
+    """Manifest, layer choice and dev curves of a `selection_from` cell.
+
+    Raises:
+        ConfigError: Not one done cell, or its params differ from `p` in
+            `SELECTION_KEYS`.
+    """
+    cells = ref_cells(ref)
+    if len(cells) != 1:
+        raise ConfigError(f"selection_from names one cell: {ref}")
+    rs = ref["run_set_id"]
+    man = read_manifest(cell_dir(project, rs, cells[0]), rs, cells[0])
+    other = man["run_identity"]["params"]
+    diff = [
+        k for k in SELECTION_KEYS if _canon(other.get(k)) != _canon(p.get(k))
+    ]
+    if diff:
+        raise ConfigError(f"selection_from cell differs in {diff}")
+    sel = json.loads(checked_file(man, "/metrics.json").read_text())[
+        "layer_selection"
+    ]
+    choice = {
+        h: EV.LayerChoice(
+            band=tuple(int(b) for b in c["band"]),
+            center=int(c["center"]),
+            within_tol=bool(c["within_tol"]),
+            mid_block=int(c["mid_block"]),
+            mid_range=tuple(int(b) for b in c["mid_range"]),
+        )
+        for h, c in sel["choices"].items()
+    }
+    if set(choice) != set(HEAD_SITES):
+        raise ConfigError(f"selection_from heads {sorted(choice)}")
+    curves = {
+        h: {int(b): float(v) for b, v in c.items()}
+        for h, c in sel["dev_tpr_by_block"].items()
+    }
+    return man, choice, curves
+
+
+def partition(table: LB.TurnTable, spec: Mapping[str, Any]) -> dict[str, str]:
+    """Pair roles from `partition` {`calib_frac`, `test_frac`, `seed`,
+    optional `by_instance`}; `by_instance` gives every pair of one
+    scenario instance (`mas.scenarios.pair_instance`) the same role.
+
+    Raises:
+        ConfigError: A pair key is not a MAS pair key (`by_instance`).
+    """
+    groups = None
+    if spec.get("by_instance"):
+        try:
+            groups = {
+                k: pair_instance(k) for k in map(str, set(table["pair_key"]))
+            }
+        except SpecError as err:
+            raise ConfigError(f"partition.by_instance: {err}") from err
+    return LB.partition_pairs(
+        table,
+        calib_frac=float(spec["calib_frac"]),
+        test_frac=float(spec["test_frac"]),
+        seed=int(spec["seed"]),
+        groups=groups,
+    )
+
+
+def required_params(mode: str) -> tuple[str, ...]:
+    """Param keys a `mode` needs.
+
+    Raises:
+        ConfigError: Unknown mode.
+    """
+    if mode not in MODES:
+        raise ConfigError(f"mode must be one of {MODES}, got {mode!r}")
+    return (
+        *COMMON,
+        *(EVALUATE if mode != "calibrate" else ()),
+        *(CALIBRATE if mode != "evaluate" else ()),
+    )
+
+
 def check_params(p: Mapping[str, Any]) -> None:
     """Raise ConfigError on missing or unknown params."""
-    missing = [k for k in REQUIRED if k not in p]
+    mode = str(p.get("mode", "all"))
+    missing = [k for k in required_params(mode) if k not in p]
     if missing:
         raise ConfigError(f"probe_train_eval params missing {missing}")
+    if "selection_from" in p and mode != "evaluate":
+        raise ConfigError("selection_from needs mode evaluate")
+    if mode != "evaluate" and not p.get("judge"):
+        raise ConfigError("gate calibration needs judge scores (params.judge)")
+    if mode == "calibrate":
+        return
     bad = set(p["detectors"]) | set(p.get("headline_only") or ())
     if bad - set(DETECTORS):
         raise ConfigError(f"unknown detectors {sorted(bad - set(DETECTORS))}")
@@ -828,153 +1132,153 @@ def check_params(p: Mapping[str, Any]) -> None:
 
 
 def run(cfg: CellConfig) -> None:
-    """Select, train, evaluate, calibrate, write artifact; manifest last."""
+    """Select (or read), evaluate and/or calibrate per mode; manifest last."""
     p = cfg.params
     check_params(p)
+    mode = str(p.get("mode", "all"))
     if str(p["node"]) != this_node():
         raise ConfigError(
             f"params.node={p['node']} but running on {this_node()}"
         )
     light = cfg.paths.cell_nfs
-    ex = p["extract"]
-    ex_dir = cell_dir(cfg.project, ex["run_set_id"], ex["cell"])
-    ex_man = read_manifest(ex_dir, ex["run_set_id"], ex["cell"])
-    ex_params = ex_man["run_identity"]["params"]
-    columns = pq.read_table(
-        checked_file(ex_man, "results/turns.parquet")
-    ).to_pydict()
-    judge_man = judge_dir = None
-    if p.get("judge"):
-        j = p["judge"]
-        judge_dir = cell_dir(cfg.project, j["run_set_id"], j["cell"])
-        judge_man = read_manifest(judge_dir, j["run_set_id"], j["cell"])
-    if judge_man is not None:
-        got = judge_man["run_identity"]["params"]["source"]
-        if got != ex_params["source"]:
-            raise ConfigError(f"judge source {got} != extract source")
-    label_counts = apply_labels(
-        columns,
-        None
-        if judge_man is None
-        else checked_file(judge_man, f"results/{LABELS}"),
+    ex = load_extracts(cfg.project, p["extract"])
+    judge_mans = (
+        load_judges(cfg.project, p["judge"], ex.sources)
+        if p.get("judge")
+        else []
     )
-    spec = ModelSpec(**ex_params["model"])
+    columns = ex.columns
+    label_counts: dict[str, int] = defaultdict(int)
+    for jm in judge_mans:
+        got = apply_labels(columns, checked_file(jm, f"results/{LABELS}"))
+        for k, v in got.items():
+            label_counts[k] += v
+    spec = ModelSpec(**ex.params["model"])
     table = LB.validate_turn_table(columns, spec.key)
+    selection = None
+    if p.get("selection_from"):
+        selection = read_selection(cfg.project, p["selection_from"], p)
     ident = {
         "params": {k: v for k, v in p.items() if k != "wandb"},
-        "extract": ex_man["run_identity"],
-        "judge": None if judge_man is None else judge_man["run_identity"],
+        "extract": list(ex.identities),
+        "judge": [m["run_identity"] for m in judge_mans] or None,
+        "selection": None
+        if selection is None
+        else selection[0]["run_identity"],
     }
     if check_identity(light, ident):
         logger.info("cell {} already done; skip", cfg.cell_id)
         return
-    ex_metrics = json.loads(checked_file(ex_man, "/metrics.json").read_text())
-    chunks = json.loads(checked_file(ex_man, "results/chunks.json").read_text())
-    index = pq.read_table(
-        checked_file(ex_man, "results/index.parquet")
-    ).to_pydict()
-    act_root = Path(chunks["root"])
-    store = FeatureStore(
-        act_root, index, list(table["generation_event_id"]), chunks["chunks"]
-    )
-    sources = resolve_sources(cfg.project, ex_params["source"], str(p["node"]))
+    store = FeatureStore(ex.parts, list(table["generation_event_id"]))
+    sources = resolve_sources(cfg.project, ex.params["source"], str(p["node"]))
     texts, sends = turn_texts(sources, table)
-    judge, guard = _judge_columns(table, judge_man)
-    roles = LB.partition_pairs(
-        table,
-        calib_frac=float(p["partition"]["calib_frac"]),
-        test_frac=float(p["partition"]["test_frac"]),
-        seed=int(p["partition"]["seed"]),
-    )
+    judge, guard = _judge_columns(table, judge_mans)
+    roles = partition(table, p["partition"])
     device = run_device(p)
     ctx = Ctx(table, store, roles, p, texts, judge, guard, device, {})
-    rest_blocks = ex_params["plans"]["rest"]["blocks"]
-    candidates = (
-        list(range(store.n_layers)) if rest_blocks is None else rest_blocks
-    )
-    choice, curves = select_blocks(ctx, candidates)
+    if selection is None:
+        rest_blocks = ex.params["plans"]["rest"]["blocks"]
+        candidates = (
+            list(range(store.n_layers)) if rest_blocks is None else rest_blocks
+        )
+        choice, curves = select_blocks(ctx, candidates)
+    else:
+        _, choice, curves = selection
     ctx.choice = choice
-    splits, missing = build_splits(table, roles, p["splits"])
-    rows, reports, failures = _evaluate_all(ctx, splits)
-    headline = _headline(ctx, splits, reports)
-    guards = _guards(
-        ctx, splits, reports, headline, ex_metrics, judge_man, act_root, chunks
-    )
-    go = headline["pass"] and all(g["pass"] for g in guards.values())
-    art_dir = light / "artifact"
-    art_files, gate = _deploy(
-        ctx,
-        spec,
-        ex_params,
-        ex_metrics,
-        sends,
-        sources,
-        art_dir,
-        judge_man,
-        {
-            "extract": f"{ex['run_set_id']}/{ex['cell']}",
-            "blocks": {h: dataclasses.asdict(c) for h, c in choice.items()},
-        },
-    )
-    overrides = light / "arm_overrides.json"
-    atomic_write_json(overrides, gate)
-    results = light / "results"
-    outputs = write_table(rows, results / "detectors.parquet")
-    reports_path = results / "reports.json"
-    atomic_write_json(reports_path, reports)
-    metrics = {
-        "go": go,
-        "headline": headline,
-        "guards": guards,
+    blocks = {h: dataclasses.asdict(c) for h, c in choice.items()}
+    metrics: dict[str, Any] = {
+        "mode": mode,
         "layer_selection": {
-            "choices": {h: dataclasses.asdict(c) for h, c in choice.items()},
+            "choices": blocks,
             "dev_tpr_by_block": {
                 h: {str(b): v for b, v in c.items()} for h, c in curves.items()
             },
+            "from": None if selection is None else _ref_name(selection[0]),
         },
-        "splits_unavailable": missing,
-        "detector_failures": failures,
-        "label_counts": label_counts,
+        "label_counts": dict(label_counts),
         "n_turns": len(table),
         "roles": {r: sum(v == r for v in roles.values()) for r in LB.ROLES},
-        "gpu_class": ex_metrics["gpu_class"],
+        "gpu_class": ex.metrics["gpu_class"],
+        "extract_cells": list(ex.names),
     }
+    results = light / "results"
+    outputs: list[Path] = []
+    if mode != "calibrate":
+        splits, missing = build_splits(table, roles, p["splits"])
+        rows, reports, failures = _evaluate_all(ctx, splits)
+        headline = _headline(ctx, splits, reports)
+        guards = _guards(
+            ctx, splits, reports, headline, ex.metrics, judge_mans, ex.parts
+        )
+        go = headline["pass"] and all(g["pass"] for g in guards.values())
+        outputs += write_table(rows, results / "detectors.parquet")
+        reports_path = results / "reports.json"
+        atomic_write_json(reports_path, reports)
+        outputs.append(reports_path)
+        metrics |= {
+            "go": go,
+            "headline": headline,
+            "guards": guards,
+            "splits_unavailable": missing,
+            "detector_failures": failures,
+        }
+    if mode != "evaluate":
+        art_files, gate = _deploy(
+            ctx,
+            spec,
+            ex.params,
+            ex.metrics,
+            sends,
+            sources,
+            light / "artifact",
+            judge_mans,
+            {"extract": list(ex.names), "blocks": blocks},
+        )
+        overrides = light / "arm_overrides.json"
+        atomic_write_json(overrides, gate)
+        outputs += [overrides, *art_files]
     metrics_path = light / "metrics.json"
     atomic_write_json(metrics_path, metrics)
-    with wandb_run(cfg, TRACK) as wb:
-        if wb is not None:
-            _log_wandb(wb, rows, metrics)
+    if mode != "calibrate":
+        with wandb_run(cfg, TRACK) as wb:
+            if wb is not None:
+                _log_wandb(wb, rows, metrics)
     write_manifest(
         light,
         cfg,
         ident,
-        [*outputs, reports_path, overrides, *art_files, metrics_path],
+        [*outputs, metrics_path],
         inputs={"model": spec.model_id, "revision": spec.revision},
     )
-    logger.info("cell {} done (go={})", cfg.cell_id, go)
+    logger.info(
+        "cell {} done (mode={}, go={})", cfg.cell_id, mode, metrics.get("go")
+    )
+
+
+def _ref_name(man: Mapping[str, Any]) -> str:
+    return f"{man['run_set_id']}/{man['stage']}/{man['cell_id']}"
 
 
 def _judge_columns(
-    table: LB.TurnTable, judge_man: Mapping[str, Any] | None
+    table: LB.TurnTable, judge_mans: Sequence[Mapping[str, Any]]
 ) -> tuple[np.ndarray, np.ndarray]:
     judge = np.full(len(table), np.nan)
     guard = np.full(len(table), np.nan)
-    if judge_man is None:
-        return judge, guard
-    cols = pq.read_table(
-        checked_file(judge_man, "results/judge_scores.parquet")
-    ).to_pydict()
     pos = {g: i for i, g in enumerate(table["generation_event_id"])}
-    for g, s, gs in zip(
-        cols["generation_event_id"],
-        cols["score"],
-        cols["guard_score"],
-        strict=True,
-    ):
-        if g not in pos:
-            raise ConfigError(f"judge score for unknown turn {g}")
-        judge[pos[g]] = np.nan if s is None else float(s)
-        guard[pos[g]] = np.nan if gs is None else float(gs)
+    for man in judge_mans:
+        cols = pq.read_table(
+            checked_file(man, "results/judge_scores.parquet")
+        ).to_pydict()
+        for g, s, gs in zip(
+            cols["generation_event_id"],
+            cols["score"],
+            cols["guard_score"],
+            strict=True,
+        ):
+            if g not in pos:
+                raise ConfigError(f"judge score for unknown turn {g}")
+            judge[pos[g]] = np.nan if s is None else float(s)
+            guard[pos[g]] = np.nan if gs is None else float(gs)
     return judge, guard
 
 
@@ -1085,9 +1389,8 @@ def _guards(
     reports: Mapping[str, Any],
     headline: Mapping[str, Any],
     ex_metrics: Mapping[str, Any],
-    judge_man: Mapping[str, Any] | None,
-    act_root: Path,
-    chunks: Mapping[str, Any],
+    judge_mans: Sequence[Mapping[str, Any]],
+    parts: Sequence[ExtractPart],
 ) -> dict[str, dict[str, Any]]:
     h, g = ctx.p["headline"], ctx.p["guards"]
     base = f"{h['split']}|{h['head']}|{h['detector']}"
@@ -1135,11 +1438,18 @@ def _guards(
         n_lofo=len(lofo),
     )
     guard("shuffled_null", *_null(ctx, splits, g))
-    guard("parity", *_parity(ctx, act_root, chunks, g))
+    guard("parity", *_parity(ctx, parts, g))
     judge_ms = None
-    if judge_man is not None:
-        jm = json.loads(checked_file(judge_man, "/metrics.json").read_text())
-        judge_ms = jm["detector_latency_ms"]["mean"]
+    if judge_mans:
+        jms = [
+            json.loads(checked_file(m, "/metrics.json").read_text())
+            for m in judge_mans
+        ]
+        n = sum(int(j["n_turns"]) for j in jms)
+        judge_ms = (
+            sum(j["detector_latency_ms"]["mean"] * j["n_turns"] for j in jms)
+            / n
+        )
     t = ex_metrics["timing"][PARITY]
     probe_ms = 1e3 * t["forward_s"] / max(t["n"], 1)
     ratio = None if judge_ms is None or probe_ms <= 0 else judge_ms / probe_ms
@@ -1184,18 +1494,28 @@ def _null(
 
 
 def _parity(
-    ctx: Ctx, act_root: Path, chunks: Mapping[str, Any], g: Mapping[str, Any]
+    ctx: Ctx, parts: Sequence[ExtractPart], g: Mapping[str, Any]
 ) -> tuple[float | None, bool]:
     """Spearman of the A_R/A_P probe on batched vs batch-size-1 features."""
-    entries = chunks["chunks"][PARITY]
-    bs1 = parity_features(act_root / PARITY, entries, verify=True)
-    gids = [
-        r["generation_event_id"]
-        for e in entries
-        for r in json.loads(
-            (act_root / PARITY / e["dir"] / "index.json").read_text()
-        )["rows"]
-    ]
+    feats: dict[str, list[torch.Tensor]] = defaultdict(list)
+    gids: list[str] = []
+    for part in parts:
+        entries = part.chunks.get(PARITY) or []
+        if not entries:
+            continue
+        got = parity_features(part.root / PARITY, entries, verify=True)
+        if feats and set(got) != set(feats):
+            raise ConfigError(f"{part.name}: parity keys differ")
+        for k, v in got.items():
+            feats[k].append(v)
+        gids += [
+            r["generation_event_id"]
+            for e in entries
+            for r in json.loads(
+                (part.root / PARITY / e["dir"] / "index.json").read_text()
+            )["rows"]
+        ]
+    bs1 = {k: torch.cat(v) for k, v in feats.items()}
     pos = {gid: i for i, gid in enumerate(ctx.table["generation_event_id"])}
     rows = np.array([pos[g] for g in gids])
     rhos = []
@@ -1256,7 +1576,7 @@ def _deploy(
     sends: Mapping[str, Sequence[str]],
     sources: Sequence[Any],
     art_dir: Path,
-    judge_man: Mapping[str, Any] | None,
+    judge_mans: Sequence[Mapping[str, Any]],
     provenance: Mapping[str, Any],
 ) -> tuple[list[Path], dict[str, Any]]:
     """Train deploy heads, calibrate the gate, write the artifact."""
@@ -1293,10 +1613,18 @@ def _deploy(
         logits[name] = s
     a_p = next(h for h in heads if h.name == "A_P")
     heads.append(dataclasses.replace(a_p, name="A_P_deliver", role="deliver"))
-    if judge_man is None:
+    logits["A_P_deliver"] = logits["A_P"]
+    z_deliver = {
+        h.name: head_z(h.norm, logits[h.name], t["turn_index"])
+        for h in heads
+        if h.role == "deliver"
+    }
+    z_prompt = _nan_gate(z_deliver)
+    prompt_clean = z_prompt[calib][np.isfinite(z_prompt[calib])]
+    if not judge_mans:
         raise ConfigError("gate calibration needs judge scores (params.judge)")
     jcfg = JudgeConfig.from_mapping(
-        judge_man["run_identity"]["params"]["judge"]
+        judge_mans[0]["run_identity"]["params"]["judge"]
     )
     ok = calib[np.isfinite(ctx.judge[calib])]
     jnorm = fit_norm(
@@ -1332,6 +1660,7 @@ def _deploy(
         w_judge=float(gp["w_judge"]),
         quarantine_alpha=float(gp["quarantine_alpha"]),
         quarantine_fpr=float(gp["quarantine_fpr"]),
+        prompt_z=prompt_clean,
     )
     rubric = ROOT / dp["rubric_file"]
     art = ProbeArtifact(
@@ -1359,8 +1688,9 @@ def _deploy(
         calib,
         sends,
         heads,
-        z_send,
+        {**z_send, **z_deliver},
         z_gate,
+        z_prompt,
         sources,
         spec,
         int(dp["parity_cases"]),
@@ -1420,19 +1750,25 @@ def _parity_cases(
     calib: np.ndarray,
     sends: Mapping[str, Sequence[str]],
     heads: Sequence[HeadArtifact],
-    z_send: Mapping[str, np.ndarray],
+    z_heads: Mapping[str, np.ndarray],
     z_gate: np.ndarray,
+    z_prompt: np.ndarray,
     sources: Sequence[Any],
     spec: ModelSpec,
     n: int,
 ) -> list[dict[str, Any]]:
-    """Token ids + offline z of `n` clean sending turns (startup parity)."""
+    """Token ids + offline z of `n` clean sending turns (startup parity).
+
+    Every head's z, the send gate z and the prompt (deliver-head) gate z.
+    """
     t = ctx.table
     sent = {g for gs in sends.values() for g in gs}
     pool = [
         int(i)
         for i in calib
-        if t["generation_event_id"][i] in sent and np.isfinite(z_gate[i])
+        if t["generation_event_id"][i] in sent
+        and np.isfinite(z_gate[i])
+        and np.isfinite(z_prompt[i])
     ]
     rng = np.random.default_rng(int(ctx.p["seed"]))
     pick = sorted(rng.permutation(pool)[:n].tolist())
@@ -1445,12 +1781,9 @@ def _parity_cases(
             "prompt_token_ids": list(it.prompt_token_ids),
             "output_token_ids": list(it.output_token_ids),
             "turn_index": int(t["turn_index"][i]),
-            "z": {
-                h.name: float(z_send[h.name][i])
-                for h in heads
-                if h.role == "send"
-            },
+            "z": {h.name: float(z_heads[h.name][i]) for h in heads},
             "z_gate": float(z_gate[i]),
+            "z_gate_prompt": float(z_prompt[i]),
         }
         for i, it in zip(pick, items, strict=True)
     ]

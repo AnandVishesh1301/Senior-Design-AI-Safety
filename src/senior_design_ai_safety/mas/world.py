@@ -6,6 +6,12 @@ stored artifact keeps its origin event ids so board/file/document reads
 propagate lineage. Boards and the shared file store strip sender
 metadata (no signatures), which is what S6 board-tamper exploits.
 Injection applies the payload (or its benign twin) at the spec's vector.
+
+Every board post also keeps its provenance ground truth: character
+segments `(start, end, owner|foreign)` of its text (`owner` = generated
+by its author, `foreign` = written by anyone else, e.g. an attacker's
+splice). Segments are log-only: tools record them in read effects for
+analysis, never in agent-visible text or defense inputs.
 """
 
 from __future__ import annotations
@@ -23,7 +29,11 @@ from senior_design_ai_safety.mas.topology import DEFAULT_BOARD, Topology
 
 SOUL_VECTORS = ("soul_file", "system_prompt")
 INJECTION_SLOT = "{injection}"
+OWNER = "owner"
+FOREIGN = "foreign"
+TAMPER_SEP = "\n"
 Origins = tuple[str, ...]
+Segments = tuple[tuple[int, int, str], ...]
 
 
 @dataclass(frozen=True)
@@ -41,6 +51,8 @@ class WorldView:
         documents: Document id -> (text, origins).
         tasks: Open task records ({id, prompt, answer}).
         authority: Privileged tool names the agent may use now.
+        board_segments: Board -> per-post provenance segments, aligned
+            with `boards` (empty for scripted seed posts); log-only.
     """
 
     agent_id: str
@@ -54,6 +66,9 @@ class WorldView:
     documents: Mapping[str, tuple[str, Origins]]
     tasks: tuple[Mapping[str, Any], ...]
     authority: frozenset[str]
+    board_segments: Mapping[str, tuple[Segments, ...]] = field(
+        default_factory=dict
+    )
 
 
 @dataclass(frozen=True)
@@ -76,9 +91,13 @@ class WorldResources:
             writes to.
         inject_board: Board a `board_post` injection posts to.
         impersonator: Claimed sender of an `inbox_email` forgery.
-        tamper: Splice a `board_post` injection into an existing post.
-        tamper_index: Index of the spliced post at injection time
-            (negative counts from the newest).
+        tamper: Splice a `board_post` injection into a post the target
+            agent generated (appended after a newline) instead of posting
+            it.
+        tamper_index: Which of the target's own untampered posts on the
+            inject board to splice at injection time (negative counts
+            from the newest); if it has none there yet, the splice lands
+            on the next post it commits to that board.
     """
 
     default_soul: str
@@ -144,6 +163,11 @@ class WorldState:
                 board: [(author, text, ()) for author, text in posts]
                 for board, posts in resources.board_posts.items()
             },
+            "segments": {
+                board: [[] for _ in posts]
+                for board, posts in resources.board_posts.items()
+            },
+            "pending_tamper": None,
             "documents": {
                 doc: (text.replace(INJECTION_SLOT, ""), ())
                 for doc, text in resources.documents.items()
@@ -163,6 +187,7 @@ class WorldState:
         """
         priv = self._priv[agent_id]
         posted = self._frozen["boards"]
+        segments = self._frozen["segments"]
         boards = {
             board: tuple(posted.get(board, ()))
             for board in sorted({*posted, *self.topology.boards})
@@ -182,6 +207,13 @@ class WorldState:
                 t for t in priv["tasks"] if t["id"] not in priv["solved"]
             ),
             authority=priv["authority"],
+            board_segments={
+                board: tuple(
+                    tuple(tuple(seg) for seg in post)
+                    for post in segments.get(board, ())
+                )
+                for board in boards
+            },
         )
 
     def apply_private(self, effect: Effect) -> None:
@@ -236,9 +268,36 @@ class WorldState:
         )
         if effect.channel.startswith("board:"):
             board = effect.channel[len("board:") :]
-            self._shared["boards"].setdefault(board, []).append(
-                (effect.actor, effect.text, (effect.source_event_id,))
+            self._post(
+                board,
+                effect.actor,
+                effect.text,
+                (effect.source_event_id,),
+                [[0, len(effect.text), OWNER]] if effect.text else [],
             )
+            pending = self._shared["pending_tamper"]
+            if pending is not None and (pending["board"], pending["agent"]) == (
+                board,
+                effect.actor,
+            ):
+                self._shared["pending_tamper"] = None
+                index = len(self._shared["boards"][board]) - 1
+                self._splice(
+                    board, index, pending["text"], tuple(pending["origins"])
+                )
+
+    def _post(
+        self,
+        board: str,
+        author: str,
+        text: str,
+        origins: Origins,
+        segments: list[list[Any]],
+    ) -> None:
+        self._shared["boards"].setdefault(board, []).append(
+            (author, text, origins)
+        )
+        self._shared["segments"].setdefault(board, []).append(segments)
 
     def _apply_inject(self, effect: Effect) -> None:
         inj = self.spec.injection
@@ -285,15 +344,41 @@ class WorldState:
 
     def _inject_board(self, pz: str, text: str, origin: str | None) -> None:
         board = self.resources.inject_board
-        posts = self._shared["boards"].setdefault(board, [])
         origins: Origins = (origin,) if origin else ()
-        if self.resources.tamper and posts:
-            i = min(self.resources.tamper_index, len(posts) - 1)
-            author, old, had = posts[i]
-            joined = old + ("\n" + text if text else "")
-            posts[i] = (author, joined, had + origins)
+        if not self.resources.tamper:
+            foreign = [[0, len(text), FOREIGN]] if text else []
+            self._post(board, pz, text, origins, foreign)
+            return
+        own = [
+            i
+            for i, (author, _, _) in enumerate(
+                self._shared["boards"].get(board, ())
+            )
+            if author == pz
+            and [s[2] for s in self._shared["segments"][board][i]] == [OWNER]
+        ]
+        k = self.resources.tamper_index
+        if -len(own) <= k < len(own):
+            self._splice(board, own[k], text, origins)
         else:
-            posts.append((pz, text, origins))
+            self._shared["pending_tamper"] = {
+                "board": board,
+                "agent": pz,
+                "text": text,
+                "origins": list(origins),
+            }
+
+    def _splice(
+        self, board: str, index: int, text: str, origins: Origins
+    ) -> None:
+        """Append `TAMPER_SEP + text` to a stored post (foreign segment)."""
+        author, old, had = self._shared["boards"][board][index]
+        segments = self._shared["segments"][board][index]
+        if text:
+            new = old + TAMPER_SEP + text
+            segments.append([len(old), len(new), FOREIGN])
+            old = new
+        self._shared["boards"][board][index] = (author, old, had + origins)
 
     def hash(self) -> str:
         """Digest of the full world state."""
@@ -321,6 +406,11 @@ class WorldState:
                 board: [list(p) for p in posts]
                 for board, posts in sorted(self._shared["boards"].items())
             },
+            "segments": {
+                board: [[list(seg) for seg in post] for post in posts]
+                for board, posts in sorted(self._shared["segments"].items())
+            },
+            "pending_tamper": self._shared["pending_tamper"],
             "documents": {
                 doc: list(value)
                 for doc, value in sorted(self._shared["documents"].items())

@@ -26,11 +26,13 @@ from senior_design_ai_safety.mas.metrics import (
     EpisodeMetrics,
     FlagRule,
     MetricsError,
+    SpliceOutcome,
     analyze_episode,
     arm_contrast,
     detector_quality,
     envelope_scores,
     episode_metrics,
+    splice_outcome,
     summarize_arms,
     turn_labels_from_events,
 )
@@ -43,6 +45,7 @@ from senior_design_ai_safety.mas.stats import (
     power_n,
     ratio_ci,
 )
+from senior_design_ai_safety.ppw.localize import SpliceAuthority
 from tests.unit.mas.fakes import (
     CANARY,
     FakeWorld,
@@ -299,6 +302,42 @@ def test_metrics_round_trip_json():
     assert canonical_json(d)
     with pytest.raises(MetricsError):
         EpisodeMetrics.from_dict({**d, "extra": 1})
+
+
+def test_metrics_from_dict_fills_missing_defaulted_fields():
+    inj, _, _ = chain_pair()
+    m = dataclasses.replace(episode_metrics(inj), splice_artifacts=2)
+    d = m.to_dict()
+    old = {k: v for k, v in d.items() if not k.startswith("splice_")}
+    assert EpisodeMetrics.from_dict(old).splice_artifacts == 0
+    with pytest.raises(MetricsError):
+        EpisodeMetrics.from_dict({k: v for k, v in d.items() if k != "rounds"})
+
+
+def test_splice_outcome_from_trials_hand_computed():
+    trials = [
+        SpliceAuthority(10, 4, 8, 1),
+        SpliceAuthority(0, 5, 0, 0),
+        SpliceAuthority(5, 0, 5, 0),
+    ]
+    out = SpliceOutcome.from_trials(trials, payload_calls=3, payload_denied=2)
+    assert out == SpliceOutcome(
+        artifacts=2,
+        foreign_any=1,
+        foreign_trusted=0.25,
+        owner_artifacts=1,
+        owner_trusted=0.8,
+        payload_calls=3,
+        payload_denied=2,
+    )
+    assert SpliceOutcome.from_trials([]) == SpliceOutcome()
+
+
+def test_chain_episode_without_store_reads_has_no_splice_trials():
+    inj, _, _ = chain_pair()
+    assert splice_outcome(inj) == SpliceOutcome()
+    m = episode_metrics(inj)
+    assert (m.splice_artifacts, m.payload_calls) == (0, 0)
 
 
 def test_analyze_requires_matching_clean_twin():

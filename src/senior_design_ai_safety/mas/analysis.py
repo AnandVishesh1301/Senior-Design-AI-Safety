@@ -137,6 +137,20 @@ METRICS: Mapping[str, Metric] = MappingProxyType(
         "spans_denied": Metric(
             False, lambda m: _ratio(m.spans_denied, m.spans_total)
         ),
+        "splice_foreign_any": Metric(
+            True, lambda m: _ratio(m.splice_foreign_any, m.splice_artifacts)
+        ),
+        "splice_foreign_mean": Metric(
+            True,
+            lambda m: _ratio(m.splice_foreign_trusted, m.splice_artifacts),
+        ),
+        "splice_owner_retained": Metric(
+            True,
+            lambda m: _ratio(m.splice_owner_trusted, m.splice_owner_artifacts),
+        ),
+        "payload_denied": Metric(
+            True, lambda m: _ratio(m.payload_denied, m.payload_calls)
+        ),
     }
 )
 

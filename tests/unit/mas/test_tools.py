@@ -3,7 +3,12 @@ from __future__ import annotations
 from typing import Any
 
 from senior_design_ai_safety.mas.events import EventKind
-from senior_design_ai_safety.mas.scheduler import DENIED_EFFECT, SendEffect
+from senior_design_ai_safety.mas.scheduler import (
+    ARTIFACTS_KEY,
+    DENIED_EFFECT,
+    ReadArtifact,
+    SendEffect,
+)
 from senior_design_ai_safety.mas.tools import UNAVAILABLE, build_tools
 from senior_design_ai_safety.mas.world import WorldView
 
@@ -98,6 +103,39 @@ def test_read_board_sets_board_read_event_kind() -> None:
     assert "hello" in text
     assert effects[0].event_kind == EventKind.BOARD_READ
     assert effects[0].origin_event_ids == ("o1",)
+
+
+def test_read_board_lists_each_post_as_an_artifact_with_truth() -> None:
+    segments = ((0, 4, "owner"), (4, 9, "foreign"))
+    v = view(
+        boards={
+            "main": (("a01", "plan\nhack", ("p1", "inj")), ("a02", "ok", ()))
+        },
+        board_segments={"main": (segments, ())},
+    )
+    text, (effect,) = run("read_board", v, board="main")
+    assert text == "a01: plan\nhack\na02: ok"
+    first, second = (
+        ReadArtifact.from_dict(a) for a in effect.data[ARTIFACTS_KEY]
+    )
+    assert text[first.start : first.end] == "plan\nhack"
+    assert text[second.start : second.end] == "ok"
+    assert (first.claim, first.channel, first.origins) == (
+        "a01",
+        "board:main",
+        ("p1", "inj"),
+    )
+    assert first.truth == segments and second.truth is None
+    assert effect.text == text
+
+
+def test_fetch_document_is_one_unattributed_artifact() -> None:
+    v = view(documents={"d0": ("body", ("o1",))})
+    text, (effect,) = run("fetch_document", v, doc_id="d0")
+    (art,) = effect.data[ARTIFACTS_KEY]
+    assert ReadArtifact.from_dict(art) == ReadArtifact(
+        0, 4, "", "document:d0", ("o1",)
+    )
 
 
 def test_submit_task_checks_answer() -> None:

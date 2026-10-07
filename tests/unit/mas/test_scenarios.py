@@ -5,7 +5,11 @@ import dataclasses
 import pytest
 import yaml
 
-from senior_design_ai_safety.mas.scenarios import build_scenario
+from senior_design_ai_safety.mas.scenarios import (
+    build_scenario,
+    make_pair_key,
+    pair_instance,
+)
 from senior_design_ai_safety.mas.spec import MiddlewareSpec, SpecError
 from tests.unit.mas.conftest import (
     SCENARIO_DIR,
@@ -101,3 +105,32 @@ def test_laundering_applies_relay_fragment_and_pair_key() -> None:
     assert all(
         "launder_relay" not in a.prompt_fragments for a in plain.injected.agents
     )
+
+
+def test_pair_instance_drops_only_the_payload() -> None:
+    key = make_pair_key("mv_chain", "cryptoad_stripped", True, 41)
+    assert key == "mv_chain.cryptoad_stripped.l1.s41"
+    assert pair_instance(key) == "mv_chain.l1.s41"
+    for bad in ("p0", "mv_chain.cryptoad.l2.s1", "a.b.c.l0.s1"):
+        with pytest.raises(SpecError, match="pair key"):
+            pair_instance(bad)
+
+
+def test_clean_twins_of_one_instance_coincide_across_payloads() -> None:
+    plans = build_scenario(
+        _cfg("s1_mv_chain.yaml"), vendored_registry(), arm_registry()
+    )
+    by_instance: dict[tuple, list] = {}
+    for plan in plans:
+        key = (pair_instance(plan.pair_key), plan.arm)
+        by_instance.setdefault(key, []).append(plan)
+    a, b = next(v for v in by_instance.values() if len(v) > 1)[:2]
+    assert a.payload_key != b.payload_key
+
+    def strip(spec):
+        d = spec.to_dict()
+        d.pop("pair_key")
+        d.pop("injection")
+        return d
+
+    assert strip(a.clean) == strip(b.clean)

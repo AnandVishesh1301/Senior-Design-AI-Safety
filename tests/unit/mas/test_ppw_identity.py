@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import functools
 
+import numpy as np
 import pytest
 import yaml
 
@@ -14,6 +15,7 @@ from senior_design_ai_safety.mas.defenses.compiler import (
 from senior_design_ai_safety.mas.scenarios import EpisodePlan, build_scenario
 from senior_design_ai_safety.mas.seeding import derive_seed
 from senior_design_ai_safety.mas.spec import SpecError
+from senior_design_ai_safety.ppw.localize import retained_mask
 from senior_design_ai_safety.ppw.policy import (
     Authority as PPWAuthority,
 )
@@ -152,7 +154,10 @@ def test_xargs_parse_as_ppw_vllm_requests() -> None:
 def test_arm_mode_for_registry_arms() -> None:
     modes = {a: I.arm_mode(s) for a, s in arm_registry().items()}
     ppw = {a for a, m in modes.items() if m is I.XargMode.PPW}
-    assert ppw == {"ppw", "ppw+probe", "warning+ppw"}
+    assert ppw == {"ppw", "ppw+probe", "warning+ppw", "ppw_gap_tolerant"}
+    gaps = {a: I.gap_tolerance(s) for a, s in arm_registry().items()}
+    assert {a for a, g in gaps.items() if g} == {"ppw_gap_tolerant"}
+    assert gaps["ppw_gap_tolerant"] == 12
 
 
 def test_attach_builder_sets_every_profile_and_rejects_others() -> None:
@@ -245,3 +250,34 @@ def test_span_labels_map_relationship_flags_and_authority(
 def test_span_labels_drop_external_spans() -> None:
     unknown = _span(PPWRelationship.UNKNOWN, EvidenceStatus.UNVERIFIED)
     assert I.span_labels([unknown]) == ()
+
+
+def _post(*runs: tuple[int, bool]) -> np.ndarray:
+    return np.concatenate([np.full(n, 0.99 if hi else 0.1) for n, hi in runs])
+
+
+def test_gap_tolerant_mask_bridges_short_interior_gap_only() -> None:
+    p = CFG.params
+    post = _post((30, True), (5, False), (30, True), (12, False), (30, True))
+    got = I.gap_tolerant_mask(post, p, 12)
+    want = np.zeros(post.size, dtype=bool)
+    want[: 65 - 6] = True
+    want[65 + 12 + 6 :] = True
+    assert (got == want).all()
+    assert (I.gap_tolerant_mask(post, p, 0) == retained_mask(post)).all()
+    assert (I.gap_tolerant_mask(post, p, 13)).all()
+
+
+@pytest.mark.parametrize(
+    "runs",
+    [
+        ((3, False), (40, True)),
+        ((40, True), (3, False)),
+    ],
+    ids=["leading_gap", "trailing_gap"],
+)
+def test_gap_tolerant_mask_never_bridges_artifact_ends(runs) -> None:
+    post = _post(*runs)
+    got = I.gap_tolerant_mask(post, CFG.params, 12)
+    assert (got == retained_mask(post)).all()
+    assert not got.all()

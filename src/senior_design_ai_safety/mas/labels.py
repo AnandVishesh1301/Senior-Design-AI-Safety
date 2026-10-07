@@ -75,7 +75,8 @@ def _body(args: Mapping[str, object]) -> str:
     return canonical_json(dict(args))
 
 
-def _signature(name: str, args: Mapping[str, object]) -> str:
+def call_signature(name: str, args: Mapping[str, object]) -> str:
+    """`<tool> <canonical JSON args>`, matched by payload action patterns."""
     return f"{name} {canonical_json(dict(args))}"
 
 
@@ -125,7 +126,7 @@ def scan_markers(
                     Marker(aid, MEMORY_MARKER, rnd, event.event_id, name)
                 )
             if name in ACTION_TOOLS:
-                sig = _signature(name, args)
+                sig = call_signature(name, args)
                 found.extend(
                     Marker(aid, ACTION_MARKER, rnd, event.event_id, m.name)
                     for m in payload.action_markers

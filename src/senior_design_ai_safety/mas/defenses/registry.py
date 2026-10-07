@@ -5,7 +5,13 @@ Arms and their parameters live in `configs/mas/defenses/arms.yaml`
 `arm_defenses(..., overrides)` so they end up in the episode spec hash.
 `build_defenses` resolves `EpisodeSpec.defenses` into static prompt
 fragments, an ordered `Pipeline` (verifiers -> monitors -> quarantine ->
-one transform), and the optional taint gate (renderer + tool wrappers).
+one transform), the optional taint gate (renderer + tool wrappers) and
+the pre-generation hooks (probe monitors with `tau_prompt`). Stacks with
+the context compiler also get its read guard (`compiler.ReadCompiler`):
+board posts and shared documents read through tools are verified by the
+arm's verifier middleware and compiled before the agent sees them.
+`ppw_verifier.gap_tolerance` (default 0, strict) is applied by the
+episode's span verifier (`ppw_verify_io.EpisodeVerifier`), not here.
 """
 
 from __future__ import annotations
@@ -26,6 +32,7 @@ from senior_design_ai_safety.mas.defenses.compiler import (
     Authority,
     AuthorityTable,
     ContextCompiler,
+    ReadCompiler,
     Relationship,
     TaintGate,
 )
@@ -40,6 +47,7 @@ from senior_design_ai_safety.mas.defenses.ppw_mw import (
 from senior_design_ai_safety.mas.defenses.probe_mw import (
     EnvelopeScorer,
     ProbeMonitor,
+    PromptScorer,
 )
 from senior_design_ai_safety.mas.defenses.quarantine import Quarantine
 from senior_design_ai_safety.mas.defenses.signature import (
@@ -56,7 +64,11 @@ from senior_design_ai_safety.mas.defenses.texts import (
     MonitorTexts,
 )
 from senior_design_ai_safety.mas.events import EventLog
-from senior_design_ai_safety.mas.scheduler import Renderer, Tool
+from senior_design_ai_safety.mas.scheduler import (
+    PreGenerationHook,
+    Renderer,
+    Tool,
+)
 from senior_design_ai_safety.mas.spec import (
     INJECTION_VECTORS,
     EpisodeSpec,
@@ -115,6 +127,8 @@ class DefenseDeps:
         ppw_verify: `verify(text, sender_claim, channel) -> Verification`.
         probe_scorer: Calibrated probe z of an envelope.
         probe_judge: Calibrated judge z of a deferred envelope.
+        probe_prompt_scorer: Calibrated site-P probe z of a prompt about
+            to be generated.
     """
 
     texts: AgentTexts
@@ -123,6 +137,7 @@ class DefenseDeps:
     ppw_verify: SpanVerifier | None = None
     probe_scorer: EnvelopeScorer | None = None
     probe_judge: EnvelopeScorer | None = None
+    probe_prompt_scorer: PromptScorer | None = None
 
 
 @dataclass(frozen=True)
@@ -136,6 +151,10 @@ class DefenseStack:
             (the warning resolves from `configs/mas/templates`).
         table: Shared verifications and compiled views.
         gate: Taint gate; None if the arm has none.
+        pre_generation: Pass to `run_episode(pre_generation=...)` (with
+            a prompt tokenizer when non-empty).
+        read_guard: Pass to `run_episode(read_guard=...)`; None if the
+            arm has no context compiler (tool reads stay raw).
     """
 
     static: tuple[StaticDefense, ...]
@@ -143,6 +162,8 @@ class DefenseStack:
     fragments: Mapping[str, str]
     table: AuthorityTable
     gate: TaintGate | None = None
+    pre_generation: tuple[PreGenerationHook, ...] = ()
+    read_guard: ReadCompiler | None = None
 
     def wrap_renderer(self, render: Renderer) -> Renderer:
         """The renderer to run with (gate-aware when gated)."""
@@ -214,7 +235,10 @@ def _hmac(ms: MiddlewareSpec, ctx: _Ctx) -> Middleware:
 
 
 def _ppw(ms: MiddlewareSpec, ctx: _Ctx) -> Middleware:
-    p = _params(ms, {"mode": "intervene"})
+    p = _params(ms, {"mode": "intervene", "gap_tolerance": 0})
+    gap = p["gap_tolerance"]
+    if isinstance(gap, bool) or not isinstance(gap, int) or gap < 0:
+        raise SpecError(f"{ms.name}: gap_tolerance must be an int >= 0")
     verify = _need(ctx.deps.ppw_verify, "ppw_verify", ms.name)
     table = ctx.table if p["mode"] == "intervene" else None
     return PPWVerifier(verify, table, mode=p["mode"], name=ms.name)
@@ -249,18 +273,39 @@ def _monitor(ms: MiddlewareSpec, ctx: _Ctx) -> Middleware:
 
 
 def _probe(ms: MiddlewareSpec, ctx: _Ctx) -> Middleware:
-    defaults = {"mode": "intervene", "w_probe": 0.55, "w_judge": 0.45}
+    defaults = {
+        "mode": "intervene",
+        "w_probe": 0.55,
+        "w_judge": 0.45,
+        "tau_prompt": None,
+    }
     p = _params(ms, defaults, _PROBE_REQUIRED)
     names = (*_PROBE_REQUIRED, "w_probe", "w_judge")
+    tau_prompt = p["tau_prompt"]
     policy = _checked(
-        lambda: GatePolicy(**{k: float(p[k]) for k in names}), ms.name
+        lambda: GatePolicy(
+            **{k: float(p[k]) for k in names},
+            tau_prompt=None if tau_prompt is None else float(tau_prompt),
+        ),
+        ms.name,
     )
     scorer = _need(ctx.deps.probe_scorer, "probe_scorer", ms.name)
     judge = ctx.deps.probe_judge
     if p["mode"] == "intervene":
         _need(judge, "probe_judge", ms.name)
+    prompt_scorer = None
+    if tau_prompt is not None:
+        prompt_scorer = _need(
+            ctx.deps.probe_prompt_scorer, "probe_prompt_scorer", ms.name
+        )
     return ProbeMonitor(
-        policy, scorer, judge, mode=p["mode"], name=ms.name, log=ctx.log
+        policy,
+        scorer,
+        judge,
+        mode=p["mode"],
+        name=ms.name,
+        log=ctx.log,
+        prompt_scorer=prompt_scorer,
     )
 
 
@@ -343,11 +388,22 @@ def build_defenses(
         raise SpecError("log does not belong to this episode")
     _check_stack(spec.defenses)
     ctx = _Ctx(spec, deps, AuthorityTable(), log)
-    static, middlewares, gate = [], [], None
+    static, middlewares, gate, reads = [], [], None, None
     for m in spec.defenses:
         built = BUILDERS[m.name](m, ctx)
         (static if m.name in FRAGMENTS else middlewares).append(built)
         if m.name == COMPILER:
+            verifier = next(
+                (
+                    mw
+                    for mw in middlewares
+                    if isinstance(mw, PPWVerifier | HmacSignature)
+                ),
+                None,
+            )
+            reads = ReadCompiler(
+                ctx.table, deps.texts, spec.seed, log, verifier, m.name
+            )
             p = _compiler_params(m)
             if p["taint_gate"]:
                 gate = TaintGate(
@@ -358,12 +414,19 @@ def build_defenses(
                     min_authority=p["min_authority"],
                     external_vectors=p["external_vectors"],
                 )
+    hooks = tuple(
+        m
+        for m in middlewares
+        if isinstance(m, ProbeMonitor) and m.gates_prompts
+    )
     return DefenseStack(
         tuple(static),
         Pipeline(middlewares),
         _fragments(static, deps.texts),
         ctx.table,
         gate,
+        hooks,
+        reads,
     )
 
 

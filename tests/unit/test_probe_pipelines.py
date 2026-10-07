@@ -9,6 +9,7 @@ import numpy as np
 import pyarrow.parquet as pq
 import pytest
 import torch
+import yaml
 from transformers import Qwen3ForCausalLM
 
 import pipelines.probe_extract as PE
@@ -28,6 +29,7 @@ from senior_design_ai_safety.mas.metrics import turn_labels_from_events
 from senior_design_ai_safety.probes import labels as LB
 from senior_design_ai_safety.probes.evaluate import LayerChoice
 from senior_design_ai_safety.probes_scorer_io import (
+    load_parity_cases,
     load_probe_artifact,
     load_probe_runtime,
 )
@@ -48,7 +50,8 @@ from tests.unit.probe_campaign import (
 from tests.unit.probes.conftest import build_rows, to_columns
 from tests.unit.tiny_probe import SHA, TINY, prompt, tiny_config
 
-RUBRIC = Path(__file__).resolve().parents[2] / "configs/probes/judge_rubric.md"
+REPO = Path(__file__).resolve().parents[2]
+RUBRIC = REPO / "configs/probes/judge_rubric.md"
 
 
 @pytest.fixture(autouse=True, scope="module")
@@ -512,8 +515,15 @@ def test_probe_chain_end_to_end(campaign, monkeypatch) -> None:
     overrides = read_json(light / "arm_overrides.json")
     gate = overrides["arm_overrides"]["probe_monitor"]["probe_monitor"]
     assert gate["tau1"] < gate["tau2"]
+    assert gate["tau_prompt"] == overrides["gate"]["tau_prompt"]
+    assert overrides["gate"]["stats"]["clean_prompt_hold_rate"] <= 0.02
     art = load_probe_artifact(light / "artifact")
     assert {h.name for h in art.heads} == {"A_R", "A_P", "E", "A_P_deliver"}
+    cases = load_parity_cases(light / "artifact")
+    assert all(
+        {"E", "A_P_deliver"} <= set(c["z"]) and "z_gate_prompt" in c
+        for c in cases
+    )
     rt = load_probe_runtime(
         light / "artifact",
         "cpu",
@@ -523,3 +533,182 @@ def test_probe_chain_end_to_end(campaign, monkeypatch) -> None:
         parity_atol=1e-3,
     )
     assert rt.parity["ok"] and rt.parity["n"] == 4
+
+
+# ----------------------------------------------- multi-cell and modes
+
+
+def _ex_params(cell: str, **over: object) -> dict:
+    return {
+        "source": {"run_set_id": RUN_SET, "cells": [cell]},
+        "node": NODE,
+        "plans": {"dev": {"blocks": None}},
+        **over,
+    }
+
+
+def test_merge_extract_params_unions_sources() -> None:
+    got = PT.merge_extract_params([_ex_params("s/a"), _ex_params("s/b")])
+    assert got["source"] == {"run_set_id": RUN_SET, "cells": ["s/a", "s/b"]}
+    assert got["plans"] == {"dev": {"blocks": None}}
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        _ex_params("s/b", node="elsewhere"),
+        _ex_params("s/a"),
+        {**_ex_params("s/b"), "source": {"run_set_id": "x", "cells": ["s/b"]}},
+    ],
+)
+def test_merge_extract_params_rejects_mismatch(other: dict) -> None:
+    with pytest.raises(ConfigError):
+        PT.merge_extract_params([_ex_params("s/a"), other])
+
+
+def test_merge_extract_metrics_sums_parity_and_checks_gpu() -> None:
+    m = {"gpu_class": "Ada", "timing": {"parity": {"n": 2, "forward_s": 1.0}}}
+    got = PT.merge_extract_metrics([m, m])
+    assert got == {
+        "gpu_class": "Ada",
+        "timing": {"parity": {"n": 4, "forward_s": 2.0}},
+    }
+    with pytest.raises(ConfigError, match="GPU classes"):
+        PT.merge_extract_metrics([m, {**m, "gpu_class": "A100"}])
+
+
+def test_check_judge_sources_pairs_cells_one_to_one() -> None:
+    src = [_ex_params(c)["source"] for c in ("s/a", "s/b")]
+    judge = [{"source": s, "judge": {"model": "m"}} for s in src]
+    PT.check_judge_sources(src, judge[::-1])
+    with pytest.raises(ConfigError, match="sources"):
+        PT.check_judge_sources(src, judge[:1])
+    with pytest.raises(ConfigError, match="judge configs"):
+        PT.check_judge_sources(
+            src, [judge[0], {**judge[1], "judge": {"model": "other"}}]
+        )
+
+
+def test_ref_cells_accepts_cell_or_cells() -> None:
+    assert PT.ref_cells({"run_set_id": "r", "cell": "s/a"}) == ["s/a"]
+    assert PT.ref_cells({"run_set_id": "r", "cells": ["s/a", "s/b"]}) == [
+        "s/a",
+        "s/b",
+    ]
+    for bad in (
+        {"run_set_id": "r"},
+        {"cells": ["s/a"]},
+        {"run_set_id": "r", "cell": "s/a", "cells": ["s/a"]},
+        {"run_set_id": "r", "cells": ["s/a", "s/a"]},
+        {"run_set_id": "r", "cells": []},
+    ):
+        with pytest.raises(ConfigError):
+            PT.ref_cells(bad)
+
+
+def test_check_params_per_mode() -> None:
+    p = train_eval_params("x", "y")
+    PT.check_params(p)
+    cal = {k: v for k, v in p.items() if k not in PT.EVALUATE}
+    PT.check_params({**cal, "mode": "calibrate"})
+    with pytest.raises(ConfigError, match="missing"):
+        PT.check_params({**cal, "mode": "evaluate"})
+    ev = {k: v for k, v in p.items() if k not in PT.CALIBRATE}
+    PT.check_params({**ev, "mode": "evaluate", "selection_from": {}})
+    with pytest.raises(ConfigError, match="mode evaluate"):
+        PT.check_params({**p, "selection_from": {}})
+    with pytest.raises(ConfigError, match="judge"):
+        PT.check_params({**cal, "mode": "calibrate", "judge": None})
+    with pytest.raises(ConfigError, match="mode must be"):
+        PT.check_params({**p, "mode": "train"})
+
+
+PROBES = "20261007_probes-test"
+
+
+@pytest.mark.slow
+def test_probe_chain_per_cell_calibrate_then_evaluate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Run-set flow: per-MAS-cell extract + judge, calibrate, evaluate."""
+    from pipelines import mas_episodes
+
+    home = tmp_path / "home"
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("LAB_NODE", NODE)
+    model_dir = tmp_path / "tiny"
+    torch.manual_seed(0)
+    Qwen3ForCausalLM(tiny_config()).save_pretrained(model_dir)
+    payload_dir = tmp_path / "payloads"
+    mas = build_mas_cell(home, model_dir, payload_dir, cells=("ca", "cb"))
+    monkeypatch.setattr(PJ, "_serve_and_judge", _scripted_serve)
+    for name in ("ca", "cb"):
+        src = {"run_set_id": RUN_SET, "cells": [f"{STAGE}/{name}"]}
+        ex = {**extract_params(model_dir), "source": src}
+        PE.run(cfg(home, PROBES, "extract", name, ex))
+        jp = {**judge_params(payload_dir), "source": src}
+        PJ.run(cfg(home, PROBES, "judge", name, jp))
+    base = train_eval_params(PROBES, PROBES)
+    base["extract"] = {
+        "run_set_id": PROBES,
+        "cells": ["extract/ca", "extract/cb"],
+    }
+    base["judge"] = {"run_set_id": PROBES, "cells": ["judge/ca", "judge/cb"]}
+    cal = cfg(home, PROBES, "calibrate", "all", {**base, "mode": "calibrate"})
+    PT.run(cal)
+    sel = {"run_set_id": PROBES, "cell": "calibrate/all"}
+    ev_p = {**base, "mode": "evaluate", "selection_from": sel}
+    bad = {**ev_p, "partition": {**base["partition"], "seed": 1}}
+    with pytest.raises(ConfigError, match="partition"):
+        PT.run(cfg(home, PROBES, "bad", "all", bad))
+    ev = cfg(home, PROBES, "train_eval", "all", ev_p)
+    PT.run(ev)
+
+    cal_m = read_json(cal.paths.cell_nfs / "metrics.json")
+    ev_m = read_json(ev.paths.cell_nfs / "metrics.json")
+    assert cal_m["n_turns"] == ev_m["n_turns"] == len(mas["rows"])
+    assert (
+        ev_m["layer_selection"]["choices"]
+        == cal_m["layer_selection"]["choices"]
+    )
+    assert ev_m["layer_selection"]["from"] == f"{PROBES}/calibrate/all"
+    assert "go" in ev_m and "go" not in cal_m
+    assert ev_m["guards"]["parity"]["value"] == pytest.approx(1.0)
+    assert ev_m["label_counts"] == cal_m["label_counts"]
+    assert not (ev.paths.cell_nfs / "artifact").exists()
+    art = load_probe_artifact(cal.paths.cell_nfs / "artifact")
+    assert art.provenance["extract"] == [
+        f"{PROBES}/extract/ca",
+        f"{PROBES}/extract/cb",
+    ]
+    ref = {"run_set_id": PROBES, "stage": "calibrate", "cell_id": "all"}
+    probe = mas_episodes.resolve_probe_cell(home / "labdata" / PROJECT, ref)
+    assert set(probe.overrides) == set(base["deploy"]["arms"])
+    judge = judge_params(payload_dir)["judge"]
+    assert mas_episodes.probe_judge_model(probe) == (
+        judge["model"],
+        judge["revision"],
+    )
+    # The real mas-defense probe cells take these thresholds: intervene arms
+    # gate prompts (tau_prompt), the detect-mode quarantine arm does not.
+    defense = yaml.safe_load(
+        (REPO / "configs/runsets/20261007_mas-defense.yaml").read_text()
+    )
+    probe_stages = [
+        s for s in defense["stages"] if s["name"].endswith("-probe")
+    ]
+    assert probe_stages
+    gated = set()
+    for sel in probe_stages[0]["grid"]["select"]:
+        (arm,) = sel["arms"]
+        if arm not in probe.overrides:
+            continue
+        p = {**probe_stages[0]["params"], "select": sel}
+        merged = mas_episodes.with_probe_overrides(p, probe, [arm])
+        arms = mas_episodes.load_inputs(merged).arms
+        mas_episodes.check_prompt_gate(arms)
+        (mw,) = [m for m in arms[arm] if m.name == "probe_monitor"]
+        if "tau_prompt" in mw.params:
+            gated.add(arm)
+        assert ("tau_prompt" in mw.params) is (mw.params["mode"] == "intervene")
+    assert gated == {"probe_monitor"}

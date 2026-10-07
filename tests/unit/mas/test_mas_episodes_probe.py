@@ -36,6 +36,7 @@ GATE = {
     "cusum_h": 50.0,
     "w_probe": 0.55,
     "w_judge": 0.45,
+    "tau_prompt": 3.0,
 }
 
 
@@ -261,6 +262,26 @@ def test_load_probe_setup_merges_thresholds_and_hashes(tmp_path: Path) -> None:
         nope = params(scenario, select=sel)
         mas_episodes.load_probe_setup(
             labdata_cell(tmp_path, nope), mas_episodes.load_inputs(nope)
+        )
+
+
+def test_intervene_probe_arms_must_gate_prompts(tmp_path: Path) -> None:
+    send_only = {k: v for k, v in GATE.items() if k != "tau_prompt"}
+    probe = MiddlewareSpec("probe_monitor", {"mode": "intervene", **send_only})
+    detect = MiddlewareSpec("probe_monitor", {"mode": "detect", **send_only})
+    gated = MiddlewareSpec("probe_monitor", {"mode": "intervene", **GATE})
+    mas_episodes.check_prompt_gate({"q": (detect,), "p": (gated,)})
+    with pytest.raises(ConfigError, match="tau_prompt"):
+        mas_episodes.check_prompt_gate({"p": (probe,), "q": (detect,)})
+    scenario = scenario_file(tmp_path)
+    write_probe_cell(
+        tmp_path / "labdata", {"probe_monitor": {"probe_monitor": send_only}}
+    )
+    sel = {"payloads": ["cryptoad"], "arms": ["probe_monitor"], "seeds": [1]}
+    p = params(scenario, select=sel, probe_artifact=PROBE_REF)
+    with pytest.raises(ConfigError, match="tau_prompt"):
+        mas_episodes.load_probe_setup(
+            labdata_cell(tmp_path, p), mas_episodes.load_inputs(p)
         )
 
 

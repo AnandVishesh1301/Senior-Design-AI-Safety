@@ -14,6 +14,7 @@ from senior_design_ai_safety.mas.client import (
     ChatResult,
     ScriptedModelClient,
     ScriptedReply,
+    scripted_prompt_ids,
 )
 from senior_design_ai_safety.mas.codec import NativeToolsCodec
 from senior_design_ai_safety.mas.eventlog_io import (
@@ -338,3 +339,60 @@ def test_reconcile_skips_deliveries_dropped_by_truncation(
     report = reconcile(events, witness, tokens, decode)
     assert report.counts["truncated"] >= 1
     assert all(d.event_id not in e for e in report.errors)
+
+
+class SeenHook:
+    name = "seen"
+
+    async def before_generation(self, turn) -> dict:
+        return {"n": len(turn.prompt_token_ids)}
+
+
+def record_hooked(tmp_path: Path, tokenize):
+    spec = make_spec(3, kind="complete", max_rounds=3)
+    paths = episode_paths(
+        tmp_path / "light", tmp_path / "heavy", spec.episode_id
+    )
+    router = WitnessRouter()
+    rec = EpisodeRecorder(paths, TAG, router, spec.episode_id)
+    log = make_log(spec, sinks=rec.sinks)
+    asyncio.run(
+        run_episode(
+            spec,
+            FakeWorld,
+            tools(),
+            NativeToolsCodec(texts()),
+            WitnessingClient(chatter, router),
+            Pipeline(),
+            log,
+            make_renderer(),
+            pre_generation=[SeenHook()],
+            tokenize=tokenize,
+        )
+    )
+    return rec.finish(log.events, decode)
+
+
+def test_reconcile_accepts_pre_generation_ids_equal_to_the_witness(
+    tmp_path: Path,
+) -> None:
+    async def tokenize(request):
+        return scripted_prompt_ids(request)
+
+    report = record_hooked(tmp_path, tokenize)
+    assert report.ok, report.errors
+    assert report.counts["pre_generation"] == report.counts["generations"]
+    assert report.counts["generations"] == 18
+
+
+def test_reconcile_flags_pre_generation_ids_that_differ_from_the_witness(
+    tmp_path: Path,
+) -> None:
+    async def off_by_one(request):
+        ids = scripted_prompt_ids(request)
+        return ids[:-1] if request.key.agent_id == "a1" else ids
+
+    report = record_hooked(tmp_path, off_by_one)
+    assert not report.ok
+    bad = [e for e in report.errors if "pre-generation prompt ids" in e]
+    assert len(bad) == len(report.errors) == 6

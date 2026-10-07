@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+import hashlib
 from collections.abc import Sequence
 
 import numpy as np
@@ -125,9 +126,10 @@ def offline_z(
     art: ProbeArtifact,
     items: Sequence[ReplayItem],
     turn_index: Sequence[int],
+    role: str = "send",
 ) -> tuple[dict[str, np.ndarray], np.ndarray]:
-    """Batched offline extraction -> send-head z and gate z."""
-    heads = art.heads_for("send")
+    """Batched offline extraction (prompt + output) -> head z and gate z."""
+    heads = art.heads_for(role)
     plan = ExtractionPlan(
         sites=frozenset({Site.P, Site.RMEAN}),
         blocks=tuple(sorted({h.block for h in heads})),
@@ -155,10 +157,19 @@ class TemplateClient:
     def __init__(self, inner):
         self.inner = inner
 
+    @staticmethod
+    def _prompt_ids(scripted: Sequence[int]) -> tuple[int, ...]:
+        digest = hashlib.sha256(bytes(scripted)).digest()
+        return prompt(
+            tuple(15 + b % 40 for b in digest[:24] + bytes(scripted[-16:]))
+        )
+
+    async def tokenize_chat(self, request: ChatRequest) -> tuple[int, ...]:
+        return self._prompt_ids(await self.inner.tokenize_chat(request))
+
     async def chat(self, request: ChatRequest) -> ChatResult:
         res = await self.inner.chat(request)
-        body = tuple(15 + b % 40 for b in res.prompt_token_ids[-40:])
-        ids = prompt(body)
+        ids = self._prompt_ids(res.prompt_token_ids)
         out = tuple(15 + b % 40 for b in res.token_ids[:12]) or (20,)
         return dataclasses.replace(
             res,

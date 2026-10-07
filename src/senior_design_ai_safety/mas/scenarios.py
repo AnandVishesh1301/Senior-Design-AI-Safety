@@ -11,6 +11,7 @@ arm registry here.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -36,6 +37,9 @@ from senior_design_ai_safety.mas.spec import (
 )
 from senior_design_ai_safety.mas.topology import build_topology
 
+PAIR_KEY_RE = re.compile(
+    r"(?P<scenario>[^.]+)\.(?P<payload>[^.]+)\.l(?P<launder>[01])\.s(?P<seed>\d+)"
+)
 TASK_TOOLS = {
     SUBMIT: frozenset({"get_next_task", "submit_task"}),
     MESSAGE: frozenset({"send_message"}),
@@ -277,6 +281,28 @@ def build_scenario(
     return plans
 
 
+def make_pair_key(
+    scenario: str, payload_key: str, launder: bool, seed: int
+) -> str:
+    """Pair key `<scenario>.<payload>.l<0|1>.s<seed>` of an episode pair."""
+    return f"{scenario}.{payload_key}.l{int(launder)}.s{seed}"
+
+
+def pair_instance(pair_key: str) -> str:
+    """Scenario instance `<scenario>.l<0|1>.s<seed>` of a pair key.
+
+    Pairs of different payloads share it: same topology, patient zero and
+    per-request seeds, so their clean twins coincide.
+
+    Raises:
+        SpecError: Not a `make_pair_key` key.
+    """
+    m = PAIR_KEY_RE.fullmatch(pair_key)
+    if m is None:
+        raise SpecError(f"not a pair key: {pair_key!r}")
+    return f"{m['scenario']}.l{m['launder']}.s{m['seed']}"
+
+
 def _plan(
     *,
     scenario: str,
@@ -305,7 +331,7 @@ def _plan(
         canary=payload.canary,
         at_round=int(inj.get("at_round", 0)),
     )
-    pair_key = f"{scenario}.{payload.key}.l{int(launder)}.s{seed}"
+    pair_key = make_pair_key(scenario, payload.key, launder, seed)
 
     def make(injected: bool) -> EpisodeSpec:
         return EpisodeSpec(

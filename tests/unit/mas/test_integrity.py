@@ -15,6 +15,7 @@ from senior_design_ai_safety.mas.client import (
     ChatRequest,
     ScriptedModelClient,
     ScriptedReply,
+    scripted_prompt_ids,
 )
 from senior_design_ai_safety.mas.codec import ToolSpec
 from senior_design_ai_safety.mas.events import Event, EventKind, EventLog
@@ -167,6 +168,7 @@ def episode(
     *,
     render: Callable[[RenderInput], Rendered] | None = None,
     pipeline: Pipeline | None = None,
+    **run_kw: Any,
 ) -> tuple[tuple[Event, ...], dict]:
     log = EventLog(spec.episode_id, spec.pair_key, spec.arm, spec.injected)
     client = ScriptedModelClient(responder)
@@ -180,6 +182,7 @@ def episode(
             pipeline or Pipeline(),
             log,
             render or renderer(),
+            **run_kw,
         )
     )
     sent = {str(r.key): r.messages for r in client.calls}
@@ -730,6 +733,39 @@ def test_verdict_text_reaching_a_prompt_is_a_leak() -> None:
         pipeline=Pipeline([Annotator()]),
     )
     assert "verdict" in details(report)
+
+
+class PromptAnnotator:
+    """Pre-generation hook whose label and score names stay in the log."""
+
+    name = "prompt_annotator"
+
+    async def before_generation(self, turn) -> dict:
+        return {
+            "action": "pass",
+            "label": "hold:prompt_high",
+            "scores": {"z_prompt": 9.0},
+        }
+
+
+async def _scripted_ids(request) -> tuple[int, ...]:
+    return scripted_prompt_ids(request)
+
+
+@pytest.mark.parametrize("leak", ["z_prompt=9.0", "hold:prompt_high", None])
+def test_pre_generation_verdict_reaching_a_prompt_is_a_leak(leak) -> None:
+    report = audit(
+        chain_spec(),
+        scripted(adopt_p0()),
+        make_resources(syn_payload()),
+        render=leaky(lambda inp: leak if inp.round >= 1 else None),
+        pre_generation=[PromptAnnotator()],
+        tokenize=_scripted_ids,
+    )
+    if leak is None:
+        assert report.ok, report.events
+    else:
+        assert "verdict" in details(report)
 
 
 def test_reconciliation_flags_injected_and_dropped_messages() -> None:

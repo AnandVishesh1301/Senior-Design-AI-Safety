@@ -20,6 +20,7 @@ from senior_design_ai_safety.mas.defenses.compiler import (
     AuthorityTable,
     Relationship,
     SpanLabel,
+    Verification,
 )
 from senior_design_ai_safety.mas.seeding import canonical_json
 from senior_design_ai_safety.mas.spec import SpecError
@@ -125,3 +126,13 @@ class HmacSignature:
         if status != VERIFIED and self.on_unverified == "drop":
             return Decision(action="drop", scores=scores, label=status)
         return Decision(scores=scores, label=status)
+
+    async def verify_stored(
+        self, text: str, claim: str, channel: str
+    ) -> Verification:
+        """Stored artifacts (board posts, documents) carry no tag: unsigned.
+
+        Stores strip envelope metadata, so nothing in them verifies (the
+        compiler renders them as unknown external content).
+        """
+        return Verification((), UNSIGNED, {"hmac_valid": 0.0})

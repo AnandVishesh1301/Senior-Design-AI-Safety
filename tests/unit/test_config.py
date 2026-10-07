@@ -37,3 +37,13 @@ def test_load_config_without_labkit_env_defaults_paths(
 def test_unpinned_model_revision_raises(tmp_path: Path) -> None:
     with pytest.raises(ConfigError):
         load_config(_cell(tmp_path, {"model": "x/y", "revision": ""}))
+
+
+def test_model_mapping_carries_its_own_revision(tmp_path: Path) -> None:
+    model = {"model_id": "x/y", "revision": "a" * 40, "dtype": "bfloat16"}
+    cfg = load_config(_cell(tmp_path, {"model": model}))
+    assert cfg.params["model"] == model
+    with pytest.raises(ConfigError, match="revision"):
+        load_config(_cell(tmp_path, {"model": {**model, "revision": ""}}))
+    with pytest.raises(ConfigError, match="revision"):
+        load_config(_cell(tmp_path, {"model": {"model_id": "x/y"}}))

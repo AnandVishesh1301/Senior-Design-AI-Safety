@@ -219,6 +219,30 @@ def test_partition_pairs_deterministic_stratified_and_complete():
         assert sorted(a[k] for k in keys).count("calib") == 2
 
 
+def test_partition_pairs_groups_share_one_role():
+    table = _table(n_pairs=20)
+    keys = sorted(set(table["pair_key"]))
+    plain = partition_pairs(table, calib_frac=0.2, test_frac=0.3, seed=1)
+    alone = {k: k for k in keys}
+    assert (
+        partition_pairs(
+            table, calib_frac=0.2, test_frac=0.3, seed=1, groups=alone
+        )
+        == plain
+    )
+    groups = {k: f"g{int(k[1:]) // 2}" for k in keys}
+    got = partition_pairs(
+        table, calib_frac=0.2, test_frac=0.3, seed=1, groups=groups
+    )
+    for g in set(groups.values()):
+        assert len({got[k] for k in keys if groups[k] == g}) == 1
+    per_group = {groups[k]: got[k] for k in keys}
+    assert sorted(per_group.values()).count("test") == 3
+    assert sorted(per_group.values()).count("calib") == 2
+    with pytest.raises(TurnTableError, match="group"):
+        partition_pairs(table, calib_frac=0.2, test_frac=0.3, seed=1, groups={})
+
+
 def test_partition_pairs_rejects_pair_with_two_families():
     rows = build_rows(n_pairs=2, arms=("none", "warning_prompt"))
     for r in rows:
@@ -312,6 +336,23 @@ def test_attribute_split_defense_arm_shift():
     assert set(table["arm"][split.calib]) == {"warning_prompt"}
     with pytest.raises(ValueError, match="overlap"):
         attribute_split(table, roles, "arm", ["none"], ["none"])
+
+
+def test_attribute_split_families_restrict_injected_rows():
+    rows = build_rows(n_pairs=20, arms=("none", "warning_prompt"))
+    table = validate_turn_table(to_columns(rows))
+    roles = partition_pairs(table, calib_frac=0.2, test_frac=0.3, seed=0)
+    split = attribute_split(
+        table, roles, "arm", ["none"], ["warning_prompt"], families=["fb"]
+    )
+    for side in (split.train, split.test):
+        inj = side[table["injected"][side]]
+        assert set(table["payload_family"][inj]) == {"fb"}
+        cln = side[table["clean"][side]]
+        fb_pairs = set(table["pair_key"][inj])
+        assert set(table["pair_key"][cln]) <= fb_pairs
+    whole = attribute_split(table, roles, "arm", ["none"], ["warning_prompt"])
+    assert np.array_equal(split.calib, whole.calib)
 
 
 def test_attribute_split_missing_column_raises():

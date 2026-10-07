@@ -12,6 +12,7 @@ import httpx
 import numpy as np
 import pytest
 
+from senior_design_ai_safety.mas import ppw_identity as I
 from senior_design_ai_safety.mas import ppw_verify_io as V
 from senior_design_ai_safety.mas.bus import Envelope
 from senior_design_ai_safety.mas.defenses.compiler import (
@@ -31,6 +32,7 @@ from senior_design_ai_safety.ppw import sampler as S
 from senior_design_ai_safety.ppw.codeword import feistel_tables, permute
 from senior_design_ai_safety.ppw.experiments import master_secret
 from senior_design_ai_safety.ppw.keys import KeyRing, Role, keyset_keyring
+from senior_design_ai_safety.ppw.localize import Localization, retained_mask
 from tests.unit.mas.defense_fakes import make_ctx
 
 VOCAB = 512
@@ -530,3 +532,46 @@ def test_gpu_server_ppw_request_verifies_with_prompt_logprob_scorer(
     covered = sum(s.end - s.start for s in ppw.spans)
     assert covered >= 0.5 * len(texts[XargMode.PPW])
     assert plain.status != "authenticated" and plain.spans == ()
+
+
+def test_gap_tolerance_bridges_interior_gap_of_claimed_record_only(
+    owner, monkeypatch
+) -> None:
+    ids = watermarked(150, AGENT_ROW["a1"], 1)
+    text = decode(ids)
+    _, offsets = encode(text)
+    post = np.full(150, 0.99)
+    post[70:74] = 0.1
+    strict = retained_mask(post)
+    monkeypatch.setattr(
+        V, "localize", lambda ell, p: Localization(post, strict)
+    )
+
+    def run(gap: int, claim: str) -> V.MessageVerification:
+        return V.verify_tokens(
+            owner,
+            IDENT,
+            ids,
+            p_obs(ids),
+            text=text,
+            offsets=offsets,
+            gap_tolerance=gap,
+            sender_claim=claim,
+        )
+
+    tolerant = run(12, "a1")
+    assert tolerant.retained.all()
+    assert tolerant.bridged == 150 - int(strict.sum()) == 16
+    (span,) = I.span_labels(tolerant.compiled)
+    assert (span.start, span.end) == (0, len(text))
+    for gap, claim in ((12, "a2"), (0, "a1"), (4, "a1")):
+        mv = run(gap, claim)
+        assert mv.bridged == 0 and (mv.retained == strict).all()
+        assert len(I.span_labels(mv.compiled)) == 2
+    verifier = V.CellVerifier(owner, CODEC, None).for_episode(
+        IDENT, gap_tolerance=12
+    )
+    assert verifier.gap_tolerance == 12
+    v = asyncio.run(verifier(text, "a1", "board:main"))
+    assert [(s.start, s.end) for s in v.spans] == [(0, len(text))]
+    assert verifier.records[0]["bridged_tokens"] == 16

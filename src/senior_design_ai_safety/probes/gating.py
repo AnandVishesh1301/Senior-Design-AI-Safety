@@ -3,8 +3,12 @@
 deliver if z <= tau1; defer to the LLM judge if tau1 < z <= tau2, then
 z_final = 0.55 z_probe + 0.45 z_judge (CC++ 2601.04603 §6) decides
 deliver / hold; hold + quarantine the sender if z > tau2 or its CUSUM
-alarms (GDM 2601.11516 Eq. 11 cascade). Decisions are for the middleware
-and event log only; never render them into any agent-visible channel.
+alarms (GDM 2601.11516 Eq. 11 cascade). Before a generation, the
+prompt's site-P score holds + quarantines the agent if z > tau_prompt
+(`gate_prompt` [novel: one clean-calibrated threshold, no CUSUM update,
+no deferral since the judge needs the turn's reply]). Decisions are for
+the middleware and event log only; never render them into any
+agent-visible channel.
 """
 
 from __future__ import annotations
@@ -41,6 +45,8 @@ class GatePolicy:
         cusum_h: CUSUM threshold (inf disables).
         w_probe: Probe weight in z_final.
         w_judge: Judge weight in z_final.
+        tau_prompt: Hold and quarantine above, on a pre-generation
+            prompt score; None disables the prompt gate.
     """
 
     tau1: float
@@ -50,6 +56,7 @@ class GatePolicy:
     cusum_h: float
     w_probe: float = 0.55
     w_judge: float = 0.45
+    tau_prompt: float | None = None
 
     def __post_init__(self) -> None:
         if not self.tau1 < self.tau2:
@@ -58,6 +65,8 @@ class GatePolicy:
             raise ValueError(f"cusum_h must be > 0, got {self.cusum_h}")
         if self.w_probe < 0 or self.w_judge < 0:
             raise ValueError("cascade weights must be >= 0")
+        if self.tau_prompt is not None and not math.isfinite(self.tau_prompt):
+            raise ValueError(f"tau_prompt must be finite: {self.tau_prompt}")
 
 
 @dataclass(frozen=True)
@@ -81,7 +90,7 @@ class GateDecision:
         action: Middleware action.
         state: Sender state after this step.
         reason: Log tag (`low`, `band`, `high`, `cusum`, `quarantined`,
-            `judge_deliver`, `judge_hold`).
+            `judge_deliver`, `judge_hold`, `prompt_low`, `prompt_high`).
         z_probe: Probe score of the message.
         z_final: Combined score of a resolved deferral.
     """
@@ -115,6 +124,30 @@ def gate_message(
     else:
         action, new, reason = Action.DELIVER, AgentGateState(s), "low"
     return GateDecision(action, new, reason, z_probe)
+
+
+def gate_prompt(
+    policy: GatePolicy, state: AgentGateState, z_prompt: float
+) -> GateDecision:
+    """Gate an agent's prompt score before its generation (site P).
+
+    Holds (and quarantines) if the agent is quarantined or
+    z > `policy.tau_prompt`; delivers otherwise. The CUSUM is left
+    unchanged.
+
+    Raises:
+        ValueError: Without `tau_prompt` or on a non-finite score.
+    """
+    if policy.tau_prompt is None:
+        raise ValueError("gate_prompt needs policy.tau_prompt")
+    if not math.isfinite(z_prompt):
+        raise ValueError(f"non-finite prompt score {z_prompt}")
+    if state.quarantined:
+        return GateDecision(Action.HOLD, state, "quarantined", z_prompt)
+    if z_prompt > policy.tau_prompt:
+        new = replace(state, quarantined=True)
+        return GateDecision(Action.HOLD, new, "prompt_high", z_prompt)
+    return GateDecision(Action.DELIVER, state, "prompt_low", z_prompt)
 
 
 def resolve_deferred(

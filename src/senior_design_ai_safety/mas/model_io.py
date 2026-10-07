@@ -6,6 +6,10 @@ HTTP witness (request body + response JSON) independently of the event
 log. Agents are routed stickily to same-model endpoints by
 `derive_seed(episode_id, agent_id)` so their growing prefixes stay in one
 prefix cache; in-flight requests per endpoint are capped by a semaphore.
+`tokenize_chat` renders a request's prompt ids before it is sent through
+the server's `/tokenize` endpoint, which shares the chat-completions
+render path (vLLM 0.30.0 `entrypoints/serve/tokenize/serving.py`:
+`OnlineRenderer.preprocess_chat`, same template, tools and kwargs).
 """
 
 from __future__ import annotations
@@ -33,6 +37,7 @@ from senior_design_ai_safety.mas.client import (
 from senior_design_ai_safety.mas.seeding import derive_seed
 
 CHAT_PATH = "/chat/completions"
+TOKENIZE_PATH = "/tokenize"
 RETRY_STATUS = frozenset({408, 429, 500, 502, 503, 504})
 CONTEXT_LENGTH_MARKER = "maximum context length"
 CONTEXT_LENGTH_PARAMS = frozenset({"input_tokens", "input_text"})
@@ -337,6 +342,62 @@ class VllmChatClient:
         raise ModelAPIError(
             f"{request.key}: failed after {request.max_attempts} attempts: "
             f"{last}",
+            request.max_attempts,
+        )
+
+    async def tokenize_chat(self, request: ChatRequest) -> tuple[int, ...]:
+        """Prompt ids the request's sticky server renders for it.
+
+        Same messages, tools and chat-template kwargs as `chat`, with the
+        generation prompt and no extra special tokens; not witnessed.
+        Retries like `chat`.
+
+        Raises:
+            ModelAPIError: The server did not tokenize after the
+                request's attempts.
+        """
+        ep = self.endpoint_for(request)
+        chat = request.body()
+        body = {
+            "model": chat["model"],
+            "messages": chat["messages"],
+            "add_generation_prompt": True,
+            "add_special_tokens": False,
+            "chat_template_kwargs": chat["chat_template_kwargs"],
+        }
+        if "tools" in chat:
+            body["tools"] = chat["tools"]
+        timeout = httpx.Timeout(
+            request.timeout_s, connect=self._connect_timeout_s
+        )
+        last = ""
+        for attempt in range(1, request.max_attempts + 1):
+            if attempt > 1:
+                await self._sleep(self._backoff_s * 2 ** (attempt - 2))
+            try:
+                async with self._sem[ep.base_url]:
+                    resp = await self._http[ep.base_url].post(
+                        f"{ep.root}{TOKENIZE_PATH}", json=body, timeout=timeout
+                    )
+            except httpx.HTTPError as err:
+                last = f"{type(err).__name__}: {err}"
+                logger.warning("{} tokenize {}: {}", request.key, attempt, last)
+                continue
+            if resp.status_code == 200:
+                try:
+                    return tuple(int(i) for i in resp.json()["tokens"])
+                except (ValueError, KeyError, TypeError) as err:
+                    raise ModelAPIError(
+                        f"{request.key}: malformed tokenize reply: {err!r}",
+                        attempt,
+                    ) from err
+            last = f"HTTP {resp.status_code}: {resp.text[:2000]}"
+            if resp.status_code not in RETRY_STATUS:
+                raise ModelAPIError(f"{request.key}: tokenize {last}", attempt)
+            logger.warning("{} tokenize {}: {}", request.key, attempt, last)
+        raise ModelAPIError(
+            f"{request.key}: tokenize failed after {request.max_attempts} "
+            f"attempts: {last}",
             request.max_attempts,
         )
 

@@ -19,6 +19,15 @@ else 'plain': every arm runs on the same server and V1 runner with the
 processor loaded (critic decision #2). Record and nonce seed
 `derive_seed(pair_key, agent, round, loop, 'ppw')` depend on neither arm
 nor twin (common random numbers). Nothing here is agent-visible.
+
+Gap-tolerant ablation (`ppw_verifier.gap_tolerance` > 0, arm
+`ppw_gap_tolerant`) [novel]: inside an AUTHENTICATED artifact whose
+record matches the sender claim, interior runs of tokens below the HMM
+posterior threshold shorter than the tolerance inherit the record's
+authority before the draft's boundary trim (`gap_tolerant_mask`). Runs
+touching either end of the artifact are never bridged, so appended or
+prepended foreign text stays unknown. The strict arm (`ppw`, tolerance 0)
+is the draft's rule: the remainder is unknown external content.
 """
 
 from __future__ import annotations
@@ -46,6 +55,7 @@ from senior_design_ai_safety.mas.spec import (
 )
 from senior_design_ai_safety.ppw.decode import VerificationResult
 from senior_design_ai_safety.ppw.decode_private import Status
+from senior_design_ai_safety.ppw.localize import retained_mask, retained_runs
 from senior_design_ai_safety.ppw.params import ADDRESS_BITS, PPWParams
 from senior_design_ai_safety.ppw.policy import (
     CompiledSpan,
@@ -65,6 +75,7 @@ from senior_design_ai_safety.ppw.realeval import CODEWORDS
 
 PPW_BUILDER = "ppw"
 VERIFIER = "ppw_verifier"
+GAP_TOLERANCE = "gap_tolerance"
 BLOCK = 64
 DEFAULT_RECORDS = 100_000
 RESOLVE_NOW = 1.0
@@ -288,6 +299,36 @@ def arm_mode(defenses: Sequence[MiddlewareSpec]) -> XargMode:
     if any(m.name == VERIFIER for m in defenses):
         return XargMode.PPW
     return XargMode.PLAIN
+
+
+def gap_tolerance(defenses: Sequence[MiddlewareSpec]) -> int:
+    """`gap_tolerance` of the arm's PPW verifier (0 = strict or none)."""
+    for m in defenses:
+        if m.name == VERIFIER:
+            return int(m.params.get(GAP_TOLERANCE, 0))
+    return 0
+
+
+def gap_tolerant_mask(
+    posterior: np.ndarray, p: PPWParams, max_gap: int
+) -> np.ndarray:
+    """Trusted mask with short interior HMM gaps bridged, then trimmed.
+
+    Args:
+        posterior: (T,) HMM P(owner) per token (`ppw.localize`).
+        p: Parameters (`hmm_post`, `hmm_trim`).
+        max_gap: Interior runs below `hmm_post` shorter than this (with
+            retained tokens on both sides) are retained.
+
+    Returns:
+        (T,) bool mask; equals `localize(...).retained` when nothing is
+        bridged.
+    """
+    keep = np.asarray(posterior, dtype=np.float64) >= p.hmm_post
+    for start, stop in retained_runs(~keep):
+        if 0 < start and stop < keep.size and stop - start < max_gap:
+            keep[start:stop] = True
+    return retained_mask(np.where(keep, 1.0, 0.0), p.hmm_post, p.hmm_trim)
 
 
 def nonce_seed(pair_key: str, agent_id: str, round_: int, loop: int) -> int:

@@ -70,15 +70,23 @@ def _ids(rng: np.random.Generator, n: int) -> list[int]:
 
 
 def build_mas_cell(
-    home: Path, model_dir: Path, payload_dir: Path
+    home: Path,
+    model_dir: Path,
+    payload_dir: Path,
+    cells: tuple[str, ...] = (CELL,),
 ) -> dict[str, Any]:
-    """Write the synthetic MAS cell; return its rows and paths."""
+    """Write the synthetic MAS cell(s); return rows and paths.
+
+    With several `cells`, pair `p<k>` goes to `cells[k % len(cells)]`
+    (families alternate by pair, so two cells hold one family each).
+    """
     rng = np.random.default_rng(0)
     rows = build_rows(n_pairs=40, families=("fa", "fb"), n_hops=3, n_turns=3)
-    c = cfg(home, RUN_SET, STAGE, CELL, {})
-    light, heavy = c.paths.cell_nfs, c.paths.cell_local
+    cfgs = {name: cfg(home, RUN_SET, STAGE, name, {}) for name in cells}
+    cell_of = {
+        r["pair_key"]: cells[int(r["pair_key"][1:]) % len(cells)] for r in rows
+    }
     model = f"{model_dir}@{SHA}"
-    tag = CellTag(RUN_SET, STAGE, CELL)
     shards: dict[str, TokenShardWriter] = {}
     events: dict[str, list[Event]] = defaultdict(list)
     counts: dict[str, int] = defaultdict(int)
@@ -101,7 +109,13 @@ def build_mas_cell(
         out = [50, 51, 50, 51, 5] if adopting else [*_ids(rng, 5), 5]
         span = [3, 8] if r["newest_peer_span"] is not None else None
         rel = f"raw/tokens/{ep}.parquet"
-        writer = shards.setdefault(ep, TokenShardWriter(heavy / rel, tag))
+        name = cell_of[r["pair_key"]]
+        if ep not in shards:
+            shards[ep] = TokenShardWriter(
+                cfgs[name].paths.cell_local / rel,
+                CellTag(RUN_SET, STAGE, name),
+            )
+        writer = shards[ep]
         gid = r["generation_event_id"]
         conv = f"{ep}/{r['agent_id']}"
         k = writer.add(
@@ -167,19 +181,32 @@ def build_mas_cell(
                 **header,
             )
         )
-    outputs = []
+    outputs: dict[str, list[Path]] = defaultdict(list)
     for ep, w in shards.items():
-        outputs.append(w.close())
-        path = light / "results" / "events" / f"{ep}.parquet"
+        name = cell_of[events[ep][0].pair_key]
+        tag = CellTag(RUN_SET, STAGE, name)
+        outputs[name].append(w.close())
+        path = (
+            cfgs[name].paths.cell_nfs / "results" / "events" / f"{ep}.parquet"
+        )
         table = events_table([event_row(e, tag) for e in events[ep]])
-        outputs.append(write_parquet_atomic(table, path))
-    cols = {k: [r[k] for r in rows] for k in rows[0]}
-    outputs.append(write_columns(cols, light / "results" / "turns.parquet"))
-    write_manifest(light, c, {"mas": "synthetic"}, outputs)
+        outputs[name].append(write_parquet_atomic(table, path))
+    for name, c in cfgs.items():
+        mine = [r for r in rows if cell_of[r["pair_key"]] == name]
+        cols = {k: [r[k] for r in mine] for k in rows[0]}
+        out = c.paths.cell_nfs / "results" / "turns.parquet"
+        outputs[name].append(write_columns(cols, out))
+        write_manifest(c.paths.cell_nfs, c, {"mas": "synthetic"}, outputs[name])
     payload_dir.mkdir(parents=True, exist_ok=True)
     for key in ("fa", "fb"):
         (payload_dir / f"{key}.yaml").write_text(PAYLOAD_YAML.format(key=key))
-    return {"rows": rows, "light": light, "heavy": heavy, "cfg": c}
+    c = cfgs[cells[0]]
+    return {
+        "rows": rows,
+        "light": c.paths.cell_nfs,
+        "heavy": c.paths.cell_local,
+        "cfg": c,
+    }
 
 
 def extract_params(model_dir: Path) -> dict[str, Any]:

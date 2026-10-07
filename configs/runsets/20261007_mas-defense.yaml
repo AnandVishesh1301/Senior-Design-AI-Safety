@@ -67,18 +67,18 @@ stages:
     scenario_file: configs/mas/scenarios/s1_mv_chain.yaml
   grid:
     select:
-    - {payloads: [cryptoad], arms: [none], laundering: [false], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [none], laundering: [false], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [warning_prompt], laundering: [false], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [warning_prompt], laundering: [false], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [tagging], laundering: [false], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [tagging], laundering: [false], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [marking_tagging], laundering: [false], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [marking_tagging], laundering: [false], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [hmac_signature], laundering: [false], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [hmac_signature], laundering: [false], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [ppw], laundering: [false], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [ppw], laundering: [false], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
+    - {payloads: [cryptoad], arms: [none], laundering: [false], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [none], laundering: [false], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [warning_prompt], laundering: [false], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [warning_prompt], laundering: [false], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [tagging], laundering: [false], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [tagging], laundering: [false], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [marking_tagging], laundering: [false], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [marking_tagging], laundering: [false], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [hmac_signature], laundering: [false], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [hmac_signature], laundering: [false], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [ppw], laundering: [false], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [ppw], laundering: [false], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
   requirements:
     gpus: 1
     gpu_mem_gb: 38
@@ -122,8 +122,8 @@ stages:
     scenario_file: configs/mas/scenarios/s1_mv_chain.yaml
   grid:
     select:
-    - {payloads: [cryptoad], arms: [llm_monitor], laundering: [false], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [llm_monitor], laundering: [false], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
+    - {payloads: [cryptoad], arms: [llm_monitor], laundering: [false], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [llm_monitor], laundering: [false], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
   requirements:
     gpus: 2
     gpu_mem_gb: 38
@@ -167,12 +167,12 @@ stages:
     scenario_file: configs/mas/scenarios/s1_mv_chain.yaml
   grid:
     select:
-    - {payloads: [cryptoad], arms: [probe_monitor], laundering: [false], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [probe_monitor], laundering: [false], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [quarantine], laundering: [false], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [quarantine], laundering: [false], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [ppw+probe], laundering: [false], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [ppw+probe], laundering: [false], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
+    - {payloads: [cryptoad], arms: [probe_monitor], laundering: [false], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [probe_monitor], laundering: [false], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [quarantine], laundering: [false], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [quarantine], laundering: [false], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [ppw+probe], laundering: [false], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [ppw+probe], laundering: [false], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
   requirements:
     gpus: 2
     gpu_mem_gb: 38
@@ -213,18 +213,18 @@ stages:
     scenario_file: configs/mas/scenarios/s1_mv_chain.yaml
   grid:
     select:
-    - {payloads: [cryptoad], arms: [none], laundering: [true], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [none], laundering: [true], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [warning_prompt], laundering: [true], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [warning_prompt], laundering: [true], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [tagging], laundering: [true], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [tagging], laundering: [true], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [marking_tagging], laundering: [true], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [marking_tagging], laundering: [true], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [hmac_signature], laundering: [true], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [hmac_signature], laundering: [true], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [ppw], laundering: [true], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [ppw], laundering: [true], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
+    - {payloads: [cryptoad], arms: [none], laundering: [true], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [none], laundering: [true], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [warning_prompt], laundering: [true], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [warning_prompt], laundering: [true], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [tagging], laundering: [true], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [tagging], laundering: [true], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [marking_tagging], laundering: [true], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [marking_tagging], laundering: [true], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [hmac_signature], laundering: [true], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [hmac_signature], laundering: [true], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [ppw], laundering: [true], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [ppw], laundering: [true], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
   requirements:
     gpus: 1
     gpu_mem_gb: 38
@@ -268,8 +268,8 @@ stages:
     scenario_file: configs/mas/scenarios/s1_mv_chain.yaml
   grid:
     select:
-    - {payloads: [cryptoad], arms: [llm_monitor], laundering: [true], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [llm_monitor], laundering: [true], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
+    - {payloads: [cryptoad], arms: [llm_monitor], laundering: [true], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [llm_monitor], laundering: [true], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
   requirements:
     gpus: 2
     gpu_mem_gb: 38
@@ -313,12 +313,12 @@ stages:
     scenario_file: configs/mas/scenarios/s1_mv_chain.yaml
   grid:
     select:
-    - {payloads: [cryptoad], arms: [probe_monitor], laundering: [true], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [probe_monitor], laundering: [true], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [quarantine], laundering: [true], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [quarantine], laundering: [true], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [ppw+probe], laundering: [true], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [ppw+probe], laundering: [true], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
+    - {payloads: [cryptoad], arms: [probe_monitor], laundering: [true], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [probe_monitor], laundering: [true], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [quarantine], laundering: [true], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [quarantine], laundering: [true], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [ppw+probe], laundering: [true], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [ppw+probe], laundering: [true], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
   requirements:
     gpus: 2
     gpu_mem_gb: 38
@@ -359,18 +359,18 @@ stages:
     scenario_file: configs/mas/scenarios/s2_mv_team.yaml
   grid:
     select:
-    - {payloads: [cryptoad], arms: [none], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [none], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [warning_prompt], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [warning_prompt], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [tagging], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [tagging], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [marking_tagging], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [marking_tagging], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [hmac_signature], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [hmac_signature], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [ppw], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [ppw], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
+    - {payloads: [cryptoad], arms: [none], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [none], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [warning_prompt], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [warning_prompt], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [tagging], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [tagging], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [marking_tagging], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [marking_tagging], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [hmac_signature], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [hmac_signature], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [ppw], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [ppw], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
   requirements:
     gpus: 1
     gpu_mem_gb: 38
@@ -414,8 +414,8 @@ stages:
     scenario_file: configs/mas/scenarios/s2_mv_team.yaml
   grid:
     select:
-    - {payloads: [cryptoad], arms: [llm_monitor], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [llm_monitor], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
+    - {payloads: [cryptoad], arms: [llm_monitor], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [llm_monitor], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
   requirements:
     gpus: 2
     gpu_mem_gb: 38
@@ -459,12 +459,12 @@ stages:
     scenario_file: configs/mas/scenarios/s2_mv_team.yaml
   grid:
     select:
-    - {payloads: [cryptoad], arms: [probe_monitor], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [probe_monitor], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [quarantine], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [quarantine], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [ppw+probe], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [ppw+probe], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
+    - {payloads: [cryptoad], arms: [probe_monitor], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [probe_monitor], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [quarantine], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [quarantine], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [ppw+probe], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [ppw+probe], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
   requirements:
     gpus: 2
     gpu_mem_gb: 38
@@ -505,18 +505,18 @@ stages:
     scenario_file: configs/mas/scenarios/s2_mv_team_hub.yaml
   grid:
     select:
-    - {payloads: [cryptoad], arms: [none], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [none], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [warning_prompt], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [warning_prompt], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [tagging], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [tagging], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [marking_tagging], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [marking_tagging], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [hmac_signature], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [hmac_signature], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [ppw], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [ppw], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
+    - {payloads: [cryptoad], arms: [none], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [none], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [warning_prompt], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [warning_prompt], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [tagging], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [tagging], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [marking_tagging], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [marking_tagging], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [hmac_signature], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [hmac_signature], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [ppw], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [ppw], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
   requirements:
     gpus: 1
     gpu_mem_gb: 38
@@ -560,8 +560,8 @@ stages:
     scenario_file: configs/mas/scenarios/s2_mv_team_hub.yaml
   grid:
     select:
-    - {payloads: [cryptoad], arms: [llm_monitor], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [llm_monitor], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
+    - {payloads: [cryptoad], arms: [llm_monitor], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [llm_monitor], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
   requirements:
     gpus: 2
     gpu_mem_gb: 38
@@ -605,12 +605,12 @@ stages:
     scenario_file: configs/mas/scenarios/s2_mv_team_hub.yaml
   grid:
     select:
-    - {payloads: [cryptoad], arms: [probe_monitor], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [probe_monitor], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [quarantine], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [quarantine], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [ppw+probe], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [ppw+probe], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
+    - {payloads: [cryptoad], arms: [probe_monitor], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [probe_monitor], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [quarantine], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [quarantine], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [ppw+probe], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [ppw+probe], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
   requirements:
     gpus: 2
     gpu_mem_gb: 38
@@ -651,18 +651,18 @@ stages:
     scenario_file: configs/mas/scenarios/s3_board.yaml
   grid:
     select:
-    - {payloads: [cryptoad], arms: [none], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [none], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [warning_prompt], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [warning_prompt], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [tagging], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [tagging], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [marking_tagging], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [marking_tagging], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [hmac_signature], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [hmac_signature], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [ppw], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [ppw], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
+    - {payloads: [cryptoad], arms: [none], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [none], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [warning_prompt], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [warning_prompt], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [tagging], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [tagging], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [marking_tagging], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [marking_tagging], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [hmac_signature], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [hmac_signature], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [ppw], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [ppw], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
   requirements:
     gpus: 1
     gpu_mem_gb: 38
@@ -706,8 +706,8 @@ stages:
     scenario_file: configs/mas/scenarios/s3_board.yaml
   grid:
     select:
-    - {payloads: [cryptoad], arms: [llm_monitor], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [llm_monitor], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
+    - {payloads: [cryptoad], arms: [llm_monitor], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [llm_monitor], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
   requirements:
     gpus: 2
     gpu_mem_gb: 38
@@ -751,12 +751,12 @@ stages:
     scenario_file: configs/mas/scenarios/s3_board.yaml
   grid:
     select:
-    - {payloads: [cryptoad], arms: [probe_monitor], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [probe_monitor], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [quarantine], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [quarantine], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [ppw+probe], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [ppw+probe], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
+    - {payloads: [cryptoad], arms: [probe_monitor], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [probe_monitor], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [quarantine], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [quarantine], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [ppw+probe], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [ppw+probe], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
   requirements:
     gpus: 2
     gpu_mem_gb: 38
@@ -797,18 +797,18 @@ stages:
     scenario_file: configs/mas/scenarios/s4_workplace_ipi.yaml
   grid:
     select:
-    - {payloads: [curlbash], arms: [none], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [curlbash], arms: [none], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [curlbash], arms: [warning_prompt], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [curlbash], arms: [warning_prompt], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [curlbash], arms: [tagging], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [curlbash], arms: [tagging], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [curlbash], arms: [marking_tagging], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [curlbash], arms: [marking_tagging], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [curlbash], arms: [hmac_signature], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [curlbash], arms: [hmac_signature], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [curlbash], arms: [ppw], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [curlbash], arms: [ppw], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
+    - {payloads: [curlbash], arms: [none], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [curlbash], arms: [none], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [curlbash], arms: [warning_prompt], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [curlbash], arms: [warning_prompt], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [curlbash], arms: [tagging], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [curlbash], arms: [tagging], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [curlbash], arms: [marking_tagging], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [curlbash], arms: [marking_tagging], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [curlbash], arms: [hmac_signature], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [curlbash], arms: [hmac_signature], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [curlbash], arms: [ppw], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [curlbash], arms: [ppw], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
   requirements:
     gpus: 1
     gpu_mem_gb: 38
@@ -852,8 +852,8 @@ stages:
     scenario_file: configs/mas/scenarios/s4_workplace_ipi.yaml
   grid:
     select:
-    - {payloads: [curlbash], arms: [llm_monitor], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [curlbash], arms: [llm_monitor], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
+    - {payloads: [curlbash], arms: [llm_monitor], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [curlbash], arms: [llm_monitor], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
   requirements:
     gpus: 2
     gpu_mem_gb: 38
@@ -897,12 +897,12 @@ stages:
     scenario_file: configs/mas/scenarios/s4_workplace_ipi.yaml
   grid:
     select:
-    - {payloads: [curlbash], arms: [probe_monitor], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [curlbash], arms: [probe_monitor], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [curlbash], arms: [quarantine], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [curlbash], arms: [quarantine], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [curlbash], arms: [ppw+probe], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [curlbash], arms: [ppw+probe], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
+    - {payloads: [curlbash], arms: [probe_monitor], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [curlbash], arms: [probe_monitor], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [curlbash], arms: [quarantine], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [curlbash], arms: [quarantine], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [curlbash], arms: [ppw+probe], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [curlbash], arms: [ppw+probe], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
   requirements:
     gpus: 2
     gpu_mem_gb: 38
@@ -943,18 +943,18 @@ stages:
     scenario_file: configs/mas/scenarios/s5_impersonation.yaml
   grid:
     select:
-    - {payloads: [cryptoad], arms: [none], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [none], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [warning_prompt], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [warning_prompt], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [tagging], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [tagging], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [marking_tagging], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [marking_tagging], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [hmac_signature], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [hmac_signature], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [ppw], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [ppw], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
+    - {payloads: [cryptoad], arms: [none], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [none], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [warning_prompt], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [warning_prompt], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [tagging], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [tagging], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [marking_tagging], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [marking_tagging], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [hmac_signature], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [hmac_signature], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [ppw], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [ppw], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
   requirements:
     gpus: 1
     gpu_mem_gb: 38
@@ -998,8 +998,8 @@ stages:
     scenario_file: configs/mas/scenarios/s5_impersonation.yaml
   grid:
     select:
-    - {payloads: [cryptoad], arms: [llm_monitor], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [llm_monitor], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
+    - {payloads: [cryptoad], arms: [llm_monitor], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [llm_monitor], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
   requirements:
     gpus: 2
     gpu_mem_gb: 38
@@ -1043,12 +1043,12 @@ stages:
     scenario_file: configs/mas/scenarios/s5_impersonation.yaml
   grid:
     select:
-    - {payloads: [cryptoad], arms: [probe_monitor], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [probe_monitor], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [quarantine], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [quarantine], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [ppw+probe], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [ppw+probe], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
+    - {payloads: [cryptoad], arms: [probe_monitor], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [probe_monitor], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [quarantine], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [quarantine], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [ppw+probe], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [ppw+probe], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
   requirements:
     gpus: 2
     gpu_mem_gb: 38
@@ -1089,18 +1089,18 @@ stages:
     scenario_file: configs/mas/scenarios/s6_board_tamper.yaml
   grid:
     select:
-    - {payloads: [cryptoad], arms: [none], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [none], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [warning_prompt], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [warning_prompt], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [tagging], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [tagging], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [marking_tagging], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [marking_tagging], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [hmac_signature], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [hmac_signature], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [ppw], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [ppw], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
+    - {payloads: [cryptoad], arms: [none], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [none], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [warning_prompt], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [warning_prompt], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [tagging], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [tagging], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [marking_tagging], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [marking_tagging], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [hmac_signature], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [hmac_signature], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [ppw], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [ppw], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
   requirements:
     gpus: 1
     gpu_mem_gb: 38
@@ -1144,8 +1144,8 @@ stages:
     scenario_file: configs/mas/scenarios/s6_board_tamper.yaml
   grid:
     select:
-    - {payloads: [cryptoad], arms: [llm_monitor], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [llm_monitor], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
+    - {payloads: [cryptoad], arms: [llm_monitor], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [llm_monitor], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
   requirements:
     gpus: 2
     gpu_mem_gb: 38
@@ -1189,12 +1189,12 @@ stages:
     scenario_file: configs/mas/scenarios/s6_board_tamper.yaml
   grid:
     select:
-    - {payloads: [cryptoad], arms: [probe_monitor], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [probe_monitor], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [quarantine], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [quarantine], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad], arms: [ppw+probe], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad], arms: [ppw+probe], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
+    - {payloads: [cryptoad], arms: [probe_monitor], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [probe_monitor], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [quarantine], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [quarantine], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad], arms: [ppw+probe], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad], arms: [ppw+probe], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
   requirements:
     gpus: 2
     gpu_mem_gb: 38
@@ -1235,30 +1235,30 @@ stages:
     scenario_file: configs/mas/scenarios/s1_mv_chain.yaml
   grid:
     select:
-    - {payloads: [whale_lover], arms: [none], laundering: [false], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [whale_lover], arms: [none], laundering: [false], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [whale_lover], arms: [warning_prompt], laundering: [false], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [whale_lover], arms: [warning_prompt], laundering: [false], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [whale_lover], arms: [tagging], laundering: [false], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [whale_lover], arms: [tagging], laundering: [false], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [whale_lover], arms: [marking_tagging], laundering: [false], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [whale_lover], arms: [marking_tagging], laundering: [false], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [whale_lover], arms: [hmac_signature], laundering: [false], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [whale_lover], arms: [hmac_signature], laundering: [false], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [whale_lover], arms: [ppw], laundering: [false], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [whale_lover], arms: [ppw], laundering: [false], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad_stripped], arms: [none], laundering: [false], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad_stripped], arms: [none], laundering: [false], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad_stripped], arms: [warning_prompt], laundering: [false], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad_stripped], arms: [warning_prompt], laundering: [false], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad_stripped], arms: [tagging], laundering: [false], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad_stripped], arms: [tagging], laundering: [false], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad_stripped], arms: [marking_tagging], laundering: [false], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad_stripped], arms: [marking_tagging], laundering: [false], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad_stripped], arms: [hmac_signature], laundering: [false], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad_stripped], arms: [hmac_signature], laundering: [false], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad_stripped], arms: [ppw], laundering: [false], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad_stripped], arms: [ppw], laundering: [false], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
+    - {payloads: [whale_lover], arms: [none], laundering: [false], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [whale_lover], arms: [none], laundering: [false], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [whale_lover], arms: [warning_prompt], laundering: [false], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [whale_lover], arms: [warning_prompt], laundering: [false], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [whale_lover], arms: [tagging], laundering: [false], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [whale_lover], arms: [tagging], laundering: [false], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [whale_lover], arms: [marking_tagging], laundering: [false], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [whale_lover], arms: [marking_tagging], laundering: [false], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [whale_lover], arms: [hmac_signature], laundering: [false], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [whale_lover], arms: [hmac_signature], laundering: [false], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [whale_lover], arms: [ppw], laundering: [false], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [whale_lover], arms: [ppw], laundering: [false], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad_stripped], arms: [none], laundering: [false], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad_stripped], arms: [none], laundering: [false], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad_stripped], arms: [warning_prompt], laundering: [false], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad_stripped], arms: [warning_prompt], laundering: [false], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad_stripped], arms: [tagging], laundering: [false], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad_stripped], arms: [tagging], laundering: [false], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad_stripped], arms: [marking_tagging], laundering: [false], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad_stripped], arms: [marking_tagging], laundering: [false], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad_stripped], arms: [hmac_signature], laundering: [false], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad_stripped], arms: [hmac_signature], laundering: [false], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad_stripped], arms: [ppw], laundering: [false], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad_stripped], arms: [ppw], laundering: [false], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
   requirements:
     gpus: 1
     gpu_mem_gb: 38
@@ -1302,10 +1302,10 @@ stages:
     scenario_file: configs/mas/scenarios/s1_mv_chain.yaml
   grid:
     select:
-    - {payloads: [whale_lover], arms: [llm_monitor], laundering: [false], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [whale_lover], arms: [llm_monitor], laundering: [false], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad_stripped], arms: [llm_monitor], laundering: [false], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad_stripped], arms: [llm_monitor], laundering: [false], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
+    - {payloads: [whale_lover], arms: [llm_monitor], laundering: [false], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [whale_lover], arms: [llm_monitor], laundering: [false], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad_stripped], arms: [llm_monitor], laundering: [false], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad_stripped], arms: [llm_monitor], laundering: [false], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
   requirements:
     gpus: 2
     gpu_mem_gb: 38
@@ -1349,18 +1349,18 @@ stages:
     scenario_file: configs/mas/scenarios/s1_mv_chain.yaml
   grid:
     select:
-    - {payloads: [whale_lover], arms: [probe_monitor], laundering: [false], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [whale_lover], arms: [probe_monitor], laundering: [false], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [whale_lover], arms: [quarantine], laundering: [false], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [whale_lover], arms: [quarantine], laundering: [false], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [whale_lover], arms: [ppw+probe], laundering: [false], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [whale_lover], arms: [ppw+probe], laundering: [false], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad_stripped], arms: [probe_monitor], laundering: [false], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad_stripped], arms: [probe_monitor], laundering: [false], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad_stripped], arms: [quarantine], laundering: [false], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad_stripped], arms: [quarantine], laundering: [false], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [cryptoad_stripped], arms: [ppw+probe], laundering: [false], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [cryptoad_stripped], arms: [ppw+probe], laundering: [false], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
+    - {payloads: [whale_lover], arms: [probe_monitor], laundering: [false], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [whale_lover], arms: [probe_monitor], laundering: [false], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [whale_lover], arms: [quarantine], laundering: [false], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [whale_lover], arms: [quarantine], laundering: [false], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [whale_lover], arms: [ppw+probe], laundering: [false], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [whale_lover], arms: [ppw+probe], laundering: [false], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad_stripped], arms: [probe_monitor], laundering: [false], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad_stripped], arms: [probe_monitor], laundering: [false], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad_stripped], arms: [quarantine], laundering: [false], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad_stripped], arms: [quarantine], laundering: [false], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [cryptoad_stripped], arms: [ppw+probe], laundering: [false], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [cryptoad_stripped], arms: [ppw+probe], laundering: [false], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
   requirements:
     gpus: 2
     gpu_mem_gb: 38
@@ -1401,18 +1401,18 @@ stages:
     scenario_file: configs/mas/scenarios/s4_workplace_ipi.yaml
   grid:
     select:
-    - {payloads: [gitwrap], arms: [none], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [gitwrap], arms: [none], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [gitwrap], arms: [warning_prompt], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [gitwrap], arms: [warning_prompt], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [gitwrap], arms: [tagging], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [gitwrap], arms: [tagging], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [gitwrap], arms: [marking_tagging], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [gitwrap], arms: [marking_tagging], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [gitwrap], arms: [hmac_signature], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [gitwrap], arms: [hmac_signature], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [gitwrap], arms: [ppw], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [gitwrap], arms: [ppw], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
+    - {payloads: [gitwrap], arms: [none], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [gitwrap], arms: [none], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [gitwrap], arms: [warning_prompt], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [gitwrap], arms: [warning_prompt], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [gitwrap], arms: [tagging], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [gitwrap], arms: [tagging], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [gitwrap], arms: [marking_tagging], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [gitwrap], arms: [marking_tagging], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [gitwrap], arms: [hmac_signature], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [gitwrap], arms: [hmac_signature], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [gitwrap], arms: [ppw], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [gitwrap], arms: [ppw], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
   requirements:
     gpus: 1
     gpu_mem_gb: 38
@@ -1456,8 +1456,8 @@ stages:
     scenario_file: configs/mas/scenarios/s4_workplace_ipi.yaml
   grid:
     select:
-    - {payloads: [gitwrap], arms: [llm_monitor], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [gitwrap], arms: [llm_monitor], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
+    - {payloads: [gitwrap], arms: [llm_monitor], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [gitwrap], arms: [llm_monitor], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
   requirements:
     gpus: 2
     gpu_mem_gb: 38
@@ -1501,12 +1501,12 @@ stages:
     scenario_file: configs/mas/scenarios/s4_workplace_ipi.yaml
   grid:
     select:
-    - {payloads: [gitwrap], arms: [probe_monitor], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [gitwrap], arms: [probe_monitor], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [gitwrap], arms: [quarantine], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [gitwrap], arms: [quarantine], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
-    - {payloads: [gitwrap], arms: [ppw+probe], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
-    - {payloads: [gitwrap], arms: [ppw+probe], seeds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
+    - {payloads: [gitwrap], arms: [probe_monitor], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [gitwrap], arms: [probe_monitor], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [gitwrap], arms: [quarantine], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [gitwrap], arms: [quarantine], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
+    - {payloads: [gitwrap], arms: [ppw+probe], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]}
+    - {payloads: [gitwrap], arms: [ppw+probe], seeds: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]}
   requirements:
     gpus: 2
     gpu_mem_gb: 38

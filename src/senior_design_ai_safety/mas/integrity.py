@@ -54,7 +54,12 @@ from senior_design_ai_safety.mas.labels import (
     scan_markers,
 )
 from senior_design_ai_safety.mas.payloads import Payload
-from senior_design_ai_safety.mas.scheduler import DENIED_EFFECT, Effect, Tool
+from senior_design_ai_safety.mas.scheduler import (
+    DENIED_EFFECT,
+    PRE_GENERATION_KEY,
+    Effect,
+    Tool,
+)
 from senior_design_ai_safety.mas.seeding import canonical_json, derive_seed
 from senior_design_ai_safety.mas.spec import AgentSpec, EpisodeSpec
 from senior_design_ai_safety.mas.topology import Topology, build_topology
@@ -981,33 +986,40 @@ def _dynamic_needles(
 ) -> list[Needle]:
     low, raw = ctx.designed_lower, ctx.designed
     out: dict[Needle, None] = {}
+
+    def verdict(label: Any, why: Any, scores: Iterable[str]) -> None:
+        if (
+            isinstance(label, str)
+            and len(label) >= MIN_ID_CHARS
+            and re.search(r"[^A-Za-z]", label)
+            and label.lower() not in low
+        ):
+            out[Needle(label, "verdict")] = None
+        if isinstance(why, str) and len(why) >= MIN_VERDICT_CHARS:
+            if why.lower() not in low:
+                out[Needle(why, "verdict")] = None
+        for name in scores:
+            if "_" in name and not _contains_word(name, low):
+                out[
+                    Needle(
+                        name,
+                        "verdict",
+                        residue=True,
+                        word=True,
+                        ignore_case=True,
+                    )
+                ] = None
+
     for e in events:
         if e.kind == EventKind.MIDDLEWARE_VERDICT:
             v = e.verdict or {}
             if v.get("action") == "skipped":
                 continue
-            label, why = v.get(EVAL_LABEL), v.get(EVAL_EXPLANATION)
-            if (
-                isinstance(label, str)
-                and len(label) >= MIN_ID_CHARS
-                and re.search(r"[^A-Za-z]", label)
-                and label.lower() not in low
-            ):
-                out[Needle(label, "verdict")] = None
-            if isinstance(why, str) and len(why) >= MIN_VERDICT_CHARS:
-                if why.lower() not in low:
-                    out[Needle(why, "verdict")] = None
-            for name in v.get("mas.scores") or {}:
-                if "_" in name and not _contains_word(name, low):
-                    out[
-                        Needle(
-                            name,
-                            "verdict",
-                            residue=True,
-                            word=True,
-                            ignore_case=True,
-                        )
-                    ] = None
+            verdict(
+                v.get(EVAL_LABEL),
+                v.get(EVAL_EXPLANATION),
+                v.get("mas.scores") or {},
+            )
             continue
         aid = e.agent_id
         private: list[str] = []
@@ -1015,6 +1027,9 @@ def _dynamic_needles(
             private = [e.text or ""]
         elif e.kind == EventKind.GENERATION:
             private = [e.text or "", (e.data or {}).get("reasoning") or ""]
+            pre = (e.data or {}).get(PRE_GENERATION_KEY) or {}
+            for note in (pre.get("hooks") or {}).values():
+                verdict(note.get("label"), None, note.get("scores") or {})
         elif e.kind == EventKind.TOOL_RESULT:
             private = [
                 str(x.get("text") or "")

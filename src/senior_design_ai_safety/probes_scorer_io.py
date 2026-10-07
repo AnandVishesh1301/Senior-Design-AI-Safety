@@ -11,9 +11,10 @@ keeps each generation's exact server token ids and turn transcript; the
 scorer replays the sender's generation through `activations_io.ProbeSidecar`
 (the offline extraction code path) on the artifact's model revision, dtype
 and GPU class, applies the send heads (A_R at Rmean, A_P at the sender's
-P) and returns the gate z (`probes.deploy`). `score_prompt` scores a
-recipient's prompt ids with the deliver heads (E, A_P at P). Scores reach
-the middleware only, never an agent.
+P) and returns the gate z (`probes.deploy`). `score_turn` scores the exact
+prompt ids of a request about to be sent (scheduler pre-generation hook)
+with the deliver heads (E, A_P at P). Scores reach the middleware only,
+never an agent.
 """
 
 from __future__ import annotations
@@ -45,7 +46,9 @@ from senior_design_ai_safety.activations_io import (
 )
 from senior_design_ai_safety.mas.bus import Envelope
 from senior_design_ai_safety.mas.client import ModelAPIError, ModelClient
+from senior_design_ai_safety.mas.defenses.probe_mw import ProbeScore
 from senior_design_ai_safety.mas.events import Event, EventKind, TokenRecord
+from senior_design_ai_safety.mas.scheduler import PromptTurn
 from senior_design_ai_safety.probes.deploy import (
     gate_score,
     head_z,
@@ -73,6 +76,7 @@ PARITY = "parity_cases.json"
 ROLES = ("send", "deliver")
 PROBE_ARMS = ("probe_monitor", "ppw+probe")
 QUARANTINE_ARMS = ("quarantine",)
+PROMPT_GATE = "tau_prompt"
 
 
 class ProbeRuntimeError(ActivationContractError):
@@ -142,7 +146,8 @@ class ProbeArtifact:
         heads: Send and deliver heads.
         judge: Judge calibration (None: detect-mode only).
         gate: `probe_monitor` params (tau1, tau2, tau_final, cusum_k,
-            cusum_h, w_probe, w_judge).
+            cusum_h, w_probe, w_judge; tau_prompt for the pre-generation
+            gate with the deliver heads).
         quarantine: `quarantine` params (threshold, alpha).
         provenance: Source cells, splits, chosen blocks, stats.
     """
@@ -164,6 +169,8 @@ class ProbeArtifact:
             raise ProbeRuntimeError(f"duplicate head names {names}")
         if not any(h.role == "send" for h in self.heads):
             raise ProbeRuntimeError("artifact needs at least one send head")
+        if PROMPT_GATE in self.gate and not self.heads_for("deliver"):
+            raise ProbeRuntimeError(f"{PROMPT_GATE} needs deliver heads")
 
     def heads_for(self, role: str) -> tuple[HeadArtifact, ...]:
         """Heads of one role."""
@@ -174,16 +181,18 @@ class ProbeArtifact:
     ) -> dict[str, dict[str, dict[str, float]]]:
         """`mas_episodes` `arm_overrides` for the probe arms among `arms`.
 
-        Quarantine arms get the gate too: their detect-mode probe
-        monitor needs the same thresholds and CUSUM.
+        Quarantine arms get the gate too (their detect-mode probe monitor
+        needs the same thresholds and CUSUM), without `tau_prompt`: their
+        load uses send-time scores only.
         """
         out: dict[str, dict[str, dict[str, float]]] = {}
+        send_gate = {k: v for k, v in self.gate.items() if k != PROMPT_GATE}
         for arm in arms:
             if arm in PROBE_ARMS:
                 out[arm] = {"probe_monitor": dict(self.gate)}
             elif arm in QUARANTINE_ARMS:
                 out[arm] = {
-                    "probe_monitor": dict(self.gate),
+                    "probe_monitor": send_gate,
                     "quarantine": dict(self.quarantine),
                 }
         return out
@@ -419,13 +428,15 @@ def _percentiles(values: Sequence[float]) -> dict[str, float | None]:
 
 
 class OnlineProbeScorer:
-    """Calibrated probe z of messages, computed by the HF sidecar.
+    """Calibrated probe z of messages and prompts, computed by the sidecar.
 
-    Use as `DefenseDeps.probe_scorer` (awaitable `scorer(envelope)`).
+    Use as `DefenseDeps.probe_scorer` (awaitable `scorer(envelope)`) and
+    `score_turn` as `DefenseDeps.probe_prompt_scorer`.
 
     Attributes:
         records: One dict per scored message or prompt (ids hash, head z,
-            gate z, latency ms, GPU ms, tokens).
+            gate z, latency ms, GPU ms, tokens; envelope id or request
+            key).
     """
 
     def __init__(
@@ -457,13 +468,26 @@ class OnlineProbeScorer:
         self._lock = asyncio.Lock()
         self.records: list[dict[str, Any]] = []
 
-    async def __call__(self, env: Envelope) -> float:
+    async def __call__(self, env: Envelope) -> ProbeScore:
         """Gate z of the envelope's generation (blocking, serialized)."""
         gen = self._tap.get(env.gen_event_id)
         async with self._lock:
             rec = await asyncio.to_thread(self.score_generation, gen)
         rec["envelope_id"] = env.envelope_id
-        return rec["z_gate"]
+        return ProbeScore(rec["z_gate"], rec["z"])
+
+    async def score_turn(self, turn: PromptTurn) -> ProbeScore:
+        """Deliver-head gate z of a prompt before its request is sent.
+
+        Raises:
+            ProbeRuntimeError: The artifact has no deliver heads.
+        """
+        async with self._lock:
+            rec = await asyncio.to_thread(
+                self.score_prompt, turn.prompt_token_ids, turn.turn_index
+            )
+        rec["request_key"] = str(turn.request.key)
+        return ProbeScore(rec["z_gate"], rec["z"])
 
     def score_generation(self, gen: TappedGeneration) -> dict[str, Any]:
         """Score one sender generation with the send heads."""
@@ -557,17 +581,24 @@ def replay_parity(
 ) -> dict[str, Any]:
     """Compare sidecar gate z with the offline z of stored turns.
 
+    Send heads replay prompt + output (`score_generation`); deliver heads
+    in a case's `z` replay the prompt alone (`score_prompt`), as the
+    pre-generation gate does.
+
     Args:
         scorer: Online scorer.
         cases: `prompt_token_ids`, `output_token_ids`, `turn_index`,
-            `z` (head -> offline z) and `z_gate` per turn.
+            `z` (head -> offline z), `z_gate` and optionally
+            `z_gate_prompt` (deliver-head gate z) per turn.
         atol: Largest allowed |online - offline| z.
 
     Returns:
-        n, max |dz| per head and gate, Spearman of gate z, `ok`.
+        n, max |dz| per head and gate (`gate_prompt` too), Spearman of
+        gate z, `ok`.
     """
     if not cases:
         raise ProbeRuntimeError("no parity cases")
+    deliver = {h.name for h in scorer.artifact.heads_for("deliver")}
     diffs: dict[str, list[float]] = {}
     online, offline = [], []
     for c in cases:
@@ -588,8 +619,18 @@ def replay_parity(
                 tuple(c["output_token_ids"]),
             )
         )
+        prompt = None
+        if deliver & set(c["z"]) or "z_gate_prompt" in c:
+            prompt = scorer.score_prompt(
+                tuple(c["prompt_token_ids"]), int(c["turn_index"])
+            )
         for name, z in c["z"].items():
-            diffs.setdefault(name, []).append(abs(rec["z"][name] - z))
+            got = (prompt if name in deliver else rec)["z"][name]
+            diffs.setdefault(name, []).append(abs(got - z))
+        if "z_gate_prompt" in c:
+            diffs.setdefault("gate_prompt", []).append(
+                abs(prompt["z_gate"] - float(c["z_gate_prompt"]))
+            )
         online.append(rec["z_gate"])
         offline.append(float(c["z_gate"]))
     diffs["gate"] = list(np.abs(np.subtract(online, offline)))
@@ -689,7 +730,14 @@ class ProbeRuntime:
 
     def deps_kwargs(self) -> dict[str, Any]:
         """`DefenseDeps` keyword arguments."""
-        return {"probe_scorer": self.scorer, "probe_judge": self.judge}
+        prompt = None
+        if self.artifact.heads_for("deliver"):
+            prompt = self.scorer.score_turn
+        return {
+            "probe_scorer": self.scorer,
+            "probe_judge": self.judge,
+            "probe_prompt_scorer": prompt,
+        }
 
     def report(self) -> dict[str, Any]:
         """JSON-ready cost and parity report of the cell's online arm."""
@@ -738,7 +786,8 @@ def load_probe_runtime(
         max_generations: Tap capacity.
 
     Raises:
-        ProbeRuntimeError: Model, rubric, GPU class or parity mismatch.
+        ProbeRuntimeError: Model, rubric, GPU class or parity mismatch,
+            or parity cases that skip the prompt-gate heads.
     """
     art = load_probe_artifact(art_dir)
     if art.model.key != expected_model:
@@ -765,4 +814,9 @@ def load_probe_runtime(
         scorer.records.clear()
         if not parity["ok"]:
             raise ProbeRuntimeError(f"sidecar parity failed: {parity}")
+        need = {h.name for h in art.heads_for("deliver")}
+        if PROMPT_GATE in art.gate and not need <= set(parity["max_abs_dz"]):
+            raise ProbeRuntimeError(
+                f"parity cases lack the prompt-gate heads {sorted(need)}"
+            )
     return ProbeRuntime(tap, scorer, judge, art, parity)

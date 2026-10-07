@@ -271,6 +271,12 @@ def scripted_prompt(
     return "".join(parts)
 
 
+def scripted_prompt_ids(request: ChatRequest) -> tuple[int, ...]:
+    """Byte-level prompt ids of `request` as the scripted client sees it."""
+    thinking = request.chat_template_kwargs.get("enable_thinking", True)
+    return tuple(scripted_prompt(request.messages, thinking).encode())
+
+
 def scripted_encode(
     text: str,
 ) -> tuple[tuple[int, ...], tuple[tuple[int, int], ...]]:
@@ -413,8 +419,7 @@ def scripted_result(
         + "\n</tool_call>"
         for c in calls
     )
-    thinking = request.chat_template_kwargs.get("enable_thinking", True)
-    prompt_ids = tuple(scripted_prompt(request.messages, thinking).encode())
+    prompt_ids = scripted_prompt_ids(request)
     output_ids = tuple(raw.encode())
     return ChatResult(
         text=reply.text,
@@ -469,3 +474,7 @@ class ScriptedModelClient:
             await asyncio.sleep(frac / 1000 * self._max_delay_s)
         self.completed.append(str(request.key))
         return scripted_result(request, reply, self._endpoint)
+
+    async def tokenize_chat(self, request: ChatRequest) -> tuple[int, ...]:
+        """Prompt ids `chat` will report for `request`."""
+        return scripted_prompt_ids(request)

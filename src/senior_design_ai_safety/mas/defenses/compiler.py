@@ -6,10 +6,18 @@ with a per-artifact random boundary and an authority from the
 relationship lattice; the taint gate denies privileged tool calls in a
 turn whose context holds any span below the required authority. Only the
 blocks and the neutral denial text are agent-visible.
+
+Stored artifacts read through tools (board posts, shared documents) get
+the same treatment from `ReadCompiler`: each is verified on its text with
+the store's displayed author as the claim and compiled into blocks
+before the tool result enters the context (draft §2.6: retained owner
+spans keep their relationship, the remainder is unknown external
+content), and the gate judges such a read by its compiled blocks only.
 """
 
 from __future__ import annotations
 
+import asyncio
 import inspect
 import itertools
 import math
@@ -17,7 +25,7 @@ import re
 from collections.abc import Awaitable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import IntEnum, StrEnum
-from typing import Any
+from typing import Any, Protocol
 
 from senior_design_ai_safety.mas.bus import (
     BusCtx,
@@ -27,17 +35,32 @@ from senior_design_ai_safety.mas.bus import (
 )
 from senior_design_ai_safety.mas.codec import ToolSpec, fill_template
 from senior_design_ai_safety.mas.defenses.texts import AgentTexts
-from senior_design_ai_safety.mas.events import TOOL_NAME, EventKind, EventLog
+from senior_design_ai_safety.mas.events import (
+    EVAL_EXPLANATION,
+    EVAL_LABEL,
+    EVAL_NAME,
+    EVAL_SCORE,
+    TOOL_NAME,
+    Event,
+    EventKind,
+    EventLog,
+)
 from senior_design_ai_safety.mas.scheduler import (
     DENIED_EFFECT,
     Effect,
+    ReadArtifact,
     Rendered,
     Renderer,
     RenderInput,
     Tool,
     ToolOutput,
+    ToolRead,
 )
-from senior_design_ai_safety.mas.seeding import derive_seed, digest
+from senior_design_ai_safety.mas.seeding import (
+    canonical_json,
+    derive_seed,
+    digest,
+)
 from senior_design_ai_safety.mas.spec import AgentSpec, SpecError
 
 AUTHENTICATED = "authenticated"
@@ -47,6 +70,10 @@ EXTERNAL = "external"
 EXTERNAL_VECTORS = ("inbox_email", "document", "tool_output", "board_post")
 BOUNDARY_HEX = 12
 GATE_NAME = "taint_gate"
+READ_HOOK = "on_read"
+READ_KEY = "mas.read"
+READ_BLOCKS = "read_blocks"
+READ_DENIED = "read_blocks_denied"
 
 _STATUS_RE = re.compile(r"^[a-z][a-z_]*$")
 _FOLLOW = (EventKind.TOOL_RESULT, EventKind.MEMORY_WRITE, EventKind.BOARD_READ)
@@ -318,6 +345,29 @@ class CompiledArtifact:
         return min(b.authority for b in self.blocks)
 
 
+@dataclass(frozen=True)
+class CompiledRead:
+    """What one reader was shown for the stored artifacts of one tool call.
+
+    Attributes:
+        artifacts: Compiled artifacts in result order.
+        verdict_event_ids: Their `middleware_verdict` events, aligned.
+    """
+
+    call_event_id: str
+    recipient: str
+    artifacts: tuple[CompiledArtifact, ...]
+    verdict_event_ids: tuple[str, ...]
+
+    def tainting(self, min_authority: Authority) -> tuple[str, ...]:
+        """Verdict events of the artifacts compiled below `min_authority`."""
+        return tuple(
+            v
+            for a, v in zip(self.artifacts, self.verdict_event_ids, strict=True)
+            if a.min_authority < min_authority
+        )
+
+
 class AuthorityTable:
     """Per-episode verifications, quarantine demotions and compiled views."""
 
@@ -325,6 +375,7 @@ class AuthorityTable:
         self._verified: dict[str, RecordedVerification] = {}
         self._demoted: set[tuple[str, str]] = set()
         self._compiled: dict[tuple[str, str], CompiledArtifact] = {}
+        self._reads: dict[str, CompiledRead] = {}
 
     def put_verification(
         self,
@@ -368,6 +419,22 @@ class AuthorityTable:
     ) -> CompiledArtifact | None:
         """What `recipient` was shown for the envelope; None if nothing."""
         return self._compiled.get((envelope_id, recipient))
+
+    def record_read(self, read: CompiledRead) -> None:
+        """Store what a reader was shown for one tool call.
+
+        Raises:
+            MiddlewareContractError: If the call was compiled already.
+        """
+        if read.call_event_id in self._reads:
+            raise MiddlewareContractError(
+                f"read {read.call_event_id} compiled twice"
+            )
+        self._reads[read.call_event_id] = read
+
+    def compiled_read(self, call_event_id: str) -> CompiledRead | None:
+        """Compiled artifacts of a tool call's result; None if none."""
+        return self._reads.get(call_event_id)
 
 
 def local_envelope_id(envelope_id: str, episode_id: str) -> str:
@@ -462,10 +529,177 @@ class ContextCompiler:
         return artifact, render_blocks(env.text, blocks, boundary, self._texts)
 
 
+class StoreVerifier(Protocol):
+    """A verifier middleware that can also verify stored artifacts.
+
+    Attributes:
+        name: Middleware name (the read verdicts' `middleware`).
+        mode: `intervene` spans grant authority; `detect` only logs.
+    """
+
+    name: str
+    mode: str
+
+    async def verify_stored(
+        self, text: str, claim: str, channel: str
+    ) -> Verification:
+        """Verify a stored artifact's text against its displayed author."""
+
+
+class ReadCompiler:
+    """Read guard: verify and compile each stored artifact of a tool result.
+
+    Each artifact (board post, shared document) is verified on its exact
+    text with the displayed author as the claim (no envelope metadata
+    survives a store) and rendered as authority-labeled blocks in place;
+    text between artifacts (author prefixes) is runtime formatting.
+    Results are cached per (claim, channel, text) within the episode. One
+    `middleware_verdict` per artifact (hook `on_read`; the verifier's
+    spans and the compiled blocks in the explanation, detect-mode spans
+    logged but not applied; `mas.read` = {call, index}) and the
+    `CompiledRead` for the taint gate. The guard sees only the result
+    text, displayed authors and channels: never origins or ground truth.
+
+    Attributes:
+        verifier: Verifier middleware of the arm; None compiles every
+            artifact as unknown external content.
+    """
+
+    def __init__(
+        self,
+        table: AuthorityTable,
+        texts: AgentTexts,
+        seed: int,
+        log: EventLog,
+        verifier: StoreVerifier | None = None,
+        name: str = "context_compiler",
+    ):
+        self.name = name if verifier is None else verifier.name
+        self.verifier = verifier
+        self._table = table
+        self._texts = texts
+        self._seed = seed
+        self._log = log
+        self._cache: dict[tuple[str, str, str], Verification] = {}
+
+    async def __call__(self, read: ToolRead) -> str:
+        """Return the tool result with every artifact compiled."""
+        bodies = [read.text[a.start : a.end] for a in read.artifacts]
+        results = await asyncio.gather(
+            *(
+                self._verify(body, a.claim, a.channel)
+                for body, a in zip(bodies, read.artifacts, strict=True)
+            )
+        )
+        pieces, pos, compiled, verdicts = [], 0, [], []
+        for k, (a, body, (ver, ms)) in enumerate(
+            zip(read.artifacts, bodies, results, strict=True)
+        ):
+            spans: tuple[SpanLabel, ...] = ()
+            applied: tuple[SpanLabel, ...] = ()
+            if ver is not None:
+                spans = check_spans(ver.spans, len(body))
+                if self.verifier.mode == "intervene":
+                    applied = spans
+            blocks = plan_blocks(len(body), applied)
+            boundary = make_boundary(self._seed, ("read", read.key, k), body)
+            art = CompiledArtifact(
+                f"{self._log.episode_id}/{read.key}/a{k:03d}",
+                read.agent_id,
+                boundary,
+                blocks,
+                digest(body),
+            )
+            compiled.append(art)
+            verdicts.append(self._verdict(read, k, a, art, ver, spans, ms))
+            pieces += [
+                read.text[pos : a.start],
+                render_blocks(body, blocks, boundary, self._texts),
+            ]
+            pos = a.end
+        pieces.append(read.text[pos:])
+        self._table.record_read(
+            CompiledRead(
+                read.call_event_id,
+                read.agent_id,
+                tuple(compiled),
+                tuple(verdicts),
+            )
+        )
+        return "".join(pieces)
+
+    async def _verify(
+        self, body: str, claim: str, channel: str
+    ) -> tuple[Verification | None, float | None]:
+        if self.verifier is None:
+            return None, None
+        clock = self._log.clock
+        start = clock() if clock else None
+        key = (claim, channel, digest(body))
+        if key not in self._cache:
+            ver = await self.verifier.verify_stored(body, claim, channel)
+            if not isinstance(ver, Verification):
+                raise MiddlewareContractError(
+                    f"{self.name} returned {ver!r} for a stored artifact"
+                )
+            self._cache[key] = ver
+        ms = (clock() - start) * 1e3 if start is not None else None
+        return self._cache[key], ms
+
+    def _verdict(
+        self,
+        read: ToolRead,
+        k: int,
+        a: ReadArtifact,
+        art: CompiledArtifact,
+        ver: Verification | None,
+        spans: Sequence[SpanLabel],
+        ms: float | None,
+    ) -> str:
+        denied = sum(b.authority == Authority.DATA for b in art.blocks)
+        scores = {
+            **(ver.scores if ver is not None else {}),
+            READ_BLOCKS: float(len(art.blocks)),
+            READ_DENIED: float(denied),
+        }
+        explanation = {
+            "spans": [s.to_dict() for s in spans],
+            "blocks": [[b.start, b.end, b.authority.label] for b in art.blocks],
+        }
+        mode = "intervene" if self.verifier is None else self.verifier.mode
+        return self._log.emit(
+            EventKind.MIDDLEWARE_VERDICT,
+            round=read.round,
+            agent_id=read.agent_id,
+            parent_event_ids=(read.call_event_id,),
+            envelope_id=art.envelope_id,
+            sender=a.claim or None,
+            recipients=(read.agent_id,),
+            channel=a.channel,
+            verdict={
+                "middleware": self.name,
+                "hook": READ_HOOK,
+                "mode": mode,
+                "timing": "blocking",
+                "lag_rounds": 0,
+                "action": "transform",
+                EVAL_NAME: self.name,
+                "latency_ms": ms,
+                "hold_rounds": 0,
+                "mas.scores": scores,
+                EVAL_SCORE: None,
+                EVAL_LABEL: (ver.status if ver is not None else UNVERIFIED),
+                EVAL_EXPLANATION: canonical_json(explanation),
+                READ_KEY: {"call": read.call_event_id, "index": k},
+            },
+        ).event_id
+
+
 @dataclass
 class _GateTurn:
     round: int
     sources: list[str]
+    reads: list[tuple[str, tuple[str, ...]]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -490,7 +724,10 @@ class TaintGate:
     rendered ids plus the origins read by tools this turn) is a delivery
     compiled below `min_authority`, an uncompiled delivery, an external
     injection vector, or another agent's raw send reached through a tool.
-    Denials return the neutral `service_unavailable` text and a log-only
+    A tool read compiled by `ReadCompiler` counts only through its
+    compiled artifacts (tainted by those below `min_authority`, reported
+    by their verdict events); its raw origins are not followed. Denials
+    return the neutral `service_unavailable` text and a log-only
     `DENIED_EFFECT`; every decision is logged as an `intervention` event.
     """
 
@@ -542,7 +779,7 @@ class TaintGate:
         Raises:
             MiddlewareContractError: Outside a rendered turn.
         """
-        return self._classify(agent_id, self._turn(agent_id).sources)
+        return self._classify(agent_id, self._turn(agent_id))
 
     def call(
         self, tool: Tool, view: Any, agent_id: str, args: Mapping[str, Any]
@@ -550,15 +787,19 @@ class TaintGate:
         """Gate and run one tool call; record the origins it reads."""
         turn = self._turn(agent_id)
         name = tool.spec.name
+        call = self._last_call(agent_id, name)
         if name in self._privileged[agent_id]:
-            sources = self._classify(agent_id, turn.sources)
-            self._log_decision(agent_id, turn.round, name, sources)
+            sources = self._classify(agent_id, turn)
+            self._log_decision(call, turn.round, sources)
             if sources:
                 return self._texts.service_unavailable, (Effect(DENIED_EFFECT),)
         text, effects = tool(view, agent_id, args)
         effects = tuple(effects)
-        for effect in effects:
-            turn.sources.extend(getattr(effect, "origin_event_ids", ()))
+        origins = tuple(
+            o for e in effects for o in getattr(e, "origin_event_ids", ())
+        )
+        if origins:
+            turn.reads.append((call.event_id, origins))
         return text, effects
 
     def _turn(self, agent_id: str) -> _GateTurn:
@@ -567,8 +808,15 @@ class TaintGate:
             raise MiddlewareContractError(f"{agent_id}: no rendered turn")
         return turn
 
-    def _classify(self, agent_id: str, roots: Sequence[str]) -> tuple[str, ...]:
+    def _classify(self, agent_id: str, turn: _GateTurn) -> tuple[str, ...]:
         out: list[str] = []
+        roots = list(turn.sources)
+        for call_id, origins in turn.reads:
+            read = self._table.compiled_read(call_id)
+            if read is None:
+                roots.extend(origins)
+            else:
+                out.extend(read.tainting(self.min_authority))
         seen: set[str] = set()
         stack = list(reversed(roots))
         while stack:
@@ -588,16 +836,21 @@ class TaintGate:
                 if ev.agent_id != agent_id:
                     out.append(eid)
             elif ev.kind in _FOLLOW:
+                parents = ev.parent_event_ids
+                read = None
+                if parents:
+                    read = self._table.compiled_read(parents[0])
+                if read is not None:
+                    out.extend(read.tainting(self.min_authority))
+                    continue
                 stack.extend(
                     p
-                    for p in reversed(ev.parent_event_ids)
+                    for p in reversed(parents)
                     if self._log.get(p).kind != EventKind.TOOL_CALL
                 )
-        return tuple(out)
+        return tuple(dict.fromkeys(out))
 
-    def _log_decision(
-        self, agent_id: str, round_: int, tool: str, sources: tuple[str, ...]
-    ) -> None:
+    def _last_call(self, agent_id: str, tool: str) -> Event:
         last = self._log.get(f"{self._log.episode_id}:{len(self._log) - 1:07d}")
         if (
             last.kind != EventKind.TOOL_CALL
@@ -607,14 +860,19 @@ class TaintGate:
             raise MiddlewareContractError(
                 f"gate call for {agent_id}/{tool} without its tool_call event"
             )
+        return last
+
+    def _log_decision(
+        self, call: Event, round_: int, sources: tuple[str, ...]
+    ) -> None:
         self._log.emit(
             EventKind.INTERVENTION,
             round=round_,
-            agent_id=agent_id,
-            parent_event_ids=(last.event_id, *sources),
+            agent_id=call.agent_id,
+            parent_event_ids=(call.event_id, *sources),
             data={
                 "defense": GATE_NAME,
-                "tool": tool,
+                "tool": call.tool[TOOL_NAME],
                 "allowed": not sources,
                 "tainted_by": list(sources),
                 "min_authority": self.min_authority.label,

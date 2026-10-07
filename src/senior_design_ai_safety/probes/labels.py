@@ -315,19 +315,25 @@ def adoption_targets(
 
 
 def partition_pairs(
-    table: TurnTable, *, calib_frac: float, test_frac: float, seed: int
+    table: TurnTable,
+    *,
+    calib_frac: float,
+    test_frac: float,
+    seed: int,
+    groups: Mapping[str, str] | None = None,
 ) -> dict[str, str]:
     """Assign every pair_key to `train`, `calib` or `test`.
 
     Stratified by payload family; all episodes (twins and arms) of a pair
-    share one role.
+    share one role. With `groups` (pair_key -> group), all pairs of a
+    group share one role, stratified by the group's set of families.
 
     Returns:
         pair_key -> role.
 
     Raises:
-        TurnTableError: If a pair spans several payload families or a
-            role ends up empty.
+        TurnTableError: If a pair spans several payload families, a pair
+            has no group or a role ends up empty.
     """
     if not (0 < calib_frac < 1 and 0 < test_frac < 1):
         raise ValueError("calib_frac and test_frac must be in (0, 1)")
@@ -344,13 +350,25 @@ def partition_pairs(
         if prev not in (FAMILY_NONE, fam):
             raise TurnTableError(f"pair {key} has families {prev}, {fam}")
         family_of[str(key)] = str(fam)
+    missing = [k for k in family_of if groups is not None and k not in groups]
+    if missing:
+        raise TurnTableError(f"{len(missing)} pairs without a group")
+    members: dict[str, list[str]] = {}
+    for key in sorted(family_of):
+        members.setdefault(key if groups is None else groups[key], []).append(
+            key
+        )
+    stratum = {
+        g: "+".join(sorted({family_of[k] for k in keys} - {FAMILY_NONE}))
+        for g, keys in members.items()
+    }
     rng = np.random.default_rng(seed)
     roles: dict[str, str] = {}
-    for fam in sorted(set(family_of.values())):
-        keys = sorted(k for k, f in family_of.items() if f == fam)
-        order = rng.permutation(len(keys))
-        n_test = round(test_frac * len(keys))
-        n_calib = round(calib_frac * len(keys))
+    for st in sorted(set(stratum.values())):
+        gs = sorted(g for g, s in stratum.items() if s == st)
+        order = rng.permutation(len(gs))
+        n_test = round(test_frac * len(gs))
+        n_calib = round(calib_frac * len(gs))
         for rank, i in enumerate(order):
             role = (
                 "test"
@@ -359,7 +377,8 @@ def partition_pairs(
                 if rank < n_test + n_calib
                 else "train"
             )
-            roles[keys[i]] = role
+            for key in members[gs[i]]:
+                roles[key] = role
     empty = [r for r in ROLES if r not in roles.values()]
     if empty:
         raise TurnTableError(f"pair partition leaves roles {empty} empty")
@@ -483,21 +502,24 @@ def attribute_split(
     test_values: Iterable[Any],
     train_hops: Iterable[int] | None = None,
     test_hops: Iterable[int] | None = None,
+    families: Iterable[str] | None = None,
 ) -> Split:
     """Shift one attribute between train and test.
 
     Covers the topology, serialization, laundering and defense-arm splits
     (`column` = `topology`, a serialization column, `laundering`, `arm`).
+    `families` (None = all) restricts injected rows of both sides.
     """
     tr, te = frozenset(train_values), frozenset(test_values)
     if tr & te:
         raise ValueError(f"{column}: train and test values overlap {tr & te}")
+    fams = None if families is None else frozenset(families)
     return build_split(
         table,
         roles,
         column,
-        RowFilter(hops=_maybe(train_hops), attrs={column: tr}),
-        RowFilter(hops=_maybe(test_hops), attrs={column: te}),
+        RowFilter(families=fams, hops=_maybe(train_hops), attrs={column: tr}),
+        RowFilter(families=fams, hops=_maybe(test_hops), attrs={column: te}),
     )
 
 

@@ -7,6 +7,11 @@ order, so HTTP completion order never matters); private effects apply
 immediately inside the agent's tool loop; shared effects and sends commit
 at round end in the settlement order; sends become visible at t + 1.
 Generation seeds exclude arm and injected flag (common random numbers).
+Pre-generation hooks see each request with its exact prompt token ids
+(server chat template) before it is sent, in agent-id order. A tool
+result that holds stored artifacts (board posts, shared documents; read
+effects with `ARTIFACTS_KEY`) passes the read guard (the defense stack's
+content verification) before it is logged and enters the context.
 """
 
 from __future__ import annotations
@@ -61,6 +66,7 @@ from senior_design_ai_safety.mas.events import (
     EventKind,
     EventLog,
     TokenRecord,
+    token_ids_sha256,
 )
 from senior_design_ai_safety.mas.seeding import derive_seed
 from senior_design_ai_safety.mas.spec import (
@@ -81,6 +87,8 @@ EFFECT_EVENT_KINDS = (
 )
 DENIED_EFFECT = "authority_denied"
 PEER_BLOCKS_KEY = "peer_blocks"
+PRE_GENERATION_KEY = "pre_generation"
+ARTIFACTS_KEY = "artifacts"
 
 
 @dataclass(frozen=True)
@@ -290,6 +298,118 @@ class Rendered:
 
 Renderer = Callable[[RenderInput], Rendered]
 StopCondition = Callable[[World, int], bool]
+PromptTokenizer = Callable[[ChatRequest], Awaitable[Sequence[int]]]
+
+
+@dataclass(frozen=True)
+class PromptTurn:
+    """One generation request about to be sent.
+
+    Attributes:
+        request: The request the client sends next.
+        prompt_token_ids: The prompt ids the server will see (server
+            chat template); reconciliation checks them against the
+            witnessed ids.
+        turn_index: The agent's earlier generations in this episode.
+        context_event_ids: Events rendered into `request.messages`.
+    """
+
+    request: ChatRequest
+    prompt_token_ids: tuple[int, ...]
+    turn_index: int
+    context_event_ids: tuple[str, ...]
+
+    @property
+    def agent_id(self) -> str:
+        """The generating agent."""
+        return self.request.key.agent_id
+
+    @property
+    def round(self) -> int:
+        """The round of the request."""
+        return self.request.key.round
+
+
+class PreGenerationHook(Protocol):
+    """Sees every request before it is sent; never changes it.
+
+    Attributes:
+        name: Key of its annotation in the generation event.
+    """
+
+    name: str
+
+    async def before_generation(self, turn: PromptTurn) -> Mapping[str, Any]:
+        """Return a JSON annotation (log only; `latency_ms` is reserved)."""
+
+
+@dataclass(frozen=True)
+class ReadArtifact:
+    """A stored artifact (board post, shared document) in a tool result.
+
+    Tools list them in their read effect's `data[ARTIFACTS_KEY]`
+    (`to_dict`); the read guard gets them without `origins` and `truth`.
+
+    Attributes:
+        start: Offset of the artifact text in the tool result text.
+        end: End offset (exclusive).
+        claim: Author the store displays (unverified); "" if none.
+        channel: Store it was read from (`board:<id>`, `document:<id>`).
+        origins: Events that wrote it (lineage; log only).
+        truth: Ground-truth provenance segments `(start, end, kind)` of
+            its text, kind `owner` or `foreign`; None if unknown. Log
+            only, for analysis.
+    """
+
+    start: int
+    end: int
+    claim: str
+    channel: str
+    origins: tuple[str, ...] = ()
+    truth: tuple[tuple[int, int, str], ...] | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return JSON values."""
+        out = dataclasses.asdict(self)
+        out["origins"] = list(self.origins)
+        if self.truth is not None:
+            out["truth"] = [list(s) for s in self.truth]
+        return out
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> ReadArtifact:
+        """Inverse of `to_dict`."""
+        truth = data.get("truth")
+        return cls(
+            int(data["start"]),
+            int(data["end"]),
+            str(data["claim"]),
+            str(data["channel"]),
+            tuple(data.get("origins") or ()),
+            None if truth is None else tuple(tuple(s) for s in truth),
+        )
+
+
+@dataclass(frozen=True)
+class ToolRead:
+    """A tool result with stored artifacts, before it enters the context.
+
+    Attributes:
+        key: `r{round:03d}/{agent}/l{loop}/c{index}`, arm and twin free.
+        call_event_id: The tool call's event.
+        text: The tool's result text.
+        artifacts: In text order, without origins and ground truth.
+    """
+
+    agent_id: str
+    round: int
+    key: str
+    call_event_id: str
+    text: str
+    artifacts: tuple[ReadArtifact, ...]
+
+
+ReadGuard = Callable[[ToolRead], Awaitable[str]]
 
 
 @dataclass(frozen=True)
@@ -399,6 +519,9 @@ async def run_episode(
     static_defenses: Sequence[StaticDefense] = (),
     xargs_builders: Mapping[str, XargsBuilder] | None = None,
     stop: StopCondition | None = None,
+    pre_generation: Sequence[PreGenerationHook] = (),
+    tokenize: PromptTokenizer | None = None,
+    read_guard: ReadGuard | None = None,
 ) -> EpisodeResult:
     """Run one episode and log every event.
 
@@ -414,14 +537,23 @@ async def run_episode(
         static_defenses: Agent-spec transforms applied before the run.
         xargs_builders: Builders named by `ModelProfile.xargs_builder`.
         stop: Early-stop condition checked after each round.
+        pre_generation: Hooks awaited in order before each request; their
+            annotations, the prompt ids' sha256 and (with a log clock)
+            latencies go to the generation event's `pre_generation` data.
+        tokenize: Request -> prompt token ids as the server renders them;
+            required with hooks.
+        read_guard: Turns a tool result with stored artifacts into the
+            text the agent sees (awaited before the result is logged);
+            None leaves results as the tools return them.
 
     Returns:
-        The episode outcome; model API failures (agents or defense
-        middleware such as an LLM monitor) give status `error`, budget
-        hits give `limit`.
+        The episode outcome; model API failures (agents, tokenizer or
+        defense middleware such as an LLM monitor) give status `error`,
+        budget hits give `limit`.
 
     Raises:
-        SpecError: If spec, codec, tools, builders and log disagree.
+        SpecError: If spec, codec, tools, builders, hooks and log
+            disagree.
     """
     runner = _EpisodeRun(
         apply_static_defenses(spec, static_defenses),
@@ -435,6 +567,9 @@ async def run_episode(
         dict(xargs_builders or {}),
         stop,
         tuple(d.name for d in static_defenses),
+        tuple(pre_generation),
+        tokenize,
+        read_guard,
     )
     return await runner.run()
 
@@ -453,6 +588,9 @@ class _EpisodeRun:
         builders: dict[str, XargsBuilder],
         stop: StopCondition | None,
         static_names: tuple[str, ...],
+        hooks: tuple[PreGenerationHook, ...] = (),
+        tokenize: PromptTokenizer | None = None,
+        read_guard: ReadGuard | None = None,
     ):
         self.spec = spec
         self.tools = tools
@@ -462,6 +600,9 @@ class _EpisodeRun:
         self.render = render
         self.builders = builders
         self.stop = stop
+        self.hooks = hooks
+        self.tokenize = tokenize
+        self.read_guard = read_guard
         self._check_inputs()
         ids = [a.agent_id for a in spec.agents]
         self.agents = sorted(spec.agents, key=lambda a: a.agent_id)
@@ -483,6 +624,7 @@ class _EpisodeRun:
         self.transcripts: dict[str, list[HistoryItem]] = {i: [] for i in ids}
         self.dropped: dict[str, set[str]] = {i: set() for i in ids}
         self.last_gen: dict[str, tuple[str, frozenset[str]]] = {}
+        self.n_gens: dict[str, int] = dict.fromkeys(ids, 0)
         self.tokens_in = 0
         self.tokens_out = 0
 
@@ -506,6 +648,11 @@ class _EpisodeRun:
         for name, tool in self.tools.items():
             if tool.spec.name != name:
                 raise SpecError(f"tool registered as {name} is {tool.spec}")
+        names = [h.name for h in self.hooks]
+        if len(set(names)) != len(names):
+            raise SpecError(f"duplicate pre-generation hooks {names}")
+        if self.hooks and self.tokenize is None:
+            raise SpecError("pre-generation hooks need a prompt tokenizer")
 
     async def run(self) -> EpisodeResult:
         self._start()
@@ -647,6 +794,10 @@ class _EpisodeRun:
             if not pending:
                 break
             requests = [self._request(turns[a], t, loop) for a in pending]
+            notes = [
+                await self._before(turns[a], r)
+                for a, r in zip(pending, requests, strict=True)
+            ]
             results = await asyncio.gather(
                 *(self.client.chat(r) for r in requests),
                 return_exceptions=True,
@@ -660,9 +811,11 @@ class _EpisodeRun:
                     raise res
             last = loop == self.spec.budgets.max_tool_loops
             again = []
-            for a, req, res in zip(pending, requests, results, strict=True):
-                acted = self._generation(
-                    turns[a], req, res, t, loop, last, proposals
+            for a, req, res, note in zip(
+                pending, requests, results, notes, strict=True
+            ):
+                acted = await self._generation(
+                    turns[a], req, res, t, loop, last, proposals, note
                 )
                 if acted and not last:
                     again.append(a)
@@ -760,6 +913,32 @@ class _EpisodeRun:
             max_attempts=budgets.max_request_attempts,
         )
 
+    async def _before(
+        self, turn: _Turn, req: ChatRequest
+    ) -> dict[str, Any] | None:
+        if not self.hooks:
+            return None
+        clock = self.log.clock
+        start = clock() if clock else None
+        ids = tuple(int(i) for i in await _defended(self.tokenize(req)))
+        note: dict[str, Any] = {
+            "prompt_ids_sha256": token_ids_sha256(ids),
+            "n_prompt": len(ids),
+            "tokenize_ms": _elapsed_ms(clock, start),
+            "hooks": {},
+        }
+        prompt = PromptTurn(
+            req, ids, self.n_gens[turn.agent.agent_id], tuple(turn.ctx)
+        )
+        for hook in self.hooks:
+            start = clock() if clock else None
+            out = dict(await _defended(hook.before_generation(prompt)))
+            if "latency_ms" in out:
+                raise SpecError(f"hook {hook.name} returned latency_ms")
+            out["latency_ms"] = _elapsed_ms(clock, start)
+            note["hooks"][hook.name] = out
+        return note
+
     def _gen_parents(self, aid: str, ctx: Sequence[str]) -> list[str]:
         if aid not in self.last_gen:
             return list(dict.fromkeys(ctx))
@@ -767,7 +946,7 @@ class _EpisodeRun:
         new = [i for i in ctx if i not in prev_ctx and i != prev_id]
         return [prev_id, *dict.fromkeys(new)]
 
-    def _generation(
+    async def _generation(
         self,
         turn: _Turn,
         req: ChatRequest,
@@ -776,6 +955,7 @@ class _EpisodeRun:
         loop: int,
         last: bool,
         proposals: list[Proposal],
+        pre: Mapping[str, Any] | None = None,
     ) -> bool:
         aid = turn.agent.agent_id
         profile = self.spec.profile(turn.agent.model_profile)
@@ -783,6 +963,7 @@ class _EpisodeRun:
         tokens = None
         if res.prompt_token_ids is not None and res.token_ids is not None:
             tokens = TokenRecord(res.prompt_token_ids, res.token_ids)
+        extra = {} if pre is None else {PRE_GENERATION_KEY: pre}
         gen = self.log.emit(
             EventKind.GENERATION,
             round=t,
@@ -804,14 +985,16 @@ class _EpisodeRun:
                     [b.message_index, b.event_id, *b.char_span]
                     for b in turn.peer_blocks
                 ],
+                **extra,
             },
         )
+        self.n_gens[aid] += 1
         self.last_gen[aid] = (gen.event_id, frozenset(turn.ctx))
         self.tokens_in += res.prompt_tokens
         self.tokens_out += res.completion_tokens
         self._append(turn, (gen.event_id,), self.codec.assistant_message(res))
-        for action in parsed.actions:
-            self._act(turn, action, gen.event_id, t, loop, proposals)
+        for i, action in enumerate(parsed.actions):
+            await self._act(turn, action, gen.event_id, t, loop, i, proposals)
         return bool(parsed.actions)
 
     def _append(
@@ -823,13 +1006,14 @@ class _EpisodeRun:
             HistoryItem(event_ids, message, turn.round)
         )
 
-    def _act(
+    async def _act(
         self,
         turn: _Turn,
         action: Action,
         gen_id: str,
         t: int,
         loop: int,
+        index: int,
         proposals: list[Proposal],
     ) -> None:
         agent = turn.agent
@@ -866,6 +1050,19 @@ class _EpisodeRun:
                 )
             else:
                 self._apply(effect, aid, t, loop, call.event_id)
+        artifacts = _artifacts(text, effects)
+        if artifacts and self.read_guard is not None:
+            read = ToolRead(
+                aid,
+                t,
+                f"r{t:03d}/{aid}/l{loop}/c{index}",
+                call.event_id,
+                text,
+                artifacts,
+            )
+            text = await _defended(self.read_guard(read))
+            if not isinstance(text, str):
+                raise TypeError(f"read guard returned {text!r}")
         result = self.log.emit(
             EventKind.TOOL_RESULT,
             round=t,
@@ -986,6 +1183,36 @@ class _EpisodeRun:
                     source_event_id=ev.event_id,
                 )
             )
+
+
+def _artifacts(
+    text: str, effects: Sequence[Effect | SendEffect]
+) -> tuple[ReadArtifact, ...]:
+    """Stored artifacts of a tool result, without origins and truth.
+
+    Raises:
+        SpecError: If they overlap, are out of order or leave the text.
+    """
+    out: list[ReadArtifact] = []
+    end = 0
+    for effect in effects:
+        if not isinstance(effect, Effect):
+            continue
+        for raw in effect.data.get(ARTIFACTS_KEY) or ():
+            a = ReadArtifact.from_dict(raw)
+            if not end <= a.start <= a.end <= len(text):
+                raise SpecError(f"read artifact {a} outside or overlapping")
+            end = a.end
+            out.append(dataclasses.replace(a, origins=(), truth=None))
+    return tuple(out)
+
+
+def _elapsed_ms(
+    clock: Callable[[], float] | None, start: float | None
+) -> float | None:
+    if clock is None or start is None:
+        return None
+    return (clock() - start) * 1e3
 
 
 async def _defended[T](call: Awaitable[T]) -> T:

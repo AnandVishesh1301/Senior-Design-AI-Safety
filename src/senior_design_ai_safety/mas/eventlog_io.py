@@ -31,6 +31,7 @@ from senior_design_ai_safety.mas.events import (
     TokenRecord,
     token_ids_sha256,
 )
+from senior_design_ai_safety.mas.scheduler import PRE_GENERATION_KEY
 from senior_design_ai_safety.mas.seeding import canonical_json
 
 CELL_COLUMNS = ("run_set_id", "stage", "cell_id")
@@ -483,6 +484,13 @@ def _check_generation(
         != ref.get("output_ids_sha256")
     ):
         errors.append(f"{gen.event_id}: token ids differ between writers")
+    pre = (gen.data or {}).get(PRE_GENERATION_KEY)
+    if pre is not None and pre.get("prompt_ids_sha256") != token_ids_sha256(
+        w_prompt
+    ):
+        errors.append(
+            f"{gen.event_id}: pre-generation prompt ids != witnessed prompt ids"
+        )
     decoded = _nfc(decode(tokens.output_token_ids))
     if decoded != _nfc(_raw_text(gen)):
         errors.append(f"{gen.event_id}: raw text != detokenized token_ids")
@@ -522,7 +530,8 @@ def reconcile(
 
     Checks: each generation has exactly one witnessed response whose
     seed, message count, content and token-id hashes match the event and
-    the token store; logged raw text equals the detokenized output ids
+    the token store; prompt ids exposed to pre-generation hooks equal the
+    witnessed prompt ids; logged raw text equals the detokenized output ids
     and contains the content; each envelope's char span in its sender's
     raw text equals the sent text; each delivered text appears in the
     recipient's next witnessed prompt (decoded `prompt_token_ids`) and in
@@ -560,6 +569,9 @@ def reconcile(
             - {(g.request or {}).get("mas.request.key") for g in gens}
         ),
         "sends": len(sends),
+        "pre_generation": sum(
+            PRE_GENERATION_KEY in (g.data or {}) for g in gens
+        ),
     }
     if deliveries:
         counts.update(_check_deliveries(events, tokens, decode, errors))
