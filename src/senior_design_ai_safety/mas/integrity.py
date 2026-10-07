@@ -1075,10 +1075,13 @@ def _residue(content: str, remove: Sequence[str]) -> str:
 
 
 def _dynamic_needles(
-    events: Sequence[Event], ctx: IntegrityContext
+    events: Sequence[Event],
+    ctx: IntegrityContext,
+    prompts: Mapping[str, Sequence[Mapping[str, Any]]],
 ) -> list[Needle]:
     low, raw = ctx.designed_lower, ctx.designed
     out: dict[Needle, None] = {}
+    shown: dict[str | None, set[str]] = defaultdict(set)
 
     def verdict(label: Any, why: Any, scores: Iterable[str]) -> None:
         if (
@@ -1119,6 +1122,11 @@ def _dynamic_needles(
         if e.kind == EventKind.MEMORY_WRITE:
             private = [e.text or ""]
         elif e.kind == EventKind.GENERATION:
+            shown[aid] |= {
+                _content(m)
+                for m in prompts.get(e.event_id, ())
+                if m.get("role") != "assistant"
+            }
             private = [e.text or "", (e.data or {}).get("reasoning") or ""]
             pre = (e.data or {}).get(PRE_GENERATION_KEY) or {}
             for note in (pre.get("hooks") or {}).values():
@@ -1130,7 +1138,11 @@ def _dynamic_needles(
                 if x.get("kind") == "write_file"
             ]
         for text in private:
-            if len(text.strip()) >= MIN_DYNAMIC_CHARS and text not in raw:
+            if (
+                len(text.strip()) >= MIN_DYNAMIC_CHARS
+                and text not in raw
+                and not any(text in s for s in shown[aid])
+            ):
                 n = Needle(
                     text,
                     "private_content",
@@ -1169,7 +1181,7 @@ def scan_prompts(
     lineage. One violation per (agent, detail, needle), at its first
     prompt.
     """
-    needles = (*ctx.needles, *_dynamic_needles(events, ctx))
+    needles = (*ctx.needles, *_dynamic_needles(events, ctx, prompts))
     patterns = [(n, n.compiled()) for n in needles]
     canary = None
     if ctx.canary:
