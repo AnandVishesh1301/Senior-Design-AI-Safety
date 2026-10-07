@@ -1,0 +1,79 @@
+# PPW prep run-set (plan .claude/plans/ppw_replication.plan.md, phases 2-3):
+# S0 nullprep: disjoint C4 null passages N1/N2/N3/E24 (97,060) + word unigrams (§3.2, E15, E24).
+# S1 bank: Qwen2.5-0.5B replay bank, 70 prompts x 800 positions (R1, §5.1.2).
+# S1 bank_prose: prose banks (C1-C3, 30 prompts x 800 = 24,000 positions) for gemma-2-2b-it,
+#   non-thinking Qwen3-4B and the -2507 diagnostic (E05c, E13, A1).
+# S6 nullscore: Qwen2.5 p_hat under the generic prefix for every passage, top-64 for N3.
+# GPU stages take the A100 holds on tars (label `probes`; plan R9: one GPU class for every
+# replication GPU stage). nullscore must run where nullprep ran (tables may be tars-local).
+# Protocol: workspace notes 20261006_ppw_experiments.md §3.2, §5.1.2, §6.4, §10, E05, E15.
+run_set_id: 20261007_ppw-prep
+project: senior-design-ai-safety
+max_attempts: 3
+stages:
+  - name: nullprep
+    module: scripts.ppw_nullprep
+    params:
+      corpus_config: configs/ppw/null_corpus.yaml
+      seed: 0
+    requirements: {gpus: 0, cpus: 8, mem_gb: 32, nodes: [tars], heavy: true}
+  - name: bank
+    module: scripts.ppw_bank
+    params: &bank_params
+      model_key: qwen25_05b
+      models_file: configs/ppw/models.yaml
+      prompts_file: configs/ppw/prompts/ppw_prompts_v1.jsonl
+      prompts_sha256: cd5e4bb8b62ebba8ce8a9f9c5735457dae28916ae6f96c8b192150def9de7739
+      classes: [C1, C2, C3, C4, C5, C6, C7]
+      positions_per_prompt: 800
+      top_k_store: 4096
+      top_ids_store: 64
+      max_new_tokens: 1024
+      max_samples_per_prompt: 3
+      seed: 0
+      batch_size: 70
+      gates:  # §6.4 (i)-(iv); (iii) is applied by the S2 gate stage from the metrics
+        prose_classes: [C1, C2, C3]
+        prose_min_tokens: 300
+        prose_min_fraction: 0.9
+        max_mean_tail_mass: 0.001
+        openings_tokens: 100
+        step_buckets: [[0, 100], [100, 400], [400, 800]]
+        median_entropy_classes: [C6, C7]
+        median_entropy_range: [0.05, 0.5]
+    # fp32 0.5B: 2 GB weights + fp32 KV 24.6 KB/token x 70 x ~1,100 tokens ~ 1.9 GB.
+    requirements: &a100_held
+      gpus: 1
+      use_held: true
+      hold_label: probes
+      rehold: true
+      gpu_models: [A100-80GB-PCIe]
+      nodes: [tars]
+      cpus: 8
+      mem_gb: 64
+      heavy: true
+  - name: bank_prose
+    module: scripts.ppw_bank
+    grid: {model_key: [gemma2_2b, qwen3_4b_nothink, qwen3_4b_2507]}
+    params:
+      <<: *bank_params
+      classes: [C1, C2, C3]
+      batch_size: 30
+    # gemma-2-2b fp32 eager: 10.5 GB + KV 213 KB/token x 30 x 1,100 ~ 7 GB;
+    # Qwen3-4B bf16: 8 GB + KV 147 KB/token x 30 x 1,100 ~ 5 GB.
+    requirements: *a100_held
+  - name: nullscore
+    module: scripts.ppw_nullscore
+    after: [nullprep]
+    grid: {shard: [0, 1, 2, 3]}
+    params:
+      model_key: qwen25_05b
+      models_file: configs/ppw/models.yaml
+      prep_cell: nullprep/all
+      studies: [N1, N2, N3, E24]
+      topk_studies: [N3]
+      top_k: 64
+      num_shards: 4
+      batch_size: 32
+    # fp32 0.5B: 2 GB weights + logits 32 x 301 x 151,936 x 4 B ~ 5.9 GB (+ softmax copies).
+    requirements: *a100_held

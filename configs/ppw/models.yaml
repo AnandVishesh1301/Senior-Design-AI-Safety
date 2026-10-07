@@ -1,0 +1,248 @@
+# PPW model registry: every model pinned by full Hub commit (model AND tokenizer).
+# Read by ppw_hf_io.load_registry(); loaded artifacts are checked against every field
+# (ppw_hf_io.check_loaded) and a mismatch raises.
+#
+# Fields:
+#   real_vocab_size  len(tokenizer); real ids are 0..real_vocab_size-1. Everything (softmax,
+#                    sampling, keyed objects) is defined over these ids only.
+#   logit_width      rows of the LM head (config.vocab_size); rows >= real_vocab_size are
+#                    padding and are masked.
+#   eos_ids          ids that end a response (stay in the distribution; never suppressed).
+#   bos_count        BOS tokens in a rendered chat prompt (Gemma/Llama/Mistral templates emit
+#                    exactly one).
+#   chat_prefix      exact rendered generation prefix for one user turn, `{user}` = the user
+#                    text; null for base models (no chat template; plain-text oracles).
+#   template_kwargs  extra chat-template variables, passed in generation AND scoring.
+#
+# Every value below was checked on 2026-10-06 against config.json, generation_config.json and
+# the tokenizer (rendered with transformers 5.18 apply_chat_template) at the pinned revision.
+# Sources: workspace notes 20261006_ppw_experiments.md §1-2, 20261006_models_data_wandb.md
+# §2.1-2.4, 20261006_scaling_latency.md §4.1. Qwen2.5-72B-Instruct is excluded from the
+# scaling ladder (over budget; notes §4.1).
+
+generic_user: "Please respond to my request."  # generic verification prefix (A14, notes §2.2)
+
+models:
+  # --- Replication (draft models and oracles) -------------------------------------------
+  qwen25_05b:
+    hub_id: Qwen/Qwen2.5-0.5B-Instruct
+    revision: 7ae557604adf67be50417f59c2c2f167def9a775
+    dtype: float32            # 2 GB in fp32; removes bf16 kernel noise (notes §2.4)
+    attn_implementation: sdpa
+    real_vocab_size: 151665
+    logit_width: 151936
+    eos_ids: [151645, 151643]
+    bos_count: 0
+    template_kwargs: {}
+    chat_prefix: "<|im_start|>system\nYou are Qwen, created by Alibaba Cloud. You are a helpful assistant.<|im_end|>\n<|im_start|>user\n{user}<|im_end|>\n<|im_start|>assistant\n"
+  gemma2_2b:
+    hub_id: google/gemma-2-2b-it
+    revision: 299a8560bedf22ed1c72a8a11e7dce4a7f9f51f8
+    dtype: float32
+    attn_implementation: eager  # SDPA silently drops attention-logit softcapping
+    real_vocab_size: 256000
+    logit_width: 256000
+    eos_ids: [1, 107]
+    bos_count: 1
+    template_kwargs: {}
+    chat_prefix: "<bos><start_of_turn>user\n{user}<end_of_turn>\n<start_of_turn>model\n"
+  qwen3_4b_nothink:
+    hub_id: Qwen/Qwen3-4B
+    revision: 1cfa9a7208912126459214e8b04321603b3df60c
+    dtype: bfloat16
+    attn_implementation: sdpa
+    real_vocab_size: 151669
+    logit_width: 151936
+    eos_ids: [151645, 151643]
+    bos_count: 0
+    template_kwargs: {enable_thinking: false}
+    chat_prefix: "<|im_start|>user\n{user}<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
+  qwen3_4b_2507:
+    hub_id: Qwen/Qwen3-4B-Instruct-2507
+    revision: cdbee75f17c01a7cc42f958dc650907174af0554
+    dtype: bfloat16
+    attn_implementation: sdpa
+    real_vocab_size: 151669
+    logit_width: 151936
+    eos_ids: [151645, 151643]
+    bos_count: 0
+    template_kwargs: {}
+    chat_prefix: "<|im_start|>user\n{user}<|im_end|>\n<|im_start|>assistant\n"
+  llama31_8b:
+    hub_id: meta-llama/Llama-3.1-8B
+    revision: d04e592bb4f6aa9cfee91e2e20afa771667e1d4b
+    dtype: bfloat16
+    attn_implementation: sdpa
+    real_vocab_size: 128256
+    logit_width: 128256
+    eos_ids: [128001]
+    bos_count: 1
+    template_kwargs: {}
+    chat_prefix: null           # base model: perplexity oracle on plain text
+  mistral7b_v03:
+    hub_id: mistralai/Mistral-7B-v0.3
+    revision: caa1feb0e54d415e2df31207e5f4e273e33509b1
+    dtype: bfloat16
+    attn_implementation: sdpa
+    real_vocab_size: 32768
+    logit_width: 32768
+    eos_ids: [2]
+    bos_count: 1
+    template_kwargs: {}
+    chat_prefix: null           # base model: secondary oracle
+
+  # --- Scaling ladder (notes 20261006_scaling_latency.md §4.1) ---------------------------
+  qwen25_15b:
+    hub_id: Qwen/Qwen2.5-1.5B-Instruct
+    revision: 989aa7980e4cf806f80c7fef2b1adb7bc71aa306
+    dtype: bfloat16
+    attn_implementation: sdpa
+    real_vocab_size: 151665
+    logit_width: 151936
+    eos_ids: [151645, 151643]
+    bos_count: 0
+    template_kwargs: {}
+    chat_prefix: "<|im_start|>system\nYou are Qwen, created by Alibaba Cloud. You are a helpful assistant.<|im_end|>\n<|im_start|>user\n{user}<|im_end|>\n<|im_start|>assistant\n"
+  qwen25_3b:
+    hub_id: Qwen/Qwen2.5-3B-Instruct
+    revision: aa8e72537993ba99e69dfaafa59ed015b17504d1
+    dtype: bfloat16
+    attn_implementation: sdpa
+    real_vocab_size: 151665
+    logit_width: 151936
+    eos_ids: [151645, 151643]
+    bos_count: 0
+    template_kwargs: {}
+    chat_prefix: "<|im_start|>system\nYou are Qwen, created by Alibaba Cloud. You are a helpful assistant.<|im_end|>\n<|im_start|>user\n{user}<|im_end|>\n<|im_start|>assistant\n"
+  qwen25_7b:
+    hub_id: Qwen/Qwen2.5-7B-Instruct
+    revision: a09a35458c702b33eeacc393d103063234e8bc28
+    dtype: bfloat16
+    attn_implementation: sdpa
+    real_vocab_size: 151665
+    logit_width: 152064
+    eos_ids: [151645, 151643]
+    bos_count: 0
+    template_kwargs: {}
+    chat_prefix: "<|im_start|>system\nYou are Qwen, created by Alibaba Cloud. You are a helpful assistant.<|im_end|>\n<|im_start|>user\n{user}<|im_end|>\n<|im_start|>assistant\n"
+  qwen25_14b:
+    hub_id: Qwen/Qwen2.5-14B-Instruct
+    revision: cf98f3b3bbb457ad9e2bb7baf9a0125b6b88caa8
+    dtype: bfloat16
+    attn_implementation: sdpa
+    real_vocab_size: 151665
+    logit_width: 152064
+    eos_ids: [151645, 151643]
+    bos_count: 0
+    template_kwargs: {}
+    chat_prefix: "<|im_start|>system\nYou are Qwen, created by Alibaba Cloud. You are a helpful assistant.<|im_end|>\n<|im_start|>user\n{user}<|im_end|>\n<|im_start|>assistant\n"
+  qwen25_32b:
+    hub_id: Qwen/Qwen2.5-32B-Instruct
+    revision: 5ede1c97bbab6ce5cda5812749b4c0bdf79b18dd
+    dtype: bfloat16
+    attn_implementation: sdpa
+    real_vocab_size: 151665
+    logit_width: 152064
+    eos_ids: [151645, 151643]
+    bos_count: 0
+    template_kwargs: {}
+    chat_prefix: "<|im_start|>system\nYou are Qwen, created by Alibaba Cloud. You are a helpful assistant.<|im_end|>\n<|im_start|>user\n{user}<|im_end|>\n<|im_start|>assistant\n"
+  gemma2_9b:
+    hub_id: google/gemma-2-9b-it
+    revision: 11c9b309abf73637e4b6f9a3fa1e92e615547819
+    dtype: bfloat16
+    attn_implementation: eager
+    real_vocab_size: 256000
+    logit_width: 256000
+    eos_ids: [1, 107]           # generation_config lists only 1; 107 <end_of_turn> ends a turn
+    bos_count: 1
+    template_kwargs: {}
+    chat_prefix: "<bos><start_of_turn>user\n{user}<end_of_turn>\n<start_of_turn>model\n"
+  gemma2_27b:
+    hub_id: google/gemma-2-27b-it
+    revision: aaf20e6b9f4c0fcf043f6fb2a2068419086d77b0
+    dtype: bfloat16
+    attn_implementation: eager
+    real_vocab_size: 256000
+    logit_width: 256000
+    eos_ids: [1, 107]           # generation_config lists only 1; 107 <end_of_turn> ends a turn
+    bos_count: 1
+    template_kwargs: {}
+    chat_prefix: "<bos><start_of_turn>user\n{user}<end_of_turn>\n<start_of_turn>model\n"
+  qwen3_8b_nothink:
+    hub_id: Qwen/Qwen3-8B
+    revision: b968826d9c46dd6066d109eabc6255188de91218
+    dtype: bfloat16
+    attn_implementation: sdpa
+    real_vocab_size: 151669
+    logit_width: 151936
+    eos_ids: [151645, 151643]
+    bos_count: 0
+    template_kwargs: {enable_thinking: false}
+    chat_prefix: "<|im_start|>user\n{user}<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
+  qwen3_14b_nothink:
+    hub_id: Qwen/Qwen3-14B
+    revision: 40c069824f4251a91eefaf281ebe4c544efd3e18
+    dtype: bfloat16
+    attn_implementation: sdpa
+    real_vocab_size: 151669
+    logit_width: 151936
+    eos_ids: [151645, 151643]
+    bos_count: 0
+    template_kwargs: {enable_thinking: false}
+    chat_prefix: "<|im_start|>user\n{user}<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
+  qwen3_32b_nothink:
+    hub_id: Qwen/Qwen3-32B
+    revision: 9216db5781bf21249d130ec9da846c4624c16137
+    dtype: bfloat16
+    attn_implementation: sdpa
+    real_vocab_size: 151669
+    logit_width: 151936
+    eos_ids: [151645, 151643]
+    bos_count: 0
+    template_kwargs: {enable_thinking: false}
+    chat_prefix: "<|im_start|>user\n{user}<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
+  qwen3_4b_think:
+    hub_id: Qwen/Qwen3-4B
+    revision: 1cfa9a7208912126459214e8b04321603b3df60c
+    dtype: bfloat16
+    attn_implementation: sdpa
+    real_vocab_size: 151669
+    logit_width: 151936
+    eos_ids: [151645, 151643]
+    bos_count: 0
+    template_kwargs: {enable_thinking: true}
+    chat_prefix: "<|im_start|>user\n{user}<|im_end|>\n<|im_start|>assistant\n"
+  qwen3_8b_think:
+    hub_id: Qwen/Qwen3-8B
+    revision: b968826d9c46dd6066d109eabc6255188de91218
+    dtype: bfloat16
+    attn_implementation: sdpa
+    real_vocab_size: 151669
+    logit_width: 151936
+    eos_ids: [151645, 151643]
+    bos_count: 0
+    template_kwargs: {enable_thinking: true}
+    chat_prefix: "<|im_start|>user\n{user}<|im_end|>\n<|im_start|>assistant\n"
+  llama31_8b_instruct:
+    hub_id: meta-llama/Llama-3.1-8B-Instruct
+    revision: 0e9e39f249a16976918f6564b8830bc894c89659
+    dtype: bfloat16
+    attn_implementation: sdpa
+    real_vocab_size: 128256
+    logit_width: 128256
+    eos_ids: [128001, 128008, 128009]
+    bos_count: 1
+    template_kwargs: {date_string: "26 Jul 2024"}  # template default, pinned for determinism
+    chat_prefix: "<|begin_of_text|><|start_header_id|>system<|end_header_id|>\n\nCutting Knowledge Date: December 2023\nToday Date: 26 Jul 2024\n\n<|eot_id|><|start_header_id|>user<|end_header_id|>\n\n{user}<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n"
+  mistral7b_instruct_v03:
+    hub_id: mistralai/Mistral-7B-Instruct-v0.3
+    revision: c170c708c41dac9275d15a8fff4eca08d52bab71
+    dtype: bfloat16
+    attn_implementation: sdpa
+    real_vocab_size: 32768
+    logit_width: 32768
+    eos_ids: [2]
+    bos_count: 1
+    template_kwargs: {}
+    chat_prefix: "<s>[INST] {user}[/INST]"

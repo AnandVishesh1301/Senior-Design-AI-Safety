@@ -9,7 +9,15 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 
 
-@pytest.mark.parametrize("mod", ["scripts.smoke_vllm"])
+@pytest.mark.parametrize(
+    "mod",
+    [
+        "scripts.smoke_vllm",
+        "scripts.ppw_bank",
+        "scripts.ppw_nullprep",
+        "scripts.ppw_nullscore",
+    ],
+)
 def test_script_help(mod: str) -> None:
     env = {"PYTHONPATH": f"{ROOT / 'src'}:{ROOT}", "PATH": "/usr/bin:/bin"}
     r = subprocess.run(
