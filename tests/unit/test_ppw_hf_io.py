@@ -815,3 +815,12 @@ def test_load_model_real_qwen25_registry_decode_and_score() -> None:
     scores = io.score_texts(model, prompts[0], [out.ids[0]], **kw)[0]
     np.testing.assert_allclose(scores.entropy, out.entropy[0], rtol=1e-3)
     assert (scores.p_obs > 0).all()
+
+
+@pytest.mark.parametrize(
+    ("device", "expected"), [("cuda", 0), ("cuda:0", 0), ("cuda:3", 3)]
+)
+def test_cuda_index_bare_cuda_is_first_visible_gpu(device: str, expected: int):
+    from senior_design_ai_safety.ppw_hf_io import cuda_index
+
+    assert cuda_index(device) == expected

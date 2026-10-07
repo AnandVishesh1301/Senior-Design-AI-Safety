@@ -287,6 +287,35 @@ def load_model(
     return model, tokenizer
 
 
+def cuda_index(device: str) -> int:
+    """CUDA ordinal of a device string; bare "cuda" is the first visible GPU."""
+    index = torch.device(device).index
+    return 0 if index is None else index
+
+
+def load_model_on_budget(entry: ModelEntry, device: str) -> tuple[Any, Any]:
+    """`load_model`, capped at the job's GPU budget (`LAB_GPU_MEM_GB`).
+
+    Raises:
+        GpuContendedError: Out of memory at load (other users' memory).
+    """
+    from senior_design_ai_safety.serving_io import GpuContendedError
+
+    if device.startswith("cuda"):
+        if not torch.cuda.is_available():
+            raise RuntimeError(f"device {device} requested but no CUDA")
+        budget = os.environ.get("LAB_GPU_MEM_GB")
+        if budget:
+            index = cuda_index(device)
+            total = torch.cuda.get_device_properties(index).total_memory
+            frac = min(1.0, float(budget) * 2**30 / total)
+            torch.cuda.set_per_process_memory_fraction(frac, index)
+    try:
+        return load_model(entry, device)
+    except torch.cuda.OutOfMemoryError as err:
+        raise GpuContendedError(f"model load: {err}") from err
+
+
 def check_loaded(entry: ModelEntry, model: Any, tokenizer: Any) -> None:
     """Raise unless model and tokenizer match the registry entry.
 

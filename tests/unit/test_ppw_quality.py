@@ -187,12 +187,3 @@ def test_quality_run_end_to_end(tmp_path, monkeypatch, tiny) -> None:
     recs_out = (cell / "records.jsonl").read_text().splitlines()
     assert len(recs_out) == 6
     q.run(cfg)  # same identity: skipped
-
-
-@pytest.mark.parametrize(
-    ("device", "expected"), [("cuda", 0), ("cuda:0", 0), ("cuda:3", 3)]
-)
-def test_cuda_index_bare_cuda_is_first_visible_gpu(device: str, expected: int):
-    from pipelines.ppw_quality import cuda_index
-
-    assert cuda_index(device) == expected

@@ -91,13 +91,12 @@ from senior_design_ai_safety.ppw_hf_io import (
     Chooser,
     ModelEntry,
     PromptRecord,
-    load_model,
+    load_model_on_budget,
     load_prompts,
     model_entry,
     multinomial_chooser,
     render_prompt_ids,
 )
-from senior_design_ai_safety.serving_io import GpuContendedError
 from senior_design_ai_safety.utils.run_io import (
     atomic_write_json,
     check_identity,
@@ -928,18 +927,7 @@ def _seed_everything(seed: int) -> None:
 
 
 def _load(entry: ModelEntry, device: str) -> tuple[Any, Any]:
-    if device.startswith("cuda"):
-        if not torch.cuda.is_available():
-            raise RuntimeError(f"device {device} requested but no CUDA")
-        budget = os.environ.get("LAB_GPU_MEM_GB")
-        if budget:
-            total = torch.cuda.get_device_properties(device).total_memory
-            frac = min(1.0, float(budget) * 2**30 / total)
-            torch.cuda.set_per_process_memory_fraction(frac, device)
-    try:
-        return load_model(entry, device)
-    except torch.cuda.OutOfMemoryError as err:
-        raise GpuContendedError(f"model load: {err}") from err
+    return load_model_on_budget(entry, device)
 
 
 def run(cfg: CellConfig) -> None:

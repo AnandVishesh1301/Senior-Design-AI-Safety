@@ -51,12 +51,13 @@ from senior_design_ai_safety.ppw_gen_io import (
 from senior_design_ai_safety.ppw_hf_io import (
     ArtifactMismatchError,
     ModelEntry,
-    load_model,
     load_prompts,
     model_entry,
     score_texts,
 )
-from senior_design_ai_safety.serving_io import GpuContendedError
+from senior_design_ai_safety.ppw_hf_io import (
+    load_model_on_budget as load_on_budget,
+)
 from senior_design_ai_safety.utils.run_io import (
     MANIFEST,
     atomic_write_json,
@@ -111,33 +112,6 @@ def gen_cells(
     if not cells:
         raise ConfigError(f"{run_dir}/{stage}: no done {experiment} cell")
     return cells
-
-
-def cuda_index(device: str) -> int:
-    """CUDA ordinal of a device string; bare "cuda" is the first visible GPU."""
-    index = torch.device(device).index
-    return 0 if index is None else index
-
-
-def load_on_budget(entry: ModelEntry, device: str) -> tuple[Any, Any]:
-    """Load a pinned model, capped at the job's GPU budget (`LAB_GPU_MEM_GB`).
-
-    Raises:
-        GpuContendedError: Out of memory at load (other users' memory).
-    """
-    if device.startswith("cuda"):
-        if not torch.cuda.is_available():
-            raise RuntimeError(f"device {device} requested but no CUDA")
-        budget = os.environ.get("LAB_GPU_MEM_GB")
-        if budget:
-            index = cuda_index(device)
-            total = torch.cuda.get_device_properties(index).total_memory
-            frac = min(1.0, float(budget) * 2**30 / total)
-            torch.cuda.set_per_process_memory_fraction(frac, index)
-    try:
-        return load_model(entry, device)
-    except torch.cuda.OutOfMemoryError as err:
-        raise GpuContendedError(f"model load: {err}") from err
 
 
 def generation_prompts(path: Path, experiment: str) -> tuple[str, str]:

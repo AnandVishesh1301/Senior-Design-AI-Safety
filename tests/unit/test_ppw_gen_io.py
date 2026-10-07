@@ -1035,7 +1035,7 @@ def cell(tmp_path, monkeypatch, tok, qwen):
         io.check_loaded(entry, qwen, tok)
         return qwen, tok
 
-    monkeypatch.setattr(rg, "load_model", fake_load)
+    monkeypatch.setattr(io, "load_model", fake_load)
 
     def make(arm: str, **over) -> CellConfig:
         return CellConfig(
@@ -1218,7 +1218,7 @@ def test_load_oom_maps_to_gpu_contended_and_script_exit_75(
     def oom(entry, device):
         raise torch.cuda.OutOfMemoryError("CUDA out of memory")
 
-    monkeypatch.setattr(rg, "load_model", oom)
+    monkeypatch.setattr(io, "load_model", oom)
     with pytest.raises(GpuContendedError, match="model load"):
         rg._load(None, "cpu")
 
