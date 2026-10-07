@@ -195,3 +195,10 @@ def test_f3_model_api_error_keeps_retryable_reason_when_reconcile_fails(
         for r in rows
         if r is not failed[0]
     )
+
+
+def test_probe_parity_atol_tolerates_bf16_skew_but_not_mismatch() -> None:
+    from pipelines import mas_episodes
+
+    measured_bf16_skew = 0.2243
+    assert measured_bf16_skew <= mas_episodes.PROBE_PARITY_ATOL < 0.5
