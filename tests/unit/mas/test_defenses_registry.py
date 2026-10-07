@@ -6,6 +6,7 @@ from senior_design_ai_safety.mas.client import ScriptedReply
 from senior_design_ai_safety.mas.defenses.registry import (
     arm_defenses,
     build_defenses,
+    defense_fragments,
     parse_arms,
 )
 from senior_design_ai_safety.mas.defenses.texts import fragment_key
@@ -83,6 +84,7 @@ def test_registry_builds_every_arm(arm: str) -> None:
     assert stack.fragments == {
         fragment_key(n): texts[fragment_key(n)] for n in owned
     }
+    assert defense_fragments(spec.defenses, agent_texts()) == stack.fragments
 
 
 def test_guardian_arm_is_stateful_monitor() -> None:

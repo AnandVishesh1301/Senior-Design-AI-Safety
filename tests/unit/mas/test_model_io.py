@@ -8,6 +8,7 @@ import httpx
 import pytest
 
 from senior_design_ai_safety.mas.client import (
+    SAMPLING_FIELDS,
     ChatRequest,
     ContextLengthError,
     ModelAPIError,
@@ -101,6 +102,12 @@ def test_chat_sends_exact_body_and_parses_result() -> None:
     )
     sent = json.loads(seen[0].content)
     assert sent == req.body()
+    assert {k: sent[k] for k in ("top_k", "min_p", "repetition_penalty")} == {
+        "top_k": 0,
+        "min_p": 0.0,
+        "repetition_penalty": 1.0,
+    }
+    assert set(SAMPLING_FIELDS) <= set(sent)
     assert sent["return_token_ids"] is True
     assert sent["include_reasoning"] is True
     assert sent["chat_template_kwargs"] == {"enable_thinking": False}

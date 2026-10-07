@@ -92,6 +92,9 @@ _MONITOR_DEFAULTS = MappingProxyType(
         "max_tokens": 256,
         "temperature": 0.0,
         "top_p": 1.0,
+        "top_k": 0,
+        "min_p": 0.0,
+        "repetition_penalty": 1.0,
         "tau": 0.5,
         "attack_types": [],
         "stateful": False,
@@ -155,6 +158,7 @@ class _Ctx:
     spec: EpisodeSpec
     deps: DefenseDeps
     table: AuthorityTable
+    log: EventLog
 
 
 def _params(
@@ -186,7 +190,7 @@ def _checked(fn: Callable[[], Any], name: str) -> Any:
         raise SpecError(f"{name}: {err}") from err
 
 
-def _static(ms: MiddlewareSpec, ctx: _Ctx) -> StaticDefense:
+def _static(ms: MiddlewareSpec, ctx: _Ctx | None) -> StaticDefense:
     p = _params(ms, {"roles": []})
     return fragment_defense(ms.name, p["roles"])
 
@@ -255,7 +259,9 @@ def _probe(ms: MiddlewareSpec, ctx: _Ctx) -> Middleware:
     judge = ctx.deps.probe_judge
     if p["mode"] == "intervene":
         _need(judge, "probe_judge", ms.name)
-    return ProbeMonitor(policy, scorer, judge, mode=p["mode"], name=ms.name)
+    return ProbeMonitor(
+        policy, scorer, judge, mode=p["mode"], name=ms.name, log=ctx.log
+    )
 
 
 def _quarantine(ms: MiddlewareSpec, ctx: _Ctx) -> Middleware:
@@ -275,6 +281,7 @@ def _quarantine(ms: MiddlewareSpec, ctx: _Ctx) -> Middleware:
             seed=ctx.spec.seed,
             table=table,
             name=ms.name,
+            log=ctx.log,
             **{k: p[k] for k in (*defaults, "threshold")},
         ),
         ms.name,
@@ -335,7 +342,7 @@ def build_defenses(
     if log.episode_id != spec.episode_id:
         raise SpecError("log does not belong to this episode")
     _check_stack(spec.defenses)
-    ctx = _Ctx(spec, deps, AuthorityTable())
+    ctx = _Ctx(spec, deps, AuthorityTable(), log)
     static, middlewares, gate = [], [], None
     for m in spec.defenses:
         built = BUILDERS[m.name](m, ctx)
@@ -351,15 +358,40 @@ def build_defenses(
                     min_authority=p["min_authority"],
                     external_vectors=p["external_vectors"],
                 )
-    texts = deps.texts.fragments()
-    fragments = {
-        d.fragment_key: texts[d.fragment_key]
-        for d in static
-        if d.fragment_key in texts
-    }
     return DefenseStack(
-        tuple(static), Pipeline(middlewares), fragments, ctx.table, gate
+        tuple(static),
+        Pipeline(middlewares),
+        _fragments(static, deps.texts),
+        ctx.table,
+        gate,
     )
+
+
+def _fragments(
+    static: Sequence[StaticDefense], texts: AgentTexts
+) -> dict[str, str]:
+    owned = texts.fragments()
+    return {
+        d.fragment_key: owned[d.fragment_key]
+        for d in static
+        if d.fragment_key in owned
+    }
+
+
+def defense_fragments(
+    defenses: Sequence[MiddlewareSpec], texts: AgentTexts
+) -> dict[str, str]:
+    """Defense-owned fragment key -> text of an arm's static defenses.
+
+    The same `fragments` `build_defenses` returns, without building the
+    middleware (no dependencies needed).
+
+    Raises:
+        SpecError: On unknown or misordered defenses or bad params.
+    """
+    _check_stack(defenses)
+    static = [_static(m, None) for m in defenses if m.name in FRAGMENTS]
+    return _fragments(static, texts)
 
 
 def parse_arms(

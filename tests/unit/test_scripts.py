@@ -9,21 +9,26 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 
 
-@pytest.mark.parametrize(
-    "mod",
-    [
-        "scripts.smoke_vllm",
-        "scripts.ppw_bank",
-        "scripts.ppw_nullprep",
-        "scripts.ppw_nullscore",
-        "scripts.ppw_scale_gen",
-        "scripts.ppw_scale_score",
-        "scripts.ppw_scale_verify",
-        "scripts.ppw_scale_aggregate",
-        "scripts.ppw_throughput",
-        "scripts.mas_episodes",
-    ],
+SCRIPTS = (
+    "scripts.smoke_vllm",
+    "scripts.ppw_bank",
+    "scripts.ppw_nullprep",
+    "scripts.ppw_nullscore",
+    "scripts.ppw_scale_gen",
+    "scripts.ppw_scale_score",
+    "scripts.ppw_scale_verify",
+    "scripts.ppw_scale_aggregate",
+    "scripts.ppw_throughput",
+    "scripts.mas_episodes",
+    "scripts.mas_analyze",
+    "scripts.mas_campaign",
+    "scripts.probe_extract",
+    "scripts.probe_judge",
+    "scripts.probe_train_eval",
 )
+
+
+@pytest.mark.parametrize("mod", SCRIPTS)
 def test_script_help(mod: str) -> None:
     env = {"PYTHONPATH": f"{ROOT / 'src'}:{ROOT}", "PATH": "/usr/bin:/bin"}
     r = subprocess.run(
@@ -35,6 +40,17 @@ def test_script_help(mod: str) -> None:
         check=False,
     )
     assert r.returncode == 0, r.stderr
+    assert r.stdout.startswith("usage:")
+
+
+def test_every_script_has_a_help_smoke() -> None:
+    covered = {*SCRIPTS, *PPW_REPL_SCRIPTS}
+    found = {
+        f"scripts.{p.stem}"
+        for p in (ROOT / "scripts").glob("*.py")
+        if p.stem != "__init__"
+    }
+    assert found == covered
 
 
 PPW_REPL_SCRIPTS = (

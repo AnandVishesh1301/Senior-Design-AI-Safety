@@ -2,9 +2,12 @@
 
 The server lives inside one labkit job (no serve job type): it binds
 127.0.0.1 on a free port, takes its API key from `VLLM_API_KEY` (never
-argv), sizes itself from `LAB_GPU_MEM_GB`, and dies with the job.
-FlashInfer runs only its prebuilt `flashinfer-jit-cache` kernels: JIT
-would compile with each node's own nvcc (too old on most nodes).
+argv), sizes itself from `LAB_GPU_MEM_GB`, and dies with the job. Its
+environment is `os.environ` plus the caller's `env` (e.g. a co-located
+sidecar's own `CUDA_VISIBLE_DEVICES`, a `PPW_KEYRING_PATH`), never a
+mutation of `os.environ`. FlashInfer runs only its prebuilt
+`flashinfer-jit-cache` kernels: JIT would compile with each node's own
+nvcc (too old on most nodes).
 """
 
 from __future__ import annotations
@@ -44,6 +47,7 @@ MANAGED_FLAGS = frozenset(
         "--tokenizer-revision",
     }
 )
+MANAGED_ENV = frozenset({"VLLM_API_KEY", "FLASHINFER_DISABLE_JIT"})
 _NO_PROXY = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
@@ -76,12 +80,17 @@ class VllmEndpoint:
     gpu_memory_utilization: float
 
 
-def visible_gpu_total_mib() -> int:
-    """Smallest total memory (MiB) among `CUDA_VISIBLE_DEVICES`."""
-    ids = os.environ.get("CUDA_VISIBLE_DEVICES", "").strip()
+def visible_gpu_total_mib(env: Mapping[str, str] | None = None) -> int:
+    """Smallest total memory (MiB) among `CUDA_VISIBLE_DEVICES`.
+
+    Args:
+        env: Environment to read; None = `os.environ`.
+    """
+    env = os.environ if env is None else env
+    ids = env.get("CUDA_VISIBLE_DEVICES", "").strip()
     if not ids:
         raise RuntimeError("CUDA_VISIBLE_DEVICES is unset or empty")
-    if os.environ.get("CUDA_DEVICE_ORDER") != "PCI_BUS_ID":
+    if env.get("CUDA_DEVICE_ORDER") != "PCI_BUS_ID":
         raise RuntimeError(
             "CUDA_DEVICE_ORDER must be PCI_BUS_ID so CUDA and nvidia-smi "
             "indices agree"
@@ -239,6 +248,7 @@ def vllm_server(
     gpu_mem_gb: float | None = None,
     extra_args: Sequence[str] = (),
     startup_timeout_s: float = 900.0,
+    env: Mapping[str, str] | None = None,
 ) -> Iterator[VllmEndpoint]:
     """Run `vllm serve` for the duration of the block.
 
@@ -249,6 +259,9 @@ def vllm_server(
         gpu_mem_gb: Per-GPU budget; default `LAB_GPU_MEM_GB`.
         extra_args: Further `vllm serve` flags (not the managed ones).
         startup_timeout_s: Max wait for `/health`.
+        env: Variables set for the server only, over `os.environ` (its
+            `CUDA_VISIBLE_DEVICES` also sizes the budget); not the
+            managed `VLLM_API_KEY` / `FLASHINFER_DISABLE_JIT`.
 
     Yields:
         The healthy endpoint; the server is stopped on exit.
@@ -262,6 +275,12 @@ def vllm_server(
     clash = MANAGED_FLAGS & {a.split("=", 1)[0] for a in extra_args}
     if clash:
         raise ValueError(f"extra_args may not set {sorted(clash)}")
+    if MANAGED_ENV & set(env or {}):
+        raise ValueError(f"env may not set {sorted(MANAGED_ENV & set(env))}")
+    proc_env = {
+        **os.environ,
+        **{str(k): str(v) for k, v in (env or {}).items()},
+    }
     if gpu_mem_gb is None:
         raw = os.environ.get("LAB_GPU_MEM_GB", "")
         if not raw:
@@ -270,7 +289,7 @@ def vllm_server(
                 "(labkit exports LAB_GPU_MEM_GB) or pass gpu_mem_gb"
             )
         gpu_mem_gb = float(raw)
-    util = gpu_memory_utilization(gpu_mem_gb, visible_gpu_total_mib())
+    util = gpu_memory_utilization(gpu_mem_gb, visible_gpu_total_mib(proc_env))
     port = _free_port()
     api_key = secrets.token_urlsafe(24)
     argv = _serve_argv(model, revision, port, util, extra_args)
@@ -290,7 +309,7 @@ def vllm_server(
             stdout=log,
             stderr=subprocess.STDOUT,
             env={
-                **os.environ,
+                **proc_env,
                 "VLLM_API_KEY": api_key,
                 "FLASHINFER_DISABLE_JIT": "1",
             },

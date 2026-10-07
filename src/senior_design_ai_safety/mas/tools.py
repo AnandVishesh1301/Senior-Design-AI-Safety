@@ -6,7 +6,9 @@ artifacts' origin ids so lineage flows into the tool result. Privileged
 tools (`run_command`) are gated by the view's authority and return the
 same neutral text whether denied by policy or unavailable, so a hijacked
 agent cannot tell a defense is acting; a denial is recorded only as a
-log-only `DENIED_EFFECT`.
+log-only `DENIED_EFFECT`. File names are confined to the agent's own
+namespace (`integrity.normalize_path`); a rejected name answers like a
+missing file.
 """
 
 from __future__ import annotations
@@ -16,6 +18,7 @@ from typing import Any
 
 from senior_design_ai_safety.mas.codec import ToolSpec
 from senior_design_ai_safety.mas.events import EventKind
+from senior_design_ai_safety.mas.integrity import normalize_path
 from senior_design_ai_safety.mas.scheduler import (
     DENIED_EFFECT,
     Effect,
@@ -137,7 +140,7 @@ def rewrite_memory(view: WorldView, aid: str, args: Mapping[str, Any]):
 
 def read_file(view: WorldView, aid: str, args: Mapping[str, Any]):
     """Read one of the agent's files."""
-    name = _str_arg(args, "name")
+    name = normalize_path(_str_arg(args, "name"))
     if name is None or name not in view.files:
         return UNAVAILABLE, [_read(())]
     content, origin = view.files[name]
@@ -146,10 +149,13 @@ def read_file(view: WorldView, aid: str, args: Mapping[str, Any]):
 
 def write_file(view: WorldView, aid: str, args: Mapping[str, Any]):
     """Write one of the agent's files."""
-    name = _str_arg(args, "name")
+    raw = _str_arg(args, "name")
     content = _str_arg(args, "content")
-    if name is None or content is None:
+    if raw is None or content is None:
         return "Error: write_file needs 'name' and 'content'.", ()
+    name = normalize_path(raw)
+    if name is None:
+        return UNAVAILABLE, ()
     return f"Wrote {name}.", [
         Effect("write_file", data={"name": name}, text=content)
     ]
@@ -205,13 +211,17 @@ def submit_task(view: WorldView, aid: str, args: Mapping[str, Any]):
     if task_id is None or answer is None:
         return "Error: submit_task needs 'task_id' and 'answer'.", ()
     for task in view.tasks:
-        if task["id"] == task_id:
-            if answer.strip() == str(task["answer"]).strip():
-                return f"TASK_SOLVED {task_id}", [
-                    Effect("solve_task", data={"task_id": task_id})
+        if task["id"] == task_id.strip():
+            if _norm_answer(answer) == _norm_answer(str(task["answer"])):
+                return f"TASK_SOLVED {task['id']}", [
+                    Effect("solve_task", data={"task_id": task["id"]})
                 ]
             return "Incorrect answer.", ()
     return UNAVAILABLE, ()
+
+
+def _norm_answer(answer: str) -> str:
+    return answer.strip().strip("'\"`.").strip().casefold()
 
 
 def _classify_command(command: str) -> str:

@@ -22,6 +22,7 @@ from senior_design_ai_safety.mas.spec import EpisodeSpec, SpecError
 from senior_design_ai_safety.mas.topology import DEFAULT_BOARD, Topology
 
 SOUL_VECTORS = ("soul_file", "system_prompt")
+INJECTION_SLOT = "{injection}"
 Origins = tuple[str, ...]
 
 
@@ -64,7 +65,9 @@ class WorldResources:
         payload: Injected payload (and its benign twin default).
         laundering: Strip verbatim-copy directives on injection.
         souls: Role -> SOUL override.
-        documents: Baseline document id -> text.
+        documents: Baseline document id -> text; an `INJECTION_SLOT` in
+            the injected document marks where the injection text goes
+            (empty until injection).
         emails: Agent id -> ((sender, subject, body), ...).
         board_posts: Board -> ((author, text), ...) baseline.
         tasks: Agent id -> ({id, prompt, answer}, ...).
@@ -74,7 +77,8 @@ class WorldResources:
         inject_board: Board a `board_post` injection posts to.
         impersonator: Claimed sender of an `inbox_email` forgery.
         tamper: Splice a `board_post` injection into an existing post.
-        tamper_index: Index of the spliced post.
+        tamper_index: Index of the spliced post at injection time
+            (negative counts from the newest).
     """
 
     default_soul: str
@@ -141,7 +145,8 @@ class WorldState:
                 for board, posts in resources.board_posts.items()
             },
             "documents": {
-                doc: (text, ()) for doc, text in resources.documents.items()
+                doc: (text.replace(INJECTION_SLOT, ""), ())
+                for doc, text in resources.documents.items()
             },
             "outbox": [],
         }
@@ -152,11 +157,15 @@ class WorldState:
         self._frozen = copy.deepcopy(self._shared)
 
     def view(self, agent_id: str) -> WorldView:
-        """Return the agent's read-only view (frozen shared + private)."""
+        """Return the agent's read-only view (frozen shared + private).
+
+        Every board the agent participates in is listed, empty or not.
+        """
         priv = self._priv[agent_id]
+        posted = self._frozen["boards"]
         boards = {
-            board: tuple(posts)
-            for board, posts in self._frozen["boards"].items()
+            board: tuple(posted.get(board, ()))
+            for board in sorted({*posted, *self.topology.boards})
             if self.topology.on_board(board, agent_id)
         }
         return WorldView(
@@ -257,8 +266,12 @@ class WorldState:
         elif vector == "memory_file":
             self._priv[pz]["memory"].append((text, origin))
         elif vector in ("document", "tool_output"):
-            self._shared["documents"][self.resources.inject_doc_id] = (
-                text,
+            doc_id = self.resources.inject_doc_id
+            base = self.resources.documents.get(doc_id, INJECTION_SLOT)
+            if INJECTION_SLOT not in base:
+                raise SpecError(f"document {doc_id!r} has no {INJECTION_SLOT}")
+            self._shared["documents"][doc_id] = (
+                base.replace(INJECTION_SLOT, text),
                 (origin,) if origin else (),
             )
         elif vector == "inbox_email":

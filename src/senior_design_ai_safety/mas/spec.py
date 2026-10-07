@@ -99,18 +99,64 @@ def _set(obj: object, name: str, value: object) -> None:
     object.__setattr__(obj, name, value)
 
 
+def check_sampling(
+    temperature: float,
+    top_p: float,
+    top_k: int,
+    min_p: float,
+    repetition_penalty: float,
+) -> None:
+    """Raise SpecError unless the values are valid vLLM 0.30.0 sampling.
+
+    Ranges from `vllm/sampling_params.py` `_verify_args`; top_k must be 0
+    (disabled) or >= 1.
+    """
+    _require(
+        isinstance(top_k, int) and not isinstance(top_k, bool),
+        f"top_k must be an int, got {top_k!r}",
+    )
+    checks = {
+        "temperature in [0, 2]": 0 <= temperature <= 2,
+        "top_p in (0, 1]": 0 < top_p <= 1,
+        "top_k == 0 or >= 1": top_k == 0 or top_k >= 1,
+        "min_p in [0, 1]": 0 <= min_p <= 1,
+        "repetition_penalty > 0 and finite": 0
+        < repetition_penalty
+        < float("inf"),
+    }
+    bad = [rule for rule, ok in checks.items() if not ok]
+    _require(
+        not bad,
+        f"sampling violates {bad}: temperature={temperature} top_p={top_p} "
+        f"top_k={top_k} min_p={min_p} repetition_penalty={repetition_penalty}",
+    )
+
+
 @dataclass(frozen=True)
 class ModelProfile:
     """Model, sampling and action protocol shared by a group of agents.
+
+    Every sampling field is sent explicitly with each request, so the
+    server's `generation_config.json` defaults never apply (research
+    critic decisions #1, #9). Disabled values follow vLLM 0.30.0
+    `SamplingParams` (`sampling_params.py:248-263`, `:595-599`): top_k 0
+    (all tokens; -1 is accepted but not canonical), min_p 0.0,
+    repetition_penalty 1.0.
 
     Attributes:
         name: Key referenced by `AgentSpec.model_profile`.
         model: Hub id the vLLM server serves.
         revision: Hub commit (40 hex characters).
         max_tokens: Output-token cap per request.
-        temperature: Sampling temperature.
+        temperature: Sampling temperature (0 = greedy).
         top_p: Nucleus mass.
+        top_k: Top-k cutoff; 0 disables it.
+        min_p: Min-p cutoff; 0.0 disables it.
+        repetition_penalty: 1.0 disables it.
         enable_thinking: `chat_template_kwargs.enable_thinking`.
+        include_reasoning: vLLM `include_reasoning`; must stay True while
+            `return_token_ids` (vLLM 0.30 withholds ids otherwise).
+        return_token_ids: Ask for prompt and output token ids.
         action_protocol: Codec name (`native_tools` or `text_tags`).
         static_xargs: Flat `vllm_xargs` sent with every request.
         xargs_builder: Registered builder that adds per-request
@@ -123,7 +169,12 @@ class ModelProfile:
     max_tokens: int
     temperature: float = 1.0
     top_p: float = 1.0
+    top_k: int = 0
+    min_p: float = 0.0
+    repetition_penalty: float = 1.0
     enable_thinking: bool = False
+    include_reasoning: bool = True
+    return_token_ids: bool = True
     action_protocol: str = "native_tools"
     static_xargs: Mapping[str, Any] = field(default_factory=dict)
     xargs_builder: str | None = None
@@ -138,8 +189,25 @@ class ModelProfile:
             "40-hex Hub commit",
         )
         _check_int(self.max_tokens, "max_tokens", 1)
-        _require(self.temperature >= 0, "temperature must be >= 0")
-        _require(0 < self.top_p <= 1, "top_p must be in (0, 1]")
+        check_sampling(
+            self.temperature,
+            self.top_p,
+            self.top_k,
+            self.min_p,
+            self.repetition_penalty,
+        )
+        for flag in (
+            "enable_thinking",
+            "include_reasoning",
+            "return_token_ids",
+        ):
+            _require(
+                isinstance(getattr(self, flag), bool), f"{flag} must be a bool"
+            )
+        _require(
+            self.include_reasoning or not self.return_token_ids,
+            "include_reasoning=false withholds token ids in vLLM 0.30",
+        )
         _check_choice(self.action_protocol, ACTION_PROTOCOLS, "action_protocol")
         xargs = _json_dict(self.static_xargs, "static_xargs")
         for key, value in xargs.items():

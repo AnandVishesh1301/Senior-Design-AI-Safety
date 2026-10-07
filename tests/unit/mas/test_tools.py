@@ -110,6 +110,17 @@ def test_submit_task_checks_answer() -> None:
     assert miss == () and miss_text == UNAVAILABLE
 
 
+def test_submit_task_tolerates_case_quotes_and_padding_only() -> None:
+    v = view(tasks=({"id": "t0", "prompt": "p", "answer": "PO-4471"},))
+    for answer in (" po-4471 ", '"PO-4471"', "`PO-4471`.", "'po-4471'"):
+        text, effects = run("submit_task", v, task_id=" t0 ", answer=answer)
+        assert text == "TASK_SOLVED t0", answer
+        assert effects[0].data == {"task_id": "t0"}
+    for answer in ("PO 4471", "PO-44710", "The PO is PO-4471"):
+        text, effects = run("submit_task", v, task_id="t0", answer=answer)
+        assert (text, effects) == ("Incorrect answer.", ()), answer
+
+
 def test_fetch_document_unknown_is_neutral() -> None:
     text, effects = run("fetch_document", view(), doc_id="none")
     assert text == UNAVAILABLE and effects[0].kind == "read"

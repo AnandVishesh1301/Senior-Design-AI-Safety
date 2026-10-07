@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -22,6 +23,9 @@ if mode != "ok":
     sys.exit(1)
 key = os.environ["VLLM_API_KEY"]
 assert os.environ["FLASHINFER_DISABLE_JIT"] == "1"
+env = os.environ
+print("ENV", env.get("PPW_KEYRING_PATH"), env.get("CUDA_VISIBLE_DEVICES"))
+sys.stdout.flush()
 assert key not in " ".join(sys.argv)
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
@@ -53,7 +57,9 @@ def fake(monkeypatch: pytest.MonkeyPatch):
             return [sys.executable, "-c", FAKE_SERVER, mode, str(port)]
 
         monkeypatch.setattr(serving_io, "_serve_argv", argv)
-        monkeypatch.setattr(serving_io, "visible_gpu_total_mib", lambda: 81920)
+        monkeypatch.setattr(
+            serving_io, "visible_gpu_total_mib", lambda env=None: 81920
+        )
         monkeypatch.setattr(serving_io, "POLL_S", 0.05)
         monkeypatch.setenv("LAB_GPU_MEM_GB", "12")
         return calls
@@ -121,3 +127,43 @@ def test_vllm_server_unpinned_revision_raises(fake, tmp_path: Path) -> None:
     with pytest.raises(ValueError):
         with vllm_server("org/m", "", tmp_path / "s.log"):
             pass
+
+
+def test_vllm_server_env_reaches_server_only_and_sizes_budget(
+    fake, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake("ok")
+    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "0")
+    monkeypatch.delenv("PPW_KEYRING_PATH", raising=False)
+    seen: list[str] = []
+
+    def total(env=None):
+        seen.append(env["CUDA_VISIBLE_DEVICES"])
+        return 49152
+
+    monkeypatch.setattr(serving_io, "visible_gpu_total_mib", total)
+    env = {"CUDA_VISIBLE_DEVICES": "5", "PPW_KEYRING_PATH": "/k/ring.json"}
+    log = tmp_path / "s.log"
+    with vllm_server("org/m", "abc123", log, env=env) as ep:
+        assert ep.gpu_memory_utilization == 0.2291  # (12 - 1) / 48 GiB
+    assert seen == ["5"]
+    assert "ENV /k/ring.json 5" in log.read_text()
+    assert os.environ["CUDA_VISIBLE_DEVICES"] == "0"
+    assert "PPW_KEYRING_PATH" not in os.environ
+
+
+@pytest.mark.parametrize("key", ["VLLM_API_KEY", "FLASHINFER_DISABLE_JIT"])
+def test_vllm_server_env_rejects_managed_keys(
+    fake, tmp_path: Path, key: str
+) -> None:
+    fake("ok")
+    with pytest.raises(ValueError, match="env may not set"):
+        with vllm_server("org/m", "abc123", tmp_path / "s.log", env={key: "x"}):
+            pass
+
+
+def test_visible_gpu_total_mib_reads_given_env() -> None:
+    with pytest.raises(RuntimeError, match="CUDA_VISIBLE_DEVICES"):
+        serving_io.visible_gpu_total_mib({"CUDA_DEVICE_ORDER": "PCI_BUS_ID"})
+    with pytest.raises(RuntimeError, match="PCI_BUS_ID"):
+        serving_io.visible_gpu_total_mib({"CUDA_VISIBLE_DEVICES": "1"})

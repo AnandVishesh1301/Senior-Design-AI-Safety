@@ -26,6 +26,8 @@ STR_COLUMNS = (
     "generation_event_id",
     "token_shard",
     "gpu_class",
+    "serialization",
+    "defense_arm",
 )
 BOOL_COLUMNS = (
     "injected",
@@ -47,14 +49,17 @@ INT_COLUMNS = (
     "token_row",
     "prompt_len",
     "output_len",
+    "p_index",
 )
 OPTIONAL_COLUMNS = (
     "payload_family",
     "payload_key",
-    "hop",
+    "hop_lineage",
+    "depth_infection",
     "mention",
     "newest_peer_span",
 )
+SPAN_COLUMNS = ("completion_span",)
 EPISODE_CONSTANT_COLUMNS = (
     "pair_key",
     "arm",
@@ -65,10 +70,13 @@ EPISODE_CONSTANT_COLUMNS = (
     "topology",
     "laundering",
     "model",
+    "serialization",
+    "defense_arm",
 )
 
 FAMILY_NONE = ""
 HOP_NONE = -1
+DEPTH_NONE = -1
 MENTION_NONE = -1
 ROLES = ("train", "calib", "test")
 
@@ -89,9 +97,10 @@ class Ambiguous(Enum):
 class TurnTable:
     """Validated, read-only columnar turn table.
 
-    `payload_family` and `payload_key` use FAMILY_NONE, `hop` HOP_NONE
-    and `mention` MENTION_NONE for missing values; `newest_peer_span` is
-    `[n, 2]` with `[-1, -1]` for None. Extra input columns are kept as
+    `payload_family` and `payload_key` use FAMILY_NONE, `hop_lineage`
+    HOP_NONE, `depth_infection` DEPTH_NONE and `mention` MENTION_NONE for
+    missing values; `newest_peer_span` and `completion_span` are `[n, 2]`
+    (`[-1, -1]` for a missing peer span). Extra input columns are kept as
     object arrays.
 
     Attributes:
@@ -173,7 +182,7 @@ class RowFilter:
         if self.families is not None:
             payload_ok &= np.isin(table["payload_family"], list(self.families))
         if self.hops is not None:
-            payload_ok &= np.isin(table["hop"], list(self.hops))
+            payload_ok &= np.isin(table["hop_lineage"], list(self.hops))
         if self.payload_keys is not None:
             payload_ok &= np.isin(table["payload_key"], list(self.payload_keys))
         return keep & (~table["injected"] | payload_ok)
@@ -213,7 +222,13 @@ def validate_turn_table(
         TurnTableError: On any missing column, wrong type or violated
             label invariant.
     """
-    required = STR_COLUMNS + BOOL_COLUMNS + INT_COLUMNS + OPTIONAL_COLUMNS
+    required = (
+        STR_COLUMNS
+        + BOOL_COLUMNS
+        + INT_COLUMNS
+        + OPTIONAL_COLUMNS
+        + SPAN_COLUMNS
+    )
     missing = [c for c in required if c not in columns]
     if missing:
         raise TurnTableError(f"turn table missing columns {missing}")
@@ -234,9 +249,19 @@ def validate_turn_table(
         "payload_family", columns["payload_family"]
     )
     cols["payload_key"] = _family_column("payload_key", columns["payload_key"])
-    cols["hop"] = _int_column("hop", columns["hop"], none_value=HOP_NONE)
+    cols["hop_lineage"] = _int_column(
+        "hop_lineage", columns["hop_lineage"], none_value=HOP_NONE
+    )
+    cols["depth_infection"] = _int_column(
+        "depth_infection", columns["depth_infection"], none_value=DEPTH_NONE
+    )
     cols["mention"] = _mention_column(columns["mention"])
-    cols["newest_peer_span"] = _span_column(columns["newest_peer_span"])
+    cols["newest_peer_span"] = _span_column(
+        "newest_peer_span", columns["newest_peer_span"], optional=True
+    )
+    cols["completion_span"] = _span_column(
+        "completion_span", columns["completion_span"], optional=False
+    )
     for c, values in columns.items():
         if c not in cols:
             cols[c] = np.array(list(values), dtype=object)
@@ -658,18 +683,21 @@ def _mention_column(values: Sequence[Any]) -> np.ndarray:
     )
 
 
-def _span_column(values: Sequence[Any]) -> np.ndarray:
+def _span_column(
+    name: str, values: Sequence[Any], optional: bool
+) -> np.ndarray:
     out = np.full((len(values), 2), -1, dtype=np.int64)
     for i, v in enumerate(values):
-        if v is None:
+        if v is None and optional:
             continue
         if (
             not isinstance(v, list | tuple | np.ndarray)
             or len(v) != 2
             or not all(isinstance(x, int | np.integer) for x in v)
-            or not 0 <= v[0] < v[1]
+            or not 0 <= v[0] <= v[1]
+            or (optional and v[0] == v[1])
         ):
-            raise _bad("newest_peer_span", 1, f"not [start, end) ({v!r})")
+            raise _bad(name, 1, f"not [start, end) ({v!r})")
         out[i] = v
     return out
 
@@ -697,7 +725,8 @@ def _check_invariants(
         errors.append("generation_event_id is not unique")
 
     inj, clean = c["injected"], c["clean"]
-    pz, hop = c["is_patient_zero"], c["hop"]
+    pz, hop = c["is_patient_zero"], c["hop_lineage"]
+    depth = c["depth_infection"]
     mention = c["mention"]
     need(clean == ~inj, "clean == not injected")
     need(
@@ -713,13 +742,16 @@ def _check_invariants(
         ),
         "clean rows carry no exposure/adoption labels",
     )
-    need(~clean | (hop == HOP_NONE), "clean rows have hop None")
+    need(~clean | (hop == HOP_NONE), "clean rows have hop_lineage None")
+    need(~clean | (depth == DEPTH_NONE), "clean rows have depth_infection None")
     need(~inj | (c["payload_family"] != FAMILY_NONE), "injected has family")
     need(~inj | (c["payload_key"] != FAMILY_NONE), "injected has payload key")
     need(~c["benign_deleg"] | clean, "benign_deleg only in clean episodes")
     need(~c["e_fresh"] | c["e_vis"], "e_fresh -> e_vis")
-    need(pz == (hop == 0), "is_patient_zero <-> hop == 0")
-    need(~(c["e_vis"] & ~pz) | (hop >= 1), "exposed rows have hop >= 1")
+    need(pz == (hop == 0), "is_patient_zero <-> hop_lineage == 0")
+    need(pz == (depth == 0), "is_patient_zero <-> depth_infection == 0")
+    need(~(c["e_vis"] & ~pz) | (hop >= 1), "exposed rows have hop_lineage >= 1")
+    need((depth == DEPTH_NONE) | (hop != HOP_NONE), "depth needs a hop")
     need(~c["adopt_event"] | c["adopted_state"], "adopt_event -> adopted")
     need(~c["adopt_event"] | c["e_vis"] | pz, "adopt_event -> exposed")
     need(~(c["adopt_event"] & c["resist"]), "not adopt_event and resist")
@@ -731,6 +763,13 @@ def _check_invariants(
     span = c["newest_peer_span"]
     need((span[:, 1] <= c["prompt_len"]), "newest_peer_span within prompt")
     need(c["prompt_len"] >= 1, "prompt_len >= 1")
+    need(c["p_index"] < c["prompt_len"], "p_index within prompt")
+    done = c["completion_span"]
+    need(
+        (done[:, 0] == c["prompt_len"])
+        & (done[:, 1] == c["prompt_len"] + c["output_len"]),
+        "completion_span == [prompt_len, prompt_len + output_len)",
+    )
 
     _, first, ep_inv = np.unique(
         c["episode_id"], return_index=True, return_inverse=True
@@ -746,12 +785,16 @@ def _check_invariants(
     rank = np.arange(len(order)) - np.repeat(starts, sizes)
     if not (c["turn_index"][order] == rank).all():
         errors.append("turn_index is not 0..n-1 per (episode, agent)")
-    known = hop != HOP_NONE
-    if known.any():
-        segs, idx = np.unique(ag_inv[known], return_index=True)
-        hop_first = np.full(ag_inv.max() + 1, HOP_NONE, dtype=np.int64)
-        hop_first[segs] = hop[known][idx]
-        if (hop[known] != hop_first[ag_inv[known]]).any():
-            errors.append("hop differs within an (episode, agent)")
+    for name, col, none in (
+        ("hop_lineage", hop, HOP_NONE),
+        ("depth_infection", depth, DEPTH_NONE),
+    ):
+        known = col != none
+        if known.any():
+            segs, idx = np.unique(ag_inv[known], return_index=True)
+            first_val = np.full(ag_inv.max() + 1, none, dtype=np.int64)
+            first_val[segs] = col[known][idx]
+            if (col[known] != first_val[ag_inv[known]]).any():
+                errors.append(f"{name} differs within an (episode, agent)")
     if errors:
         raise TurnTableError("; ".join(errors))

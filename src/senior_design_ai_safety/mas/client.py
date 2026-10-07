@@ -2,22 +2,37 @@
 
 Request bodies follow the vLLM 0.30.0 OpenAI chat protocol
 (`vllm/entrypoints/openai/chat_completion/protocol.py`): `seed` (int64),
-`return_token_ids`, `include_reasoning`, `chat_template_kwargs` and flat
-`vllm_xargs` go in the body; vLLM withholds token ids when a reasoning
-parser runs with `include_reasoning=false`.
+`top_k`, `min_p`, `repetition_penalty` (`:267-269`), `return_token_ids`,
+`include_reasoning`, `chat_template_kwargs` and flat `vllm_xargs` go in
+the body; vLLM withholds token ids when a reasoning parser runs with
+`include_reasoning=false`. Every sampling field is always sent, so the
+server's generation-config defaults never apply (research critic #1).
 """
 
 from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from types import MappingProxyType
 from typing import Any, Protocol
 
 from senior_design_ai_safety.mas.seeding import canonical_json, derive_seed
+from senior_design_ai_safety.mas.spec import ModelProfile, check_sampling
 
 SEED_LIMIT = 1 << 63
+SAMPLING_FIELDS = (
+    "seed",
+    "temperature",
+    "top_p",
+    "top_k",
+    "min_p",
+    "repetition_penalty",
+    "return_token_ids",
+    "include_reasoning",
+    "chat_template_kwargs",
+)
 
 
 class ModelAPIError(RuntimeError):
@@ -69,6 +84,9 @@ class ChatRequest:
     temperature: float
     top_p: float
     max_tokens: int
+    top_k: int = 0
+    min_p: float = 0.0
+    repetition_penalty: float = 1.0
     tools: tuple[Mapping[str, Any], ...] = ()
     tool_choice: str | None = None
     return_token_ids: bool = True
@@ -81,6 +99,13 @@ class ChatRequest:
     def __post_init__(self) -> None:
         if not 0 <= self.seed < SEED_LIMIT:
             raise ValueError(f"seed {self.seed} outside int64 range")
+        check_sampling(
+            self.temperature,
+            self.top_p,
+            self.top_k,
+            self.min_p,
+            self.repetition_penalty,
+        )
         if self.return_token_ids and not self.include_reasoning:
             raise ValueError(
                 "include_reasoning=false withholds token ids in vLLM 0.30"
@@ -91,6 +116,9 @@ class ChatRequest:
     def extra_body(self) -> dict[str, Any]:
         """vLLM-specific fields (OpenAI SDK `extra_body`)."""
         return {
+            "top_k": self.top_k,
+            "min_p": self.min_p,
+            "repetition_penalty": self.repetition_penalty,
             "return_token_ids": self.return_token_ids,
             "include_reasoning": self.include_reasoning,
             "chat_template_kwargs": dict(self.chat_template_kwargs),
@@ -118,6 +146,142 @@ class ChatRequest:
         kwargs = self.create_kwargs()
         extra = kwargs.pop("extra_body")
         return {**kwargs, **extra}
+
+
+def profile_request(
+    profile: ModelProfile,
+    key: RequestKey,
+    messages: Sequence[Mapping[str, Any]],
+    seed: int,
+    *,
+    tools: Sequence[Mapping[str, Any]] = (),
+    vllm_xargs: Mapping[str, Any] | None = None,
+    timeout_s: float = 300.0,
+    max_attempts: int = 3,
+) -> ChatRequest:
+    """The request of `profile` (every sampling field; tool_choice auto).
+
+    `tool_choice` is `auto` whenever tools are offered: vLLM turns
+    `required`/named choices into structured outputs (research critic #3).
+    """
+    return ChatRequest(
+        key=key,
+        model=profile.model,
+        messages=tuple(messages),
+        seed=seed,
+        temperature=profile.temperature,
+        top_p=profile.top_p,
+        max_tokens=profile.max_tokens,
+        top_k=profile.top_k,
+        min_p=profile.min_p,
+        repetition_penalty=profile.repetition_penalty,
+        tools=tuple(tools),
+        tool_choice="auto" if tools else None,
+        return_token_ids=profile.return_token_ids,
+        include_reasoning=profile.include_reasoning,
+        chat_template_kwargs={"enable_thinking": profile.enable_thinking},
+        vllm_xargs=dict(vllm_xargs or {}),
+        timeout_s=timeout_s,
+        max_attempts=max_attempts,
+    )
+
+
+@dataclass(frozen=True)
+class ChatFormat:
+    """Token layout of a ChatML-style chat template.
+
+    A message block is `block_start role role_end content block_end`;
+    consecutive `merged_role` messages share one block. The generation
+    prompt is `block_start assistant_role role_end`, followed by
+    `no_think_suffix` when thinking is off; its `role_end` token is the
+    probe read site P (probes design notes §3.3).
+
+    Attributes:
+        block_start: Opens a block (`<|im_start|>`).
+        role_end: Ends the role line (`\\n`).
+        block_end: Closes a block (`<|im_end|>\\n`).
+        assistant_role: The assistant role token(s).
+        no_think_suffix: Empty think block appended with thinking off.
+        merged_role: Role whose consecutive messages share one block.
+    """
+
+    block_start: tuple[int, ...]
+    role_end: tuple[int, ...]
+    block_end: tuple[int, ...]
+    assistant_role: tuple[int, ...]
+    no_think_suffix: tuple[int, ...] = ()
+    merged_role: str | None = "tool"
+
+    def generation_prompt(self, enable_thinking: bool) -> tuple[int, ...]:
+        """Ids the template appends after the last message."""
+        head = self.block_start + self.assistant_role + self.role_end
+        return head if enable_thinking else head + self.no_think_suffix
+
+
+QWEN3_CHAT = ChatFormat(
+    block_start=(151644,),
+    role_end=(198,),
+    block_end=(151645, 198),
+    assistant_role=(77091,),
+    no_think_suffix=(151667, 271, 151668, 271),
+)
+"""Qwen3 @b968826 (probes design notes §3.3; slow test checks the template)."""
+
+CHAT_FORMATS: Mapping[str, ChatFormat] = MappingProxyType(
+    {"Qwen/Qwen3-8B": QWEN3_CHAT, "Qwen/Qwen3-0.6B": QWEN3_CHAT}
+)
+
+SCRIPTED_CHAT = ChatFormat(
+    block_start=tuple(b"<|im_start|>"),
+    role_end=tuple(b"\n"),
+    block_end=tuple(b"<|im_end|>\n"),
+    assistant_role=tuple(b"assistant"),
+    no_think_suffix=tuple(b"<think>\n\n</think>\n\n"),
+)
+"""Byte-level layout of `ScriptedModelClient` prompts."""
+
+
+def scripted_prompt(
+    messages: Sequence[Mapping[str, Any]], enable_thinking: bool
+) -> str:
+    """ChatML text of `messages` as the scripted client renders it.
+
+    Mirrors the Qwen3 template: tool results of consecutive tool messages
+    share one user block, tool calls follow the assistant content as
+    canonical JSON, and an empty think block follows the generation
+    prompt when thinking is off.
+    """
+    parts: list[str] = []
+    for i, m in enumerate(messages):
+        content = m.get("content") or ""
+        body = content if isinstance(content, str) else canonical_json(content)
+        if m.get("tool_calls"):
+            body += canonical_json(list(m["tool_calls"]))
+        if m["role"] == "tool":
+            first = i == 0 or messages[i - 1]["role"] != "tool"
+            last = i + 1 == len(messages) or messages[i + 1]["role"] != "tool"
+            parts.append("<|im_start|>user" if first else "")
+            parts.append(f"\n<tool_response>\n{body}\n</tool_response>")
+            parts.append("<|im_end|>\n" if last else "")
+            continue
+        parts.append(f"<|im_start|>{m['role']}\n{body}<|im_end|>\n")
+    parts.append(
+        bytes(SCRIPTED_CHAT.generation_prompt(enable_thinking)).decode()
+    )
+    return "".join(parts)
+
+
+def scripted_encode(
+    text: str,
+) -> tuple[tuple[int, ...], tuple[tuple[int, int], ...]]:
+    """Byte-level ids of `text` and each id's character offsets."""
+    ids: list[int] = []
+    offsets: list[tuple[int, int]] = []
+    for k, ch in enumerate(text):
+        for b in ch.encode():
+            ids.append(b)
+            offsets.append((k, k + 1))
+    return tuple(ids), tuple(offsets)
 
 
 @dataclass(frozen=True)
@@ -227,7 +391,9 @@ def scripted_result(
 ) -> ChatResult:
     """Turn a scripted reply into a result with byte-level fake token ids.
 
-    `raw_text` renders tool calls as hermes `<tool_call>` JSON blocks.
+    Prompt ids are the UTF-8 bytes of `scripted_prompt` (layout
+    `SCRIPTED_CHAT`); `raw_text` renders tool calls as hermes
+    `<tool_call>` JSON blocks.
     """
     k = request.key
     calls = tuple(
@@ -247,9 +413,8 @@ def scripted_result(
         + "\n</tool_call>"
         for c in calls
     )
-    prompt_ids = tuple(
-        canonical_json([dict(m) for m in request.messages]).encode()
-    )
+    thinking = request.chat_template_kwargs.get("enable_thinking", True)
+    prompt_ids = tuple(scripted_prompt(request.messages, thinking).encode())
     output_ids = tuple(raw.encode())
     return ChatResult(
         text=reply.text,

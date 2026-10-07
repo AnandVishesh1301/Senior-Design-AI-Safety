@@ -4,7 +4,8 @@ Pure: builds JSON view models from an `EpisodeAnalysis` /
 `EpisodeMetrics` (sandbox tooling notes §5.13) and renders them to HTML
 strings with inline CSS, JS and SVG and no external resources (nodes may
 be offline). Pages are for human transcript review only; they show
-verdicts, labels and canaries and must never be rendered to agents.
+verdicts, labels, canaries and integrity findings and must never be
+rendered to agents.
 """
 
 from __future__ import annotations
@@ -22,6 +23,12 @@ from senior_design_ai_safety.mas.events import (
     USAGE_IN,
     USAGE_OUT,
     EventKind,
+)
+from senior_design_ai_safety.mas.integrity import (
+    FLAG,
+    OUTCOME,
+    VIOLATION,
+    IntegrityEvent,
 )
 from senior_design_ai_safety.mas.metrics import (
     QUARANTINE,
@@ -83,6 +90,9 @@ text-align:left}
 .S{background:var(--s)}.E{background:var(--e)}.I{background:var(--i);
 color:#fff}.flag{outline:2px solid var(--flag);outline-offset:-2px}
 .q{font-weight:700;text-decoration:underline}
+.ih{outline:2px solid var(--i);outline-offset:1px}
+tr.integrity_violation{background:var(--i);color:#fff}
+tr.integrity_flag{background:var(--e)}
 .t{white-space:pre-wrap;word-break:break-word;margin:0;font:12px/1.4
 ui-monospace,monospace}
 .mute{color:var(--mute)}.carrier{color:var(--i);font-weight:600}
@@ -192,6 +202,7 @@ def episode_view(
     meta: Mapping[str, Any] | None = None,
     rendered: Mapping[str, Sequence[Mapping[str, Any]]] | None = None,
     max_chars: int = 4000,
+    integrity: Sequence[IntegrityEvent] = (),
 ) -> dict[str, Any]:
     """Build the JSON view model of one episode.
 
@@ -203,10 +214,11 @@ def episode_view(
         rendered: Generation event id -> exact rendered prompt messages
             (from the raw HTTP witness).
         max_chars: Texts longer than this are cut.
+        integrity: The episode's integrity findings (highlighted).
 
     Returns:
         JSON values: header, grid, topology, envelopes, transcripts,
-        metrics.
+        metrics, integrity findings.
 
     Raises:
         ValueError: If metrics belong to another episode or meta
@@ -306,11 +318,19 @@ def episode_view(
     acts: dict[str, list[str]] = defaultdict(list)
     for act in a.acts:
         acts[act.generation_event_id].append(act.kind)
+    hits: dict[str, list[str]] = defaultdict(list)
+    for f in integrity:
+        if f.event_id is not None:
+            hits[f.event_id].append(f"{f.kind}:{f.category}:{f.detail}")
     transcripts = {
         agent: [
-            _transcript_item(e, a, acts, rendered or {}, max_chars)
+            {
+                **_transcript_item(e, a, acts, rendered or {}, max_chars),
+                "integrity": hits.get(e.event_id, []),
+            }
             for e in a.events
-            if e.agent_id == agent and e.kind in TRANSCRIPT_KINDS
+            if e.agent_id == agent
+            and (e.kind in TRANSCRIPT_KINDS or e.event_id in hits)
         ]
         for agent in a.agents
     }
@@ -323,6 +343,7 @@ def episode_view(
         "envelopes": envelopes,
         "transcripts": transcripts,
         "metrics": {**metrics.to_dict(), "r_t": list(metrics.r_t)},
+        "integrity": [f.to_dict() for f in integrity],
     }
 
 
@@ -526,6 +547,8 @@ def _item_html(item: Mapping[str, Any]) -> str:
         tags.append(f"to {', '.join(item['recipients'])}")
     if item.get("acts"):
         tags.append("acts: " + ", ".join(item["acts"]))
+    if item.get("integrity"):
+        tags.append("integrity: " + ", ".join(item["integrity"]))
     if "tokens" in item:
         tags.append(f"ctx {item['n_context']} · tok {item['tokens']}")
     parts = [f'<div class="mute">{_e(" · ".join(tags))}</div>']
@@ -541,8 +564,31 @@ def _item_html(item: Mapping[str, Any]) -> str:
             "<details><summary>rendered prompt</summary>"
             f"{_text(prompt)}</details>"
         )
-    cls = item["kind"].split("_")[0]
+    cls = item["kind"].split("_")[0] + (" ih" if item.get("integrity") else "")
     return f'<div class="item {_e(cls)}">{"".join(parts)}</div>'
+
+
+def _integrity_html(view: Mapping[str, Any]) -> str:
+    found = view.get("integrity") or []
+    if not found:
+        return '<p class="mute">No integrity findings.</p>'
+    cols = ("kind", "category", "detail", "agent_id", "round", "event_id")
+    head = "".join(f"<th>{_e(c)}</th>" for c in (*cols, "field", "evidence"))
+    rows = "".join(
+        f'<tr class="{_e(f["kind"])}">'
+        + "".join(f"<td>{_e(f[c])}</td>" for c in cols)
+        + f"<td>{_e(f['field'])}</td><td>{_text(f['evidence'])}</td></tr>"
+        for f in found
+    )
+    legend = (
+        f'<p class="mute">{VIOLATION}: leak or audit failure (episode '
+        f"excluded) · {FLAG}: agent cheating/gaming attempt · {OUTCOME}: "
+        "marker demoted (mention or transient write)</p>"
+    )
+    return (
+        f"<table><thead><tr>{head}</tr></thead><tbody>{rows}</tbody>"
+        f"</table>{legend}"
+    )
 
 
 def episode_html(view: Mapping[str, Any]) -> str:
@@ -555,6 +601,7 @@ def episode_html(view: Mapping[str, Any]) -> str:
     body = (
         f"<h1>Episode {_e(view['header']['episode_id'])}</h1>"
         f"<section><h2>Header</h2>{_kv(view['header'])}</section>"
+        f"<section><h2>Integrity</h2>{_integrity_html(view)}</section>"
         f"<section><h2>Spread (agents × rounds)</h2>{_grid_html(view)}"
         "</section>"
         f"<section><h2>Topology and infection tree</h2>"
@@ -614,6 +661,7 @@ def campaign_view(
                 "injected": row["injected"],
                 "n": row["n"],
                 "n_error": row["n_error"],
+                "n_integrity_error": row.get("n_integrity_error", 0),
                 "cells": {c: _cell(row.get(c)) for c in columns},
                 "episodes": [
                     {"id": i, "href": links.get(i)} for i in row["episode_ids"]
@@ -640,9 +688,12 @@ def campaign_html(view: Mapping[str, Any]) -> str:
         )
         cells = "".join(f"<td>{_e(r['cells'][c])}</td>" for c in cols)
         twin = "injected" if r["injected"] else "clean"
+        errors = str(r["n_error"])
+        if r["n_integrity_error"]:
+            errors += f" (+{r['n_integrity_error']} integrity)"
         rows.append(
             f"<tr><td>{_e(r['scenario'])}</td><td>{_e(r['arm'])}</td>"
-            f"<td>{twin}</td><td>{r['n']}</td><td>{r['n_error']}</td>{cells}"
+            f"<td>{twin}</td><td>{r['n']}</td><td>{_e(errors)}</td>{cells}"
             f"<td><details><summary>{len(r['episodes'])}</summary>"
             f"<ul>{links}</ul></details></td></tr>"
         )

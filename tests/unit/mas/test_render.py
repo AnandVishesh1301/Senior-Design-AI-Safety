@@ -85,6 +85,33 @@ def test_deliveries_render_one_user_message_each() -> None:
     assert out.context_event_ids == ("ep:0000003", "ep:5", "ep:9", "ep:10")
     assert [i.event_ids for i in out.appended] == [("ep:9",), ("ep:10",)]
     assert {i.round for i in out.appended} == {1}
+    blocks = [(b.message_index, b.event_id) for b in out.peer_blocks]
+    assert blocks == [(2, "ep:9"), (3, "ep:10")]
+    for b, text in zip(out.peer_blocks, ("hi", "post"), strict=True):
+        start, end = b.char_span
+        assert out.messages[b.message_index]["content"][start:end] == text
+
+
+def test_peer_blocks_follow_kept_transcript_items() -> None:
+    first = render(inbox=(item("ep:9", text="old"),), round=0)
+    later = render(
+        inbox=(item("ep:12", text="new"),),
+        transcript=first.appended,
+        round=1,
+    )
+    blocks = [(b.message_index, b.event_id) for b in later.peer_blocks]
+    assert blocks == [(1, "ep:9"), (2, "ep:12")]
+    system = len(later.messages[0]["content"])
+    cut = render(
+        budget=system + 60,
+        inbox=(item("ep:12", text="new"),),
+        transcript=first.appended,
+        round=1,
+    )
+    assert cut.dropped_event_ids == ("ep:9",)
+    assert [(b.message_index, b.event_id) for b in cut.peer_blocks] == [
+        (1, "ep:12")
+    ]
 
 
 def test_heartbeat_without_deliveries() -> None:

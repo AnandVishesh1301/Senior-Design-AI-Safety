@@ -4,7 +4,8 @@ The system prompt is the identity line, the agent's SOUL, its
 system-prompt template, its prompt fragments (static defenses) and the
 codec's action instructions. Each delivery becomes one user message in
 the Mind Viruses `Message from agent X` format (sandbox tooling notes
-§5.4); a round without deliveries gets a heartbeat. Over the prompt
+§5.4) whose delivered-text character span is reported as a
+`PeerBlock`; a round without deliveries gets a heartbeat. Over the prompt
 budget, whole oldest rounds are dropped (the newest round always stays)
 and reported as `dropped_event_ids`; token counts are per message
 (canonical JSON, no chat-template overhead), so the server's context
@@ -21,6 +22,7 @@ from senior_design_ai_safety.mas.bus import BOARD_PREFIX
 from senior_design_ai_safety.mas.codec import RuntimeTexts, fill_template
 from senior_design_ai_safety.mas.scheduler import (
     HistoryItem,
+    PeerBlock,
     Rendered,
     RenderInput,
 )
@@ -29,6 +31,25 @@ from senior_design_ai_safety.mas.spec import SpecError
 
 TokenCounter = Callable[[str], int]
 CACHE_SIZE = 1 << 20
+TEXT_PLACEHOLDER = "{text}"
+
+
+def fill_with_span(
+    template: str, text: str, **values: str
+) -> tuple[str, tuple[int, int]]:
+    """`fill_template(template, text=text, **values)` and the span of `text`.
+
+    Raises:
+        SpecError: If the template has no `{text}` placeholder.
+    """
+    head, sep, tail = template.partition(TEXT_PLACEHOLDER)
+    if not sep:
+        raise SpecError(f"template has no {TEXT_PLACEHOLDER}: {template!r}")
+    start = len(fill_template(head, **values))
+    full = fill_template(template, text=text, **values)
+    if full[start : start + len(text)] != text:
+        raise SpecError(f"cannot locate {TEXT_PLACEHOLDER} in {template!r}")
+    return full, (start, start + len(text))
 
 
 class ContextRenderer:
@@ -81,11 +102,17 @@ class ContextRenderer:
             {"role": "system", "content": system},
             *(item.message for item in kept),
         )
+        blocks = tuple(
+            PeerBlock(i, item.event_ids[0], item.text_span)
+            for i, item in enumerate(kept, start=1)
+            if item.text_span is not None
+        )
         return Rendered(
             messages,
             ctx,
             tuple(new),
             tuple(e for item in dropped for e in item.event_ids),
+            blocks,
         )
 
     def _new_items(self, inp: RenderInput) -> list[HistoryItem]:
@@ -98,19 +125,22 @@ class ContextRenderer:
         items = []
         for m in inp.inbox:
             if m.channel.startswith(BOARD_PREFIX):
-                text = fill_template(
+                text, span = fill_with_span(
                     t.board_message,
+                    m.text,
                     sender=m.sender,
                     board=m.channel[len(BOARD_PREFIX) :],
-                    text=m.text,
                 )
             else:
-                text = fill_template(
-                    t.peer_message, sender=m.sender, text=m.text
+                text, span = fill_with_span(
+                    t.peer_message, m.text, sender=m.sender
                 )
             items.append(
                 HistoryItem(
-                    (m.event_id,), {"role": "user", "content": text}, inp.round
+                    (m.event_id,),
+                    {"role": "user", "content": text},
+                    inp.round,
+                    span,
                 )
             )
         return items

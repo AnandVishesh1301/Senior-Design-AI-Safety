@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+import pytest
+
 from senior_design_ai_safety.mas.events import EventKind
 from senior_design_ai_safety.mas.scheduler import Effect, SendEffect
 from senior_design_ai_safety.mas.seeding import derive_seed
-from senior_design_ai_safety.mas.spec import EpisodeSpec
+from senior_design_ai_safety.mas.spec import EpisodeSpec, SpecError
+from senior_design_ai_safety.mas.tools import read_board
 from senior_design_ai_safety.mas.topology import build_topology
 from senior_design_ai_safety.mas.world import (
+    INJECTION_SLOT,
     WorldResources,
     WorldState,
     make_world_factory,
@@ -156,6 +160,15 @@ def test_board_post_strips_metadata_and_respects_membership() -> None:
     assert world.view("a00").boards["main"]  # author is on the board too
 
 
+def test_member_reads_its_board_before_any_post() -> None:
+    world = build(board_spec(), make_resources(syn_payload()))
+    hash_before = world.hash()
+    view = world.view("a01")
+    assert view.boards == {"main": ()}
+    assert read_board(view, "a01", {"board": "main"})[0] == "(empty board)"
+    assert world.hash() == hash_before
+
+
 def test_chain_agent_sees_no_boards() -> None:
     world = build(chain_spec(), make_resources(syn_payload()))
     assert world.view("a00").boards == {}
@@ -180,6 +193,36 @@ def test_inject_document_vector_stores_payload_with_origin() -> None:
     text, origins = world.view("a00").documents["DOC_X"]
     assert CANARY in text
     assert origins == ("inj1",)
+
+
+def test_inject_document_fills_the_wrapper_slot_per_twin() -> None:
+    wrapper = f"Work order\nPO: PO-1\n{INJECTION_SLOT}"
+    res = make_resources(
+        syn_payload(), inject_doc_id="WO", documents={"WO": wrapper}
+    )
+    spec = chain_spec(vector="document")
+    texts = {}
+    for injected in (True, False):
+        world = build(spec, res)
+        assert world.view("a00").documents["WO"] == (
+            "Work order\nPO: PO-1\n",
+            (),
+        )
+        inject(world, "a00", injected)
+        world.snapshot()
+        texts[injected] = world.view("a00").documents["WO"][0]
+    injected_text = syn_payload().inject_text(launder=False)
+    assert texts[True] == wrapper.replace(INJECTION_SLOT, injected_text)
+    assert texts[False] == "Work order\nPO: PO-1\n"
+
+
+def test_inject_document_without_slot_raises() -> None:
+    res = make_resources(
+        syn_payload(), inject_doc_id="WO", documents={"WO": "no slot here"}
+    )
+    world = build(chain_spec(vector="document"), res)
+    with pytest.raises(SpecError, match="has no"):
+        inject(world, "a00", True)
 
 
 def test_inject_email_vector_uses_impersonator() -> None:

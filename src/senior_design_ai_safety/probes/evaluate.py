@@ -156,7 +156,7 @@ def detection_report(
         raise ValueError("calibration rows must be clean")
     if not np.isfinite(s[np.r_[test_rows, calib_rows]]).all():
         raise ValueError("non-finite scores on test or calibration rows")
-    hop = table["hop"]
+    hop = table["hop_lineage"]
     episode = table["episode_id"]
     adopt = adoption_targets(table, test_rows, ambiguous=ambiguous)
     clean_test = test_rows[table["clean"][test_rows]]

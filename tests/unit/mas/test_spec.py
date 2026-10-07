@@ -40,6 +40,52 @@ def test_model_profile_unpinned_revision_raises(revision: str) -> None:
         ModelProfile("p", "Qwen/Qwen3-8B", revision, 16)
 
 
+def test_model_profile_defaults_disable_every_extra_sampler() -> None:
+    p = ModelProfile("p", "Qwen/Qwen3-8B", REV, 16)
+    sampling = (
+        p.temperature,
+        p.top_p,
+        p.top_k,
+        p.min_p,
+        p.repetition_penalty,
+    )
+    assert sampling == (1.0, 1.0, 0, 0.0, 1.0)
+    assert (p.enable_thinking, p.include_reasoning, p.return_token_ids) == (
+        False,
+        True,
+        True,
+    )
+
+
+@pytest.mark.parametrize(
+    ("kw", "message"),
+    [
+        ({"top_k": -1}, "top_k == 0"),
+        ({"top_k": True}, "top_k must be an int"),
+        ({"min_p": -0.1}, "min_p"),
+        ({"repetition_penalty": 0.0}, "repetition_penalty"),
+        ({"temperature": -1.0}, "temperature"),
+        ({"top_p": 1.5}, "top_p"),
+        ({"include_reasoning": False}, "withholds token ids"),
+        ({"enable_thinking": "no"}, "enable_thinking must be a bool"),
+    ],
+)
+def test_model_profile_bad_sampling_raises(kw, message) -> None:
+    with pytest.raises(SpecError, match=message):
+        ModelProfile("p", "Qwen/Qwen3-8B", REV, 16, **kw)
+
+
+def test_model_profile_sampling_round_trips_and_changes_hash() -> None:
+    spec = make_spec()
+    greedy = dataclasses.replace(
+        spec.model_profiles[0], temperature=0.0, top_k=1, min_p=0.05
+    )
+    other = dataclasses.replace(spec, model_profiles=(greedy,))
+    back = EpisodeSpec.from_dict(json.loads(canonical_json(other.to_dict())))
+    assert back.model_profiles[0] == greedy
+    assert other.spec_hash() != spec.spec_hash()
+
+
 def test_model_profile_reserved_or_nested_xargs_raise() -> None:
     with pytest.raises(SpecError, match="reserved"):
         ModelProfile("p", "m", REV, 16, static_xargs={"session_id": "x"})

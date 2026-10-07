@@ -12,11 +12,14 @@ import yaml
 import pipelines.mas_episodes as mas_episodes
 from senior_design_ai_safety.config import CellConfig, ConfigError, Paths
 from senior_design_ai_safety.mas.client import (
+    SCRIPTED_CHAT,
     ChatRequest,
     ChatResult,
     ScriptedModelClient,
     ScriptedReply,
+    scripted_encode,
 )
+from senior_design_ai_safety.mas.spec import MiddlewareSpec
 from senior_design_ai_safety.serving_io import VllmEndpoint
 from senior_design_ai_safety.utils.run_io import IdentityDriftError
 from tests.unit.mas.conftest import syn_payload
@@ -26,6 +29,14 @@ REPO = Path(__file__).resolve().parents[3]
 MODEL = "Qwen/Qwen3-8B"
 REV = "b968826d9c46dd6066d109eabc6255188de91218"
 CANARY = "$67coin"
+PPW = {
+    "master_seed": 20261007,
+    "keyset": 0,
+    "n_records": 1000,
+    "codeword": "4x12",
+    "models_file": "configs/ppw/models.yaml",
+    "model_key": "qwen3_8b_nothink",
+}
 
 
 def scenario_file(tmp_path: Path, **overrides) -> Path:
@@ -65,6 +76,7 @@ def params(scenario: Path, **kw) -> dict:
         },
         "viewer_pairs": 1,
         "n_boot": 50,
+        "ppw": PPW,
     }
     return {**base, **kw}
 
@@ -161,6 +173,11 @@ def fakes(monkeypatch):
         "load_tokenizer",
         lambda model, rev: (lambda ids: bytes(ids).decode("utf-8"), len),
     )
+    monkeypatch.setattr(
+        mas_episodes,
+        "load_turn_codec",
+        lambda model, rev: (SCRIPTED_CHAT, scripted_encode),
+    )
     return served
 
 
@@ -184,6 +201,19 @@ def test_run_cell_end_to_end_resume_and_drift(tmp_path: Path, fakes) -> None:
     assert set(turns["token_shard"]) == {
         f"raw/tokens/{r['episode_id']}.parquet" for r in rows
     }
+    suffix = len(SCRIPTED_CHAT.no_think_suffix)
+    assert all(
+        p_index == n - suffix - 1
+        for p_index, n in zip(
+            turns["p_index"], turns["prompt_len"], strict=True
+        )
+    )
+    assert set(turns["serialization"]) == {"inbox_user_turn"}
+    assert set(turns["defense_arm"]) == {"none", "warning_prompt"}
+    spans = [s for s in turns["newest_peer_span"] if s is not None]
+    assert spans and all(0 <= a < b for a, b in spans)
+    assert metrics["metrics_config"]["n_boot"] == 50
+    assert metrics["metrics_config"]["detector_fprs"] == [0.01, 0.001]
     pages = sorted(p.name for p in (light / "results/viewer").glob("*.html"))
     assert "index.html" in pages and len(pages) == 5
     manifest = json.loads((light / "manifest.json").read_text())
@@ -257,7 +287,8 @@ def test_server_args_are_profile_driven() -> None:
     ]
     assert "--enable-auto-tool-choice" in args
     assert args[args.index("--max-logprobs") + 1] == "64"
-    assert args[args.index("--logits-processors") + 1] == "pkg.mod:Proc"
+    i = args.index("--logits-processors")
+    assert args[i + 1 : i + 3] == [mas_episodes.PPW_PROCESSOR, "pkg.mod:Proc"]
     assert args[-2:] == ["--max-num-batched-tokens", "8192"]
     tags = mas_episodes.server_args(serve, "text_tags")
     assert "--tool-call-parser" not in tags
@@ -374,3 +405,55 @@ def test_load_inputs_takes_arms_from_registry_with_overrides(
     assert "configs/mas/defenses/arms.yaml" in inputs.files
     with pytest.raises(ConfigError, match="arm_overrides"):
         mas_episodes.load_inputs({**p, "arm_overrides": {"ppw": {}}})
+
+
+def test_load_metrics_config_reads_file_and_param_overrides(tmp_path) -> None:
+    default = mas_episodes.load_metrics_config({})
+    assert default.n_boot == 10000 and default.attribution == "split"
+    assert default.detectors == {
+        "llm_monitor": "suspicion",
+        "probe_monitor": "z_probe",
+    }
+    assert {"drop", "hold"} <= default.flag_rule.actions
+    assert "block" in default.flag_rule.labels
+    over = mas_episodes.load_metrics_config(
+        {"n_boot": 50, "analysis_seed": 3, "attribution": "earliest"}
+    )
+    assert (over.n_boot, over.seed, over.attribution) == (50, 3, "earliest")
+    bad = tmp_path / "metrics.yaml"
+    bad.write_text("n_boot: 0\n")
+    with pytest.raises(ConfigError, match="n_boot"):
+        mas_episodes.load_metrics_config({"metrics_file": str(bad)})
+    bad.write_text("nboot: 5\n")
+    with pytest.raises(ConfigError, match="unknown"):
+        mas_episodes.load_metrics_config({"metrics_file": str(bad)})
+
+
+LLAMA = "meta-llama/Llama-3.1-8B-Instruct"
+LLAMA_REV = "0e9e39f249a16976918f6564b8830bc894c89659"
+
+
+def test_check_monitor_needs_a_matching_monitor_server() -> None:
+    mon = MiddlewareSpec("llm_monitor", {"model": LLAMA, "revision": LLAMA_REV})
+    arms = {"none": (), "llm_monitor": (mon,)}
+    served = {"model": LLAMA, "revision": LLAMA_REV, "gpu_mem_gb": 20}
+    mas_episodes.check_monitor({"monitor": served}, arms)
+    mas_episodes.check_monitor({}, {"none": ()})
+    with pytest.raises(ConfigError, match="monitor server"):
+        mas_episodes.check_monitor({}, arms)
+    with pytest.raises(ConfigError, match="monitor server"):
+        no_mem = {k: v for k, v in served.items() if k != "gpu_mem_gb"}
+        mas_episodes.check_monitor({"monitor": no_mem}, arms)
+    with pytest.raises(ConfigError, match="arms need"):
+        mas_episodes.check_monitor(
+            {"monitor": {**served, "revision": "0" * 40}}, arms
+        )
+
+
+def test_registry_monitor_arm_serves_the_pinned_llama() -> None:
+    p = mas_episodes.parse_arms(
+        yaml.safe_load((REPO / "configs/mas/defenses/arms.yaml").read_text())
+    )
+    (mon,) = p["llm_monitor"]
+    assert (mon.params["model"], mon.params["revision"]) == (LLAMA, LLAMA_REV)
+    assert mon.params["temperature"] == 0.0

@@ -7,13 +7,16 @@ deliveries of that sender are held (`hold`, re-checked every
 `hold_rounds`) or delivered as data only (`data_only`, via the context
 compiler). Every delivery gets the same seeded jitter whatever the
 sender's state, and nothing is ever announced to agents (arXiv
-2609.36490: quarantine must look like ordinary latency).
+2609.36490: quarantine must look like ordinary latency). Entering
+quarantine (intervene mode) is logged as an `intervention` event on the
+sender for the metrics and the viewer only.
 """
 
 from __future__ import annotations
 
 import math
 from collections.abc import Mapping
+from typing import Any
 
 from senior_design_ai_safety.mas.bus import (
     MODES,
@@ -26,10 +29,40 @@ from senior_design_ai_safety.mas.defenses.compiler import (
     AuthorityTable,
     local_envelope_id,
 )
+from senior_design_ai_safety.mas.events import EventKind, EventLog
 from senior_design_ai_safety.mas.seeding import derive_seed
 from senior_design_ai_safety.mas.spec import SpecError
 
 POLICIES = ("hold", "data_only")
+QUARANTINE_ACTION = "quarantine"
+
+
+def log_quarantine(
+    log: EventLog | None,
+    env: Envelope,
+    ctx: BusCtx,
+    defense: str,
+    **data: Any,
+) -> None:
+    """Log that `defense` quarantined the sender of `env`; no-op without log.
+
+    The event is an `intervention` on the sender with
+    `data.action == QUARANTINE_ACTION`, parented to the send event.
+    """
+    if log is None:
+        return
+    log.emit(
+        EventKind.INTERVENTION,
+        round=ctx.round,
+        agent_id=env.sender,
+        parent_event_ids=(env.send_event_id,),
+        data={
+            "defense": defense,
+            "action": QUARANTINE_ACTION,
+            "envelope_id": env.envelope_id,
+            **data,
+        },
+    )
 
 
 def ema_update(load: float, score: float, alpha: float) -> float:
@@ -70,6 +103,7 @@ class Quarantine:
         table: AuthorityTable | None,
         mode: str = "intervene",
         name: str = "quarantine",
+        log: EventLog | None = None,
     ):
         ok = (
             0 < alpha <= 1
@@ -99,6 +133,7 @@ class Quarantine:
         self.loads: dict[str, float] = {}
         self._seed = seed
         self._table = table
+        self._log = log
         self._jittered: set[tuple[str, str]] = set()
 
     def quarantined(self, agent_id: str) -> bool:
@@ -106,10 +141,25 @@ class Quarantine:
         return self.loads.get(agent_id, 0.0) > self.threshold
 
     async def on_send(self, env: Envelope, ctx: BusCtx) -> Decision:
-        """Update the sender's load from the source score."""
+        """Update the sender's load; log entering quarantine (intervene)."""
         score = _source_score(env.meta, self.source, self.score_key)
+        was = self.quarantined(env.sender)
         load = ema_update(self.loads.get(env.sender, 0.0), score, self.alpha)
         self.loads[env.sender] = load
+        if (
+            self.mode == "intervene"
+            and not was
+            and self.quarantined(env.sender)
+        ):
+            log_quarantine(
+                self._log,
+                env,
+                ctx,
+                self.name,
+                policy=self.policy,
+                load=load,
+                threshold=self.threshold,
+            )
         return Decision(
             scores={"load": load, "score": score},
             label="quarantined" if self.quarantined(env.sender) else "ok",

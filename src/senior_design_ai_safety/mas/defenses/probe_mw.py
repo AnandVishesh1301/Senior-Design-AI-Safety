@@ -5,7 +5,9 @@ each outgoing message gets a calibrated probe z score from an injected
 scorer; deliver if z <= tau1, defer to an injected judge if
 tau1 < z <= tau2, hold + quarantine the sender if z > tau2 or its CUSUM
 alarms. A held message is acknowledged to the sender as sent and silently
-sunk (bus `drop`); verdicts and scores stay in the event log.
+sunk (bus `drop`); verdicts and scores stay in the event log, and a
+sender entering quarantine (intervene mode) is logged as an
+`intervention` event.
 """
 
 from __future__ import annotations
@@ -14,6 +16,8 @@ from collections.abc import Awaitable, Callable
 
 from senior_design_ai_safety.mas.bus import MODES, BusCtx, Decision, Envelope
 from senior_design_ai_safety.mas.defenses.compiler import resolve
+from senior_design_ai_safety.mas.defenses.quarantine import log_quarantine
+from senior_design_ai_safety.mas.events import EventLog
 from senior_design_ai_safety.mas.spec import SpecError
 from senior_design_ai_safety.probes.gating import (
     Action,
@@ -44,6 +48,7 @@ class ProbeMonitor:
         *,
         mode: str = "intervene",
         name: str = "probe_monitor",
+        log: EventLog | None = None,
     ):
         if mode not in MODES:
             raise SpecError(f"probe monitor mode {mode!r}")
@@ -55,6 +60,7 @@ class ProbeMonitor:
         self.states: dict[str, AgentGateState] = {}
         self._scorer = scorer
         self._judge = judge
+        self._log = log
 
     async def on_send(self, env: Envelope, ctx: BusCtx) -> Decision:
         """Gate one outgoing message; update the sender's state."""
@@ -63,6 +69,18 @@ class ProbeMonitor:
         decision = gate_message(self.policy, state, z)
         self.states[env.sender] = decision.state
         scores = {"z_probe": z, "cusum": decision.state.cusum}
+        if self.mode == "intervene" and (
+            decision.state.quarantined and not state.quarantined
+        ):
+            log_quarantine(
+                self._log,
+                env,
+                ctx,
+                self.name,
+                reason=decision.reason,
+                z_probe=z,
+                cusum=decision.state.cusum,
+            )
         if decision.action is Action.DEFER and self.mode == "intervene":
             z_judge = float(await resolve(self._judge(env)))
             decision = resolve_deferred(self.policy, decision, z_judge)

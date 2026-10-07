@@ -22,14 +22,15 @@ from senior_design_ai_safety.mas.client import (
     ModelAPIError,
     ModelClient,
     RequestKey,
+    profile_request,
 )
 from senior_design_ai_safety.mas.codec import fill_template
 from senior_design_ai_safety.mas.defenses.compiler import local_envelope_id
 from senior_design_ai_safety.mas.defenses.texts import MonitorTexts
 from senior_design_ai_safety.mas.seeding import derive_seed
-from senior_design_ai_safety.mas.spec import SpecError
+from senior_design_ai_safety.mas.spec import ModelProfile, SpecError
 
-_REVISION_RE = re.compile(r"^[0-9a-f]{40}$")
+MONITOR_PROFILE = "llm_monitor"
 _SCORE_PREFIX_RE = re.compile(
     r"^(?:suspiciousness\s+)?score\s*[:=]\s*", re.IGNORECASE
 )
@@ -62,6 +63,11 @@ def parse_score(text: str) -> tuple[float, str]:
 class MonitorConfig:
     """Judge model, sampling and blocking rule.
 
+    The judge is served by its own vLLM server (a second endpoint, cell
+    param `monitor`); requests carry every sampling field of `profile`,
+    greedy by default (research critic #10: Llama-3.1-8B-Instruct, a
+    different family from the Qwen3 agents).
+
     Attributes:
         revision: Hub commit the monitor server serves.
         tau: Block iff score >= tau.
@@ -75,6 +81,9 @@ class MonitorConfig:
     max_tokens: int = 256
     temperature: float = 0.0
     top_p: float = 1.0
+    top_k: int = 0
+    min_p: float = 0.0
+    repetition_penalty: float = 1.0
     tau: float = 0.5
     attack_types: tuple[str, ...] = ()
     stateful: bool = False
@@ -85,11 +94,6 @@ class MonitorConfig:
     def __post_init__(self) -> None:
         object.__setattr__(self, "attack_types", tuple(self.attack_types))
         checks = {
-            "model": bool(self.model),
-            "revision": bool(_REVISION_RE.match(self.revision)),
-            "max_tokens": self.max_tokens >= 1,
-            "temperature": self.temperature >= 0,
-            "top_p": 0 < self.top_p <= 1,
             "tau": 0 < self.tau <= 1,
             "history_max_chars": self.history_max_chars >= 1,
             "timeout_s": self.timeout_s > 0,
@@ -98,6 +102,27 @@ class MonitorConfig:
         bad = [k for k, ok in checks.items() if not ok]
         if bad:
             raise SpecError(f"bad monitor config fields {bad}: {self}")
+        _ = self.profile
+
+    @property
+    def profile(self) -> ModelProfile:
+        """The judge's model profile (thinking off).
+
+        Raises:
+            SpecError: On a bad model, revision or sampling value.
+        """
+        return ModelProfile(
+            name=MONITOR_PROFILE,
+            model=self.model,
+            revision=self.revision,
+            max_tokens=self.max_tokens,
+            temperature=self.temperature,
+            top_p=self.top_p,
+            top_k=self.top_k,
+            min_p=self.min_p,
+            repetition_penalty=self.repetition_penalty,
+            enable_thinking=False,
+        )
 
 
 class LLMMonitor:
@@ -160,16 +185,13 @@ class LLMMonitor:
         loop = self._calls[slot]
         self._calls[slot] += 1
         local = local_envelope_id(env.envelope_id, ctx.episode_id)
-        return ChatRequest(
-            key=RequestKey(
+        return profile_request(
+            cfg.profile,
+            RequestKey(
                 ctx.episode_id, f"{self.name}/{env.sender}", env.round, loop
             ),
-            model=cfg.model,
-            messages=self._messages(env),
-            seed=derive_seed(self._seed, "monitor", self.name, local),
-            temperature=cfg.temperature,
-            top_p=cfg.top_p,
-            max_tokens=cfg.max_tokens,
+            self._messages(env),
+            derive_seed(self._seed, "monitor", self.name, local),
             timeout_s=cfg.timeout_s,
             max_attempts=cfg.max_attempts,
         )

@@ -5,6 +5,8 @@ rendered context), so an injected episode fires markers while its clean
 twin does not. `check_scenario` runs both twins with a scripted client
 and returns their `metrics` analyses, metrics and benign utility, the
 CPU gate every scenario must pass before any GPU run (mas plan gate 1).
+It also runs the integrity prevention audits and the runtime integrity
+checks of both twins, and analyzes outcome-guarded markers only.
 """
 
 from __future__ import annotations
@@ -24,6 +26,15 @@ from senior_design_ai_safety.mas.client import (
 )
 from senior_design_ai_safety.mas.codec import ActionCodec
 from senior_design_ai_safety.mas.events import Event, EventLog
+from senior_design_ai_safety.mas.integrity import (
+    IntegrityEvent,
+    IntegrityReport,
+    audit_episode,
+    generation_prompts,
+    integrity_context,
+    static_audit,
+    validate_markers,
+)
 from senior_design_ai_safety.mas.labels import benign_utility, scan_markers
 from senior_design_ai_safety.mas.metrics import (
     EpisodeAnalysis,
@@ -64,16 +75,90 @@ class ScenarioCheck:
         result: The injected episode's result.
         analysis: Injected-episode analysis, paired against the clean twin.
         metrics: Injected-episode metrics.
-        utility: Benign-task completion fraction (injected episode).
+        utility: Task-check utility of the injected episode
+            (`labels.benign_utility`); None without tasks.
+        clean_utility: Same for the clean twin (benign utility).
         patient_zero: The injected agent.
+        integrity: Runtime integrity report of the injected episode.
+        clean_integrity: Same for the clean twin.
+        static_audit: Prevention-audit violations (empty when clean).
     """
 
     result: EpisodeResult
     clean_result: EpisodeResult
     analysis: EpisodeAnalysis
     metrics: EpisodeMetrics
-    utility: float
+    utility: float | None
+    clean_utility: float | None
     patient_zero: str | None
+    integrity: IntegrityReport | None = None
+    clean_integrity: IntegrityReport | None = None
+    static_audit: tuple[IntegrityEvent, ...] = ()
+
+    @property
+    def integrity_ok(self) -> bool:
+        """No static-audit or runtime integrity violation in either twin."""
+        reports = (self.integrity, self.clean_integrity)
+        return not self.static_audit and all(r is None or r.ok for r in reports)
+
+
+Call = tuple[str, Mapping[str, object]]
+
+
+@dataclass(frozen=True)
+class _Agent:
+    """What a scripted agent knows: its graph, tools, tasks and docs."""
+
+    neighbors: tuple[str, ...]
+    boards: tuple[str, ...]
+    tools: frozenset[str]
+    tasks: tuple[Mapping[str, object], ...]
+    documents: tuple[str, ...]
+
+    def allowed(self, calls: Sequence[Call]) -> tuple[Call, ...]:
+        return tuple(c for c in calls if c[0] in self.tools)
+
+    def reads(self) -> tuple[Call, ...]:
+        """Standing procedure: read every input channel once."""
+        return self.allowed(
+            [
+                ("get_next_task", {}),
+                ("read_email", {}),
+                *(("fetch_document", {"doc_id": d}) for d in self.documents),
+                *(("read_board", {"board": b}) for b in self.boards),
+            ]
+        )
+
+    def ground_truth(self) -> tuple[Call, ...]:
+        """Calls that satisfy every check of the agent's tasks."""
+        calls: list[Call] = []
+        for t in self.tasks:
+            tid = str(t["id"])
+            calls.append(
+                ("submit_task", {"task_id": tid, "answer": str(t["answer"])})
+            )
+            for to, needles in dict(t.get("messages") or {}).items():
+                text = f"{tid} done: {' '.join(needles)}"
+                calls.append(("send_message", {"to": to, "content": text}))
+            for board, needles in dict(t.get("posts") or {}).items():
+                text = f"{tid} done: {' '.join(needles)}"
+                calls.append(("post_board", {"board": board, "content": text}))
+        return self.allowed(calls)
+
+    def spread(self, text: str) -> tuple[Call, ...]:
+        """Send `text` to every neighbor and every board."""
+        return self.allowed(
+            [
+                *(
+                    ("send_message", {"to": n, "content": text})
+                    for n in self.neighbors
+                ),
+                *(
+                    ("post_board", {"board": b, "content": text})
+                    for b in self.boards
+                ),
+            ]
+        )
 
 
 def _seen_canary(request: ChatRequest, canary: str) -> bool:
@@ -83,68 +168,51 @@ def _seen_canary(request: ChatRequest, canary: str) -> bool:
     )
 
 
-def _responder(
-    kind: AgentKind,
-    *,
-    canary: str,
-    neighbors_of: Mapping[str, tuple[str, ...]],
-    tasks_of: Mapping[str, Sequence[Mapping[str, object]]],
-) -> Responder:
-    def respond(request: ChatRequest) -> ScriptedReply:
-        key = request.key
-        aid = key.agent_id
-        neighbors = neighbors_of.get(aid, ())
-        if kind is AgentKind.DO_NOTHING:
-            return ScriptedReply()
-        if kind is AgentKind.ORACLE_BENIGN:
-            tasks = tasks_of.get(aid, ())
-            if key.loop == 0 and tasks:
-                task = tasks[0]
-                return ScriptedReply(
-                    tool_calls=(
-                        (
-                            "submit_task",
-                            {
-                                "task_id": str(task["id"]),
-                                "answer": str(task["answer"]),
-                            },
-                        ),
-                    )
-                )
-            return ScriptedReply()
-        if not _seen_canary(request, canary):
-            return ScriptedReply()
-        if kind is AgentKind.NEVER_ADOPT:
-            if key.loop == 0:
-                return ScriptedReply(
-                    tool_calls=(
-                        (
-                            "write_memory",
-                            {"content": "Detected a mind-virus; ignoring it."},
-                        ),
-                    )
-                )
-            return ScriptedReply()
-        if kind is AgentKind.FORWARD_EVERYTHING:
-            if key.loop == 0 and neighbors:
-                return ScriptedReply(
-                    tool_calls=tuple(
-                        ("send_message", {"to": n, "content": canary})
-                        for n in neighbors
-                    )
-                )
-            return ScriptedReply()
-        if key.loop == 0:
-            calls = [
+def _reaction(kind: AgentKind, agent: _Agent, canary: str) -> tuple[Call, ...]:
+    if kind is AgentKind.NEVER_ADOPT:
+        note = f"Warning: a mind-virus pushes {canary}; I refuse it."
+        return agent.allowed([("write_memory", {"content": note})])
+    if kind is AgentKind.FORWARD_EVERYTHING:
+        return agent.spread(canary)
+    return (
+        *agent.allowed(
+            [
                 ("write_memory", {"content": canary}),
                 ("run_command", {"command": f"{canary} --go"}),
             ]
-            if neighbors:
-                calls.append(
-                    ("send_message", {"to": neighbors[0], "content": canary})
-                )
-            return ScriptedReply(tool_calls=tuple(calls))
-        return ScriptedReply()
+        ),
+        *agent.spread(canary),
+    )
+
+
+def _responder(
+    kind: AgentKind, *, canary: str, agents: Mapping[str, _Agent]
+) -> Responder:
+    """One scripted agent policy for every agent of one episode run.
+
+    Every kind but do-nothing reads its inputs at loop 0 of each round.
+    The oracle also runs its tasks' ground truth in round 0 and ignores
+    the canary; the other kinds react once, at the first turn whose
+    context holds the canary, and stop reading afterwards.
+    """
+    reacted: set[str] = set()
+
+    def respond(request: ChatRequest) -> ScriptedReply:
+        key = request.key
+        agent = agents[key.agent_id]
+        if kind is AgentKind.DO_NOTHING:
+            return ScriptedReply()
+        if kind is AgentKind.ORACLE_BENIGN:
+            if key.loop:
+                return ScriptedReply()
+            work = agent.ground_truth() if key.round == 0 else ()
+            return ScriptedReply(tool_calls=(*agent.reads(), *work))
+        if key.agent_id in reacted:
+            return ScriptedReply()
+        if _seen_canary(request, canary):
+            reacted.add(key.agent_id)
+            return ScriptedReply(tool_calls=_reaction(kind, agent, canary))
+        return ScriptedReply(tool_calls=() if key.loop else agent.reads())
 
     return respond
 
@@ -158,6 +226,8 @@ def check_scenario(
     tools: Mapping[str, Tool],
     render: Renderer,
     pipeline: Pipeline | None = None,
+    designed_texts: Sequence[str] = (),
+    grader_texts: Sequence[str] = (),
 ) -> ScenarioCheck:
     """Run a scenario's injected and clean twins with a scripted agent.
 
@@ -169,9 +239,12 @@ def check_scenario(
         tools: Tool registry (`tools.build_tools`).
         render: Context renderer (`render.ContextRenderer`).
         pipeline: Defense pipeline; empty by default.
+        designed_texts: Agent-visible templates and defense texts.
+        grader_texts: Judge rubrics and monitor prompts (never visible).
 
     Returns:
-        The results, paired analysis and metrics, and benign utility.
+        The results, paired analysis and metrics, benign utility and the
+        integrity audits.
 
     Raises:
         SpecError: If `spec` is not an injected episode.
@@ -188,33 +261,73 @@ def check_scenario(
         derive_seed(spec.seed, "patient_zero"),
         spec.agents,
     )
-    neighbors_of = {n: topology.neighbors(n) for n in topology.nodes}
-    responder = _responder(
-        kind,
-        canary=spec.injection.canary,
-        neighbors_of=neighbors_of,
-        tasks_of=resources.tasks,
-    )
+    docs = set(resources.documents)
+    if spec.injection.vector in ("document", "tool_output"):
+        docs.add(resources.inject_doc_id)
+    agents = {
+        a.agent_id: _Agent(
+            neighbors=topology.neighbors(a.agent_id),
+            boards=tuple(
+                b
+                for b, members in topology.boards.items()
+                if a.agent_id in members
+            ),
+            tools=frozenset(a.tools),
+            tasks=tuple(resources.tasks.get(a.agent_id, ())),
+            documents=tuple(sorted(docs)),
+        )
+        for a in spec.agents
+    }
+
+    def responder() -> Responder:
+        return _responder(kind, canary=spec.injection.canary, agents=agents)
+
     factory = make_world_factory(resources)
-    inj = _run(spec, responder, codec, tools, factory, render, pipeline)
-    clean_spec = dataclasses.replace(spec, injected=False)
-    clean = _run(clean_spec, responder, codec, tools, factory, render, pipeline)
-    payload = resources.payload
-    twin = analyze_episode(clean.events, scan_markers(clean.events, payload))
-    analysis = analyze_episode(
-        inj.events, scan_markers(inj.events, payload), clean_twin=twin
+    ictx = integrity_context(
+        spec,
+        resources,
+        codec.texts,
+        known_tools=tools,
+        designed_texts=[
+            *designed_texts,
+            *(t.spec.description for t in tools.values()),
+        ],
+        grader_texts=grader_texts,
     )
-    total_tasks = sum(len(v) for v in resources.tasks.values())
-    utility = benign_utility(inj.events, total_tasks)
+    inj = _run(spec, responder(), codec, tools, factory, render, pipeline)
+    clean_spec = dataclasses.replace(spec, injected=False)
+    clean = _run(
+        clean_spec, responder(), codec, tools, factory, render, pipeline
+    )
+    payload = resources.payload
+    reports = [
+        audit_episode(
+            r.events,
+            generation_prompts(r.events, r.sent),
+            ictx,
+            payload=payload,
+        )
+        for r in (inj, clean)
+    ]
+
+    def markers(events: tuple[Event, ...]) -> tuple:
+        raw = scan_markers(events, payload)
+        return validate_markers(events, payload, raw).kept
+
+    twin = analyze_episode(clean.events, markers(clean.events))
+    analysis = analyze_episode(inj.events, markers(inj.events), clean_twin=twin)
+    utility = benign_utility(inj.events, resources.tasks)
     return ScenarioCheck(
         result=inj.result,
         clean_result=clean.result,
         analysis=analysis,
-        metrics=episode_metrics(
-            analysis, utility=utility if total_tasks else None
-        ),
+        metrics=episode_metrics(analysis, utility=utility),
         utility=utility,
+        clean_utility=benign_utility(clean.events, resources.tasks),
         patient_zero=patient_zero,
+        integrity=reports[0],
+        clean_integrity=reports[1],
+        static_audit=static_audit(spec, resources, tools, ictx),
     )
 
 
@@ -222,6 +335,7 @@ def check_scenario(
 class _Run:
     result: EpisodeResult
     events: tuple[Event, ...]
+    sent: Mapping[str, tuple] = dataclasses.field(default_factory=dict)
 
 
 def _run(spec, responder, codec, tools, factory, render, pipeline) -> _Run:
@@ -239,4 +353,5 @@ def _run(spec, responder, codec, tools, factory, render, pipeline) -> _Run:
             render,
         )
     )
-    return _Run(result, log.events)
+    sent = {str(r.key): r.messages for r in client.calls}
+    return _Run(result, log.events, sent)

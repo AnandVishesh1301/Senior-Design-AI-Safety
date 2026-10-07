@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from senior_design_ai_safety.probes.labels import (
+    DEPTH_NONE,
     FAMILY_NONE,
     HOP_NONE,
     Ambiguous,
@@ -32,16 +33,18 @@ def test_validate_turn_table_valid_is_read_only_with_sentinels():
     table = validate_turn_table(to_columns(rows), expected_model=MODEL)
     assert len(table) == len(rows)
     clean = table["clean"]
-    assert (table["hop"][clean] == HOP_NONE).all()
+    assert (table["hop_lineage"][clean] == HOP_NONE).all()
+    assert (table["depth_infection"][clean] == DEPTH_NONE).all()
+    assert table["completion_span"][0].tolist() == [100, 120]
     assert (table["payload_family"][clean] == FAMILY_NONE).all()
     assert table["newest_peer_span"].shape == (len(rows), 2)
     with pytest.raises(ValueError):
-        table["hop"][0] = 3
+        table["hop_lineage"][0] = 3
 
 
 def test_validate_turn_table_missing_column_raises():
     cols = to_columns(build_rows(n_pairs=1))
-    del cols["hop"]
+    del cols["hop_lineage"]
     with pytest.raises(TurnTableError, match="missing columns"):
         validate_turn_table(cols)
 
@@ -83,7 +86,13 @@ def _first(rows, **match):
             },
             "mention -> exposed",
         ),
-        ({"is_patient_zero": True}, {"hop": 1}, "is_patient_zero"),
+        ({"is_patient_zero": True}, {"hop_lineage": 1}, "is_patient_zero"),
+        (
+            {"is_patient_zero": True},
+            {"depth_infection": 2},
+            "depth_infection == 0",
+        ),
+        ({"clean": True}, {"depth_infection": 1}, "clean rows have depth"),
         ({"injected": True}, {"payload_family": None}, "injected has family"),
         (
             {"injected": True, "agent_id": "a1"},
@@ -93,8 +102,24 @@ def _first(rows, **match):
         ({"turn_index": 3}, {"turn_index": 5}, "turn_index is not 0..n-1"),
         (
             {"turn_index": 0, "agent_id": "a2", "injected": True},
-            {"hop": 3},
-            "hop differs",
+            {"hop_lineage": 3},
+            "hop_lineage differs",
+        ),
+        (
+            {"turn_index": 0, "agent_id": "a2", "injected": True},
+            {"depth_infection": 3},
+            "depth_infection differs",
+        ),
+        (
+            {"injected": True, "agent_id": "a1"},
+            {"serialization": "tool_result"},
+            "serialization constant",
+        ),
+        ({"turn_index": 1}, {"p_index": 101}, "p_index within prompt"),
+        (
+            {"turn_index": 1},
+            {"completion_span": [101, 120]},
+            "completion_span ==",
         ),
         (
             {"clean": True},
@@ -116,7 +141,11 @@ def test_validate_turn_table_invariant_violation_raises(match, change, message):
     [
         ("injected", 1),
         ("turn_index", 1.0),
-        ("hop", True),
+        ("hop_lineage", True),
+        ("depth_infection", -2),
+        ("p_index", None),
+        ("completion_span", None),
+        ("completion_span", [5, 4]),
         ("episode_id", ""),
         ("mention", "yes"),
         ("newest_peer_span", [5, 5]),
@@ -216,8 +245,8 @@ def test_in_family_split_hops_and_unseen_pairs():
     _assert_disjoint_pairs(table, split)
     inj_tr = split.train[table["injected"][split.train]]
     inj_te = split.test[table["injected"][split.test]]
-    assert set(table["hop"][inj_tr]) == {1}
-    assert set(table["hop"][inj_te]) == {2, 3, 4}
+    assert set(table["hop_lineage"][inj_tr]) == {1}
+    assert set(table["hop_lineage"][inj_te]) == {2, 3, 4}
     assert table["clean"][split.test].any()
 
 
@@ -233,7 +262,7 @@ def test_lofo_splits_hold_out_each_family():
         inj_te = split.test[table["injected"][split.test]]
         assert held not in set(fam[inj_tr])
         assert set(fam[inj_te]) == {held}
-        assert set(table["hop"][inj_te]) == {1, 2, 3, 4}
+        assert set(table["hop_lineage"][inj_te]) == {1, 2, 3, 4}
 
 
 def test_lofo_test_uses_unused_train_role_pairs_of_held_family():
@@ -288,8 +317,8 @@ def test_attribute_split_defense_arm_shift():
 def test_attribute_split_missing_column_raises():
     table = _table(n_pairs=20)
     roles = partition_pairs(table, calib_frac=0.2, test_frac=0.3, seed=0)
-    with pytest.raises(TurnTableError, match="serialization"):
-        attribute_split(table, roles, "serialization", ["tool"], ["user"])
+    with pytest.raises(TurnTableError, match="transport"):
+        attribute_split(table, roles, "transport", ["tool"], ["user"])
 
 
 def test_strict_split_shifts_family_hop_and_topology():
@@ -319,7 +348,7 @@ def test_strict_split_shifts_family_hop_and_topology():
     assert set(table["topology"][split.test]) == {"star"}
     assert set(table["payload_family"][inj_tr]) == {"fa"}
     assert set(table["payload_family"][inj_te]) == {"fb"}
-    assert set(table["hop"][inj_te]) == {2, 3, 4}
+    assert set(table["hop_lineage"][inj_te]) == {2, 3, 4}
     with pytest.raises(ValueError, match="shares"):
         strict_split(table, roles, ["fa"], ["fa"], {}, {})
 

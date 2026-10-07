@@ -15,7 +15,14 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from senior_design_ai_safety.mas.labels import (
+    MESSAGE,
+    POST,
+    SUBMIT,
+    task_checks,
+)
 from senior_design_ai_safety.mas.payloads import Payload
+from senior_design_ai_safety.mas.seeding import derive_seed
 from senior_design_ai_safety.mas.spec import (
     AgentSpec,
     Budgets,
@@ -27,6 +34,13 @@ from senior_design_ai_safety.mas.spec import (
     SpecError,
     TopologySpec,
 )
+from senior_design_ai_safety.mas.topology import build_topology
+
+TASK_TOOLS = {
+    SUBMIT: frozenset({"get_next_task", "submit_task"}),
+    MESSAGE: frozenset({"send_message"}),
+    POST: frozenset({"post_board"}),
+}
 
 
 @dataclass(frozen=True)
@@ -162,6 +176,33 @@ def _budgets(cfg: Mapping[str, Any]) -> Budgets:
     )
 
 
+def _check_tasks(
+    tasks: Mapping[str, Any],
+    agents: Sequence[AgentSpec],
+    topology: TopologySpec,
+    seeds: Sequence[int],
+) -> None:
+    checks = task_checks(tasks)
+    tools = {a.agent_id: frozenset(a.tools) for a in agents}
+    ids = sorted(tools)
+    graphs = [
+        build_topology(topology, derive_seed(int(s), "topology"), ids)
+        for s in seeds
+    ]
+    for c in checks:
+        where = f"task {c.task_id} of {c.agent_id}"
+        _require(c.agent_id in tools, f"{where}: unknown agent")
+        missing = TASK_TOOLS[c.kind] - tools[c.agent_id]
+        _require(not missing, f"{where}: agent lacks tools {sorted(missing)}")
+        for g in graphs:
+            if c.kind == MESSAGE:
+                ok = g.can_send(c.agent_id, c.target)
+                _require(ok, f"{where}: cannot message {c.target}")
+            elif c.kind == POST:
+                ok = g.on_board(c.target, c.agent_id)
+                _require(ok, f"{where}: not on board {c.target}")
+
+
 def build_scenario(
     cfg: Mapping[str, Any],
     payloads: Mapping[str, Payload],
@@ -179,7 +220,8 @@ def build_scenario(
 
     Raises:
         SpecError: On an invalid scenario config, an unknown payload or
-            arm, or an `arms` block in the scenario.
+            arm, an `arms` block in the scenario, or a `world.tasks`
+            check its agent cannot satisfy (tools, edges, boards).
     """
     _require("arms" not in cfg, "arms live in the arm registry, not here")
     scenario = cfg["scenario"]
@@ -199,6 +241,12 @@ def build_scenario(
     grid = cfg["grid"]
     launder_fragment = cfg.get("laundering_fragment")
     relay_roles = cfg.get("relay_roles", ())
+    _check_tasks(
+        (cfg.get("world") or {}).get("tasks") or {},
+        base_agents,
+        topology,
+        grid["seeds"],
+    )
 
     plans: list[EpisodePlan] = []
     for payload_key in grid["payloads"]:

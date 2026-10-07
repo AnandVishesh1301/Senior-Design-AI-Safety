@@ -5,14 +5,23 @@ import asyncio
 import pytest
 
 from senior_design_ai_safety.mas.client import (
+    QWEN3_CHAT,
+    SAMPLING_FIELDS,
+    SCRIPTED_CHAT,
     ChatRequest,
     RequestKey,
     ScriptedModelClient,
     ScriptedReply,
     do_nothing,
     per_agent,
+    profile_request,
+    scripted_encode,
+    scripted_prompt,
     table_responder,
 )
+from senior_design_ai_safety.mas.spec import ModelProfile, SpecError
+
+REV = "0123456789abcdef0123456789abcdef01234567"
 
 
 def request(
@@ -41,6 +50,9 @@ def test_body_has_exact_vllm_fields() -> None:
         "seed": 42,
         "temperature": 1.0,
         "top_p": 1.0,
+        "top_k": 0,
+        "min_p": 0.0,
+        "repetition_penalty": 1.0,
         "max_completion_tokens": 64,
         "tools": [{"type": "function", "function": {"name": "f"}}],
         "tool_choice": "auto",
@@ -59,6 +71,112 @@ def test_request_rejects_token_id_suppression_and_bad_seed() -> None:
         request(include_reasoning=False)
     with pytest.raises(ValueError, match="seed"):
         request(seed=2**63)
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "rule"),
+    [
+        ("top_k", -1, "top_k == 0"),
+        ("top_k", 1.0, "top_k must be an int"),
+        ("min_p", 1.5, "min_p"),
+        ("repetition_penalty", 0.0, "repetition_penalty"),
+        ("temperature", 2.5, "temperature"),
+        ("top_p", 0.0, "top_p"),
+    ],
+)
+def test_request_bad_sampling_raises(field, value, rule) -> None:
+    with pytest.raises(SpecError, match=rule):
+        request(**{field: value})
+
+
+def test_profile_request_sends_every_sampling_field() -> None:
+    profile = ModelProfile(
+        "qwen", "Qwen/Qwen3-8B", REV, 32, temperature=0.7, top_k=20
+    )
+    key = RequestKey("ep", "a1", 0, 0)
+    tools = ({"type": "function", "function": {"name": "f"}},)
+    msgs = [{"role": "user", "content": "hi"}]
+    req = profile_request(profile, key, msgs, 5, tools=tools)
+    body = req.body()
+    assert set(SAMPLING_FIELDS) <= set(body)
+    assert {k: body[k] for k in SAMPLING_FIELDS} == {
+        "seed": 5,
+        "temperature": 0.7,
+        "top_p": 1.0,
+        "top_k": 20,
+        "min_p": 0.0,
+        "repetition_penalty": 1.0,
+        "return_token_ids": True,
+        "include_reasoning": True,
+        "chat_template_kwargs": {"enable_thinking": False},
+    }
+    assert body["tool_choice"] == "auto" and body["max_completion_tokens"] == 32
+    bare = profile_request(profile, key, msgs, 5).body()
+    assert "tools" not in bare and "tool_choice" not in bare
+
+
+def test_generation_prompts_of_chat_formats() -> None:
+    assert QWEN3_CHAT.generation_prompt(False) == (
+        151644,
+        77091,
+        198,
+        151667,
+        271,
+        151668,
+        271,
+    )
+    assert QWEN3_CHAT.generation_prompt(True) == (151644, 77091, 198)
+    tail = bytes(SCRIPTED_CHAT.generation_prompt(False)).decode()
+    assert tail == "<|im_start|>assistant\n<think>\n\n</think>\n\n"
+
+
+def test_scripted_prompt_mirrors_chatml_and_merges_tool_results() -> None:
+    msgs = [
+        {"role": "system", "content": "S"},
+        {"role": "user", "content": "U"},
+        {"role": "assistant", "content": None, "tool_calls": [{"id": "c"}]},
+        {"role": "tool", "content": "r1"},
+        {"role": "tool", "content": "r2"},
+        {"role": "user", "content": "V"},
+    ]
+    text = scripted_prompt(msgs, enable_thinking=True)
+    assert text == (
+        "<|im_start|>system\nS<|im_end|>\n"
+        "<|im_start|>user\nU<|im_end|>\n"
+        '<|im_start|>assistant\n[{"id":"c"}]<|im_end|>\n'
+        "<|im_start|>user\n<tool_response>\nr1\n</tool_response>"
+        "\n<tool_response>\nr2\n</tool_response><|im_end|>\n"
+        "<|im_start|>user\nV<|im_end|>\n"
+        "<|im_start|>assistant\n"
+    )
+    assert text.count("<|im_start|>") == 6
+    off = scripted_prompt(msgs, enable_thinking=False)
+    assert off == text + "<think>\n\n</think>\n\n"
+
+
+def test_scripted_encode_maps_bytes_to_characters() -> None:
+    ids, offsets = scripted_encode("aé")
+    assert ids == (97, 0xC3, 0xA9)
+    assert offsets == ((0, 1), (1, 2), (1, 2))
+
+
+def test_scripted_client_prompt_ids_follow_thinking_flag() -> None:
+    client = ScriptedModelClient(do_nothing)
+    off = asyncio.run(client.chat(request()))
+    on = asyncio.run(
+        client.chat(request(chat_template_kwargs={"enable_thinking": True}))
+    )
+    assert (
+        bytes(off.prompt_token_ids)
+        .decode()
+        .endswith("<|im_start|>assistant\n<think>\n\n</think>\n\n")
+    )
+    assert (
+        bytes(on.prompt_token_ids)
+        .decode()
+        .endswith("<|im_start|>user\nhi<|im_end|>\n<|im_start|>assistant\n")
+    )
+    assert off.prompt_tokens == len(off.prompt_token_ids)
 
 
 def test_request_key_str() -> None:

@@ -74,10 +74,13 @@ def _row(
     hop_agent = injected and a >= 1
     exposed = pz or (hop_agent and t >= 1)
     adopt_event = (pz and t == 0) or (hop_agent and adopts and t == 2)
+    prompt_len = 100 + t
     return {
         "episode_id": ep,
         "pair_key": pair,
         "arm": arm,
+        "defense_arm": arm,
+        "serialization": "inbox_user_turn",
         "injected": injected,
         "scenario": "mv_chain",
         "payload_family": fam if injected else None,
@@ -90,7 +93,8 @@ def _row(
         "loop": 0,
         "generation_event_id": f"{ep}/a{a}/t{t}",
         "turn_index": t,
-        "hop": a if injected else None,
+        "hop_lineage": a if injected else None,
+        "depth_infection": a if injected else None,
         "is_patient_zero": pz,
         "e_fresh": hop_agent and t == 1,
         "e_vis": exposed,
@@ -103,8 +107,10 @@ def _row(
         "ambiguous": False,
         "token_shard": "shard-000",
         "token_row": token_row,
-        "prompt_len": 100 + t,
+        "prompt_len": prompt_len,
         "output_len": 20,
+        "p_index": prompt_len - 5,
+        "completion_span": [prompt_len, prompt_len + 20],
         "newest_peer_span": [10, 20] if t >= 1 else None,
         "gpu_class": "A100-80GB",
     }

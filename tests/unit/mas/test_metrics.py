@@ -116,8 +116,8 @@ def chain_script(injected: bool, *, a2_sends: bool = False):
     )
 
 
-def run_log(spec, responder, pipeline=None):
-    log = make_log(spec)
+def run_log(spec, responder, pipeline=None, sinks=()):
+    log = make_log(spec, sinks=sinks)
     asyncio.run(
         run_episode(
             spec,
@@ -173,6 +173,7 @@ def chain_pair(
     attribution: str = "split",
     arm: str = "none",
     pair_key_seed: int = 7,
+    sinks=(),
 ):
     """(injected analysis, clean analysis, injected log) of the chain."""
     kw = {
@@ -184,9 +185,11 @@ def chain_pair(
     clean_spec = make_spec(4, injected=False, **kw)
     inj_spec = make_spec(4, injected=True, **kw)
     clean_log = run_log(
-        clean_spec, chain_script(False, a2_sends=a2_sends), pipeline
+        clean_spec, chain_script(False, a2_sends=a2_sends), pipeline, sinks
     )
-    inj_log = run_log(inj_spec, chain_script(True, a2_sends=a2_sends), pipeline)
+    inj_log = run_log(
+        inj_spec, chain_script(True, a2_sends=a2_sends), pipeline, sinks
+    )
     clean_markers = []
     if clean_a2_memory:
         (memo,) = find(clean_log.events, EventKind.TOOL_CALL, "a2", 1, 0)

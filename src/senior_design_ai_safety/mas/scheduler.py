@@ -36,6 +36,7 @@ from senior_design_ai_safety.mas.client import (
     ModelClient,
     RequestKey,
     XargsBuilder,
+    profile_request,
 )
 from senior_design_ai_safety.mas.codec import (
     Action,
@@ -48,6 +49,7 @@ from senior_design_ai_safety.mas.events import (
     REQ_MODEL,
     REQ_SEED,
     REQ_TEMPERATURE,
+    REQ_TOP_K,
     REQ_TOP_P,
     RESP_FINISH,
     RESP_ID,
@@ -78,6 +80,7 @@ EFFECT_EVENT_KINDS = (
     EventKind.BOARD_READ,
 )
 DENIED_EFFECT = "authority_denied"
+PEER_BLOCKS_KEY = "peer_blocks"
 
 
 @dataclass(frozen=True)
@@ -216,11 +219,14 @@ class HistoryItem:
     Attributes:
         round: Round the message was added in (truncation drops whole
             rounds); None if unknown.
+        text_span: [start, end) of the delivered text in the content of
+            a one-delivery peer block; None otherwise.
     """
 
     event_ids: tuple[str, ...]
     message: Mapping[str, Any]
     round: int | None = None
+    text_span: tuple[int, int] | None = None
 
 
 @dataclass(frozen=True)
@@ -246,6 +252,22 @@ class RenderInput:
 
 
 @dataclass(frozen=True)
+class PeerBlock:
+    """Where one delivered text sits in a rendered prompt.
+
+    Attributes:
+        message_index: Index into `Rendered.messages`.
+        event_id: The `deliver` event.
+        char_span: [start, end) of the delivered text in the message's
+            content.
+    """
+
+    message_index: int
+    event_id: str
+    char_span: tuple[int, int]
+
+
+@dataclass(frozen=True)
 class Rendered:
     """A rendered prompt.
 
@@ -255,12 +277,15 @@ class Rendered:
         appended: Items to persist in the transcript (this round's inbox
             and prompts).
         dropped_event_ids: Transcript events left out by truncation.
+        peer_blocks: Delivered peer texts in `messages`; logged with each
+            generation as `peer_blocks` for token-span location.
     """
 
     messages: tuple[Mapping[str, Any], ...]
     context_event_ids: tuple[str, ...]
     appended: tuple[HistoryItem, ...] = ()
     dropped_event_ids: tuple[str, ...] = ()
+    peer_blocks: tuple[PeerBlock, ...] = ()
 
 
 Renderer = Callable[[RenderInput], Rendered]
@@ -358,6 +383,7 @@ class _Turn:
     round: int
     messages: list[Mapping[str, Any]]
     ctx: list[str]
+    peer_blocks: tuple[PeerBlock, ...] = ()
 
 
 async def run_episode(
@@ -676,13 +702,33 @@ class _EpisodeRun:
             )
             if self.spec.budgets.truncation == "error":
                 raise _EpisodeStop("limit", f"context: {aid}")
+        self._check_peer_blocks(rendered)
         self.transcripts[aid].extend(rendered.appended)
         return _Turn(
             agent,
             t,
             list(rendered.messages),
             list(rendered.context_event_ids),
+            rendered.peer_blocks,
         )
+
+    def _check_peer_blocks(self, rendered: Rendered) -> None:
+        for b in rendered.peer_blocks:
+            start, end = b.char_span
+            n = len(rendered.messages)
+            content = (
+                rendered.messages[b.message_index].get("content")
+                if 0 <= b.message_index < n
+                else None
+            )
+            ok = (
+                isinstance(content, str)
+                and b.event_id in rendered.context_event_ids
+                and content[start:end] == self.log.get(b.event_id).text
+                and 0 <= start <= end <= len(content)
+            )
+            if not ok:
+                raise SpecError(f"renderer peer block {b} does not match")
 
     def _specs(self, agent: AgentSpec) -> tuple[ToolSpec, ...]:
         return tuple(self.tools[name].spec for name in agent.tools)
@@ -702,19 +748,13 @@ class _EpisodeRun:
             if clash:
                 raise SpecError(f"xargs builder overrides {sorted(clash)}")
             xargs |= extra
-        tools = self.codec.tools_param(self._specs(agent))
         budgets = self.spec.budgets
-        return ChatRequest(
-            key=key,
-            model=profile.model,
-            messages=tuple(turn.messages),
-            seed=seed,
-            temperature=profile.temperature,
-            top_p=profile.top_p,
-            max_tokens=profile.max_tokens,
-            tools=tools,
-            tool_choice="auto" if tools else None,
-            chat_template_kwargs={"enable_thinking": profile.enable_thinking},
+        return profile_request(
+            profile,
+            key,
+            turn.messages,
+            seed,
+            tools=self.codec.tools_param(self._specs(agent)),
             vllm_xargs=xargs,
             timeout_s=budgets.request_timeout_s,
             max_attempts=budgets.max_request_attempts,
@@ -760,6 +800,10 @@ class _EpisodeRun:
                 "reasoning": res.reasoning,
                 "raw_text": res.raw_text if res.raw_text != res.text else None,
                 "tool_loop_cap_hit": bool(parsed.actions) and last,
+                PEER_BLOCKS_KEY: [
+                    [b.message_index, b.event_id, *b.char_span]
+                    for b in turn.peer_blocks
+                ],
             },
         )
         self.last_gen[aid] = (gen.event_id, frozenset(turn.ctx))
@@ -972,7 +1016,10 @@ def _request_struct(req: ChatRequest, model_ref: str) -> dict[str, Any]:
         REQ_SEED: req.seed,
         REQ_TEMPERATURE: req.temperature,
         REQ_TOP_P: req.top_p,
+        REQ_TOP_K: req.top_k,
         REQ_MAX_TOKENS: req.max_tokens,
+        "mas.request.min_p": req.min_p,
+        "mas.request.repetition_penalty": req.repetition_penalty,
         "mas.request.key": str(req.key),
         "mas.vllm_xargs": dict(req.vllm_xargs),
         "mas.chat_template_kwargs": dict(req.chat_template_kwargs),

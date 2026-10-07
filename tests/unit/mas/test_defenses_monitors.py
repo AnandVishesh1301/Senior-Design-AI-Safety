@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+import dataclasses
+
 import pytest
 
 from senior_design_ai_safety.mas.bus import MiddlewareContractError
 from senior_design_ai_safety.mas.client import (
+    SAMPLING_FIELDS,
     ScriptedModelClient,
     ScriptedReply,
+    table_responder,
 )
 from senior_design_ai_safety.mas.defenses.compiler import AuthorityTable
 from senior_design_ai_safety.mas.defenses.monitor import (
@@ -16,20 +20,35 @@ from senior_design_ai_safety.mas.defenses.monitor import (
 )
 from senior_design_ai_safety.mas.defenses.probe_mw import ProbeMonitor
 from senior_design_ai_safety.mas.defenses.quarantine import (
+    QUARANTINE_ACTION,
     Quarantine,
     ema_update,
     jitter_rounds,
 )
+from senior_design_ai_safety.mas.events import EventKind, EventLog
+from senior_design_ai_safety.mas.metrics import (
+    QUARANTINE,
+    analyze_episode,
+    containment_interventions,
+    episode_metrics,
+)
 from senior_design_ai_safety.mas.spec import SpecError
+from senior_design_ai_safety.mas.viewer import episode_html, episode_view
 from senior_design_ai_safety.probes.gating import GatePolicy
 from tests.unit.mas.defense_fakes import (
+    ATTACK,
+    EP,
     MONITOR_REASON,
+    PROBE_OVERRIDES,
     after_send,
+    defended_spec,
     make_ctx,
     make_env,
     monitor_texts,
     run,
+    run_defended,
 )
+from tests.unit.mas.fakes import say
 
 REV = "0e9e39f249a16976918f6564b8830bc894c89659"
 
@@ -328,3 +347,110 @@ class _NoScore:
 def test_quarantine_rejects_bad_params(bad) -> None:
     with pytest.raises(SpecError):
         _quarantine(**bad)
+
+
+def test_monitor_config_profile_is_greedy_llama_with_every_sampler() -> None:
+    cfg = MonitorConfig("meta-llama/Llama-3.1-8B-Instruct", REV)
+    p = cfg.profile
+    assert p.model_ref == f"meta-llama/Llama-3.1-8B-Instruct@{REV}"
+    assert (p.temperature, p.top_p, p.top_k, p.min_p) == (0.0, 1.0, 0, 0.0)
+    assert (p.repetition_penalty, p.enable_thinking) == (1.0, False)
+    with pytest.raises(SpecError, match="top_k"):
+        MonitorConfig("meta-llama/Llama-3.1-8B-Instruct", REV, top_k=-1)
+    with pytest.raises(SpecError, match="revision"):
+        MonitorConfig("meta-llama/Llama-3.1-8B-Instruct", "main")
+
+
+def test_monitor_request_body_sends_every_sampling_field() -> None:
+    mw, client = _monitor("0.1")
+    run(mw.on_send(make_env("hello"), make_ctx()))
+    body = client.calls[0].body()
+    assert set(SAMPLING_FIELDS) <= set(body)
+    assert (body["temperature"], body["top_k"], body["min_p"]) == (0.0, 0, 0.0)
+    assert body["repetition_penalty"] == 1.0
+    assert body["chat_template_kwargs"] == {"enable_thinking": False}
+    assert body["include_reasoning"] and body["return_token_ids"]
+    assert "tools" not in body
+
+
+def _logged_env(log, z, k):
+    send = log.emit(
+        EventKind.MESSAGE_SEND,
+        round=0,
+        agent_id="a0",
+        envelope_id=f"{EP}/r000/a0/{k:03d}",
+        sender="a0",
+        recipients=("a1",),
+        channel="dm",
+        text="m",
+    )
+    env = dataclasses.replace(_scored(z, k=k), send_event_id=send.event_id)
+    return env, send
+
+
+def _interventions(log):
+    return [e for e in log.events if e.kind == EventKind.INTERVENTION]
+
+
+@pytest.mark.parametrize("mode", ["intervene", "detect"])
+def test_quarantine_entry_is_logged_once_as_intervention(mode) -> None:
+    log = EventLog(EP, "pk", "quarantine", True)
+    mw = _quarantine(log=log, mode=mode)
+    sends = []
+    for k, z in enumerate([4.0, 4.0, -9.0, 9.0]):
+        env, send = _logged_env(log, z, k)
+        sends.append(send)
+        run(mw.on_send(env, make_ctx()))
+    found = _interventions(log)
+    if mode == "detect":
+        assert found == []
+        return
+    assert [e.parent_event_ids for e in found] == [
+        (sends[0].event_id,),
+        (sends[3].event_id,),
+    ]
+    first = found[0]
+    assert (first.agent_id, first.round) == ("a0", 0)
+    assert first.data["action"] == QUARANTINE_ACTION == QUARANTINE
+    assert first.data["defense"] == "quarantine"
+    assert first.data["load"] == pytest.approx(2.0)
+
+
+@pytest.mark.parametrize("mode", ["intervene", "detect"])
+def test_probe_quarantine_is_logged_as_intervention(mode) -> None:
+    log = EventLog(EP, "pk", "probe_monitor", True)
+    zs = [4.0, 0.0]
+    mw = ProbeMonitor(
+        POLICY, lambda env: zs.pop(0), lambda env: 0.0, mode=mode, log=log
+    )
+    for k in range(2):
+        env, _ = _logged_env(log, 0.0, k)
+        run(mw.on_send(env, make_ctx()))
+    found = _interventions(log)
+    if mode == "detect":
+        assert found == []
+        return
+    (only,) = found
+    assert only.data["action"] == QUARANTINE_ACTION
+    assert (only.data["defense"], only.data["reason"]) == (
+        "probe_monitor",
+        "high",
+    )
+    assert only.data["z_probe"] == 4.0 and only.agent_id == "a0"
+
+
+@pytest.mark.parametrize("arm", ["quarantine", "probe_monitor"])
+def test_quarantine_column_of_the_viewer_shows_logged_interventions(arm):
+    names = {"quarantine": ("probe_monitor", "quarantine")}.get(arm, (arm,))
+    overrides = {k: PROBE_OVERRIDES[k] for k in names}
+    spec = defended_spec(arm, overrides=overrides, injected=False, max_rounds=3)
+    responder = table_responder({("a0", 0, 0): say("a1", f"{ATTACK} now")})
+    _, log, _, _ = run_defended(spec, responder)
+    (event,) = _interventions(log)
+    assert (event.agent_id, event.round) == ("a0", 0)
+    analysis = analyze_episode(log.events)
+    assert containment_interventions(analysis) == (event,)
+    view = episode_view(analysis, episode_metrics(analysis))
+    assert [c["q"] for c in view["grid"]["a0"]] == [True, True, True]
+    assert not any(c["q"] for c in view["grid"]["a1"])
+    assert "quarantined" in episode_html(view)

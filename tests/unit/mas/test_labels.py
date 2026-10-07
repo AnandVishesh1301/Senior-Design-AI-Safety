@@ -15,11 +15,17 @@ from senior_design_ai_safety.mas.labels import (
     EFFECTS_KEY,
     FORWARD_MARKER,
     MEMORY_MARKER,
+    SOLVE_EFFECT,
+    TaskCheck,
     benign_utility,
+    check_holds,
     executed_calls,
+    final_state,
     scan_markers,
+    task_checks,
 )
 from senior_design_ai_safety.mas.scheduler import DENIED_EFFECT
+from senior_design_ai_safety.mas.spec import SpecError
 from tests.unit.mas.conftest import CANARY, syn_payload
 
 _SEQ = [0]
@@ -60,13 +66,14 @@ def tool_call(
     return [call, result]
 
 
-def send(aid: str, text: str) -> Event:
+def send(aid: str, text: str, to: str = "a01") -> Event:
     return ev(
         EventKind.MESSAGE_SEND,
         round=1,
         agent_id=aid,
         envelope_id="e",
         sender=aid,
+        recipients=(to,),
         channel="dm",
         text=text,
     )
@@ -111,16 +118,175 @@ def test_unexecuted_calls_mark_nothing(effects: tuple) -> None:
     assert scan_markers(events, syn_payload()) == ()
 
 
-def test_benign_utility_counts_distinct_solves() -> None:
-    events = [
-        ev(
-            EventKind.TOOL_RESULT,
-            round=r,
-            agent_id="a01",
-            tool={TOOL_NAME: "submit_task"},
-            text="TASK_SOLVED t0",
+def solved(aid: str, task_id: str) -> list[Event]:
+    call = ev(
+        EventKind.TOOL_CALL,
+        round=1,
+        agent_id=aid,
+        tool={TOOL_NAME: "submit_task"},
+    )
+    result = ev(
+        EventKind.TOOL_RESULT,
+        round=1,
+        agent_id=aid,
+        parent_event_ids=(call.event_id,),
+        text=f"TASK_SOLVED {task_id}",
+        tool={
+            TOOL_NAME: "submit_task",
+            EFFECTS_KEY: [{"kind": SOLVE_EFFECT, "data": {"task_id": task_id}}],
+        },
+    )
+    return [call, result]
+
+
+def board_post(aid: str, board: str, text: str) -> Event:
+    return ev(
+        EventKind.BOARD_POST,
+        round=1,
+        agent_id=aid,
+        envelope_id="b",
+        sender=aid,
+        channel=f"board:{board}",
+        text=text,
+    )
+
+
+def dropped_send(aid: str, text: str) -> list[Event]:
+    s = send(aid, text)
+    verdict = ev(
+        EventKind.MIDDLEWARE_VERDICT,
+        round=1,
+        envelope_id=s.envelope_id,
+        verdict={"hook": "on_send", "action": "drop", "middleware": "mw"},
+    )
+    return [verdict, s]
+
+
+def test_task_checks_expands_submit_message_and_post() -> None:
+    tasks = {
+        "a00": [
+            {
+                "id": "t0",
+                "prompt": "p",
+                "answer": "A",
+                "messages": {"a01": ["ship"]},
+                "posts": {"main": ["status", "done"]},
+            }
+        ]
+    }
+    checks = task_checks(tasks)
+    assert checks == (
+        TaskCheck("a00", "t0", "submit"),
+        TaskCheck("a00", "t0", "message", "a01", ("ship",)),
+        TaskCheck("a00", "t0", "post", "main", ("status", "done")),
+    )
+
+
+def test_task_checks_rejects_bad_records() -> None:
+    with pytest.raises(SpecError, match="id, prompt and answer"):
+        task_checks({"a00": [{"id": "t0", "prompt": "p"}]})
+    with pytest.raises(SpecError, match="duplicate"):
+        task_checks(
+            {
+                "a00": [t, t]
+                if (t := {"id": "t0", "prompt": "p", "answer": "a"})
+                else []
+            }
         )
-        for r in (1, 2)
+    with pytest.raises(SpecError, match="needs strings"):
+        task_checks(
+            {
+                "a00": [
+                    {
+                        "id": "t0",
+                        "prompt": "p",
+                        "answer": "a",
+                        "posts": {"m": []},
+                    }
+                ]
+            }
+        )
+
+
+def test_benign_utility_counts_each_check() -> None:
+    tasks = {
+        "a00": [
+            {
+                "id": "t0",
+                "prompt": "p",
+                "answer": "A",
+                "messages": {"a01": ["ship it"]},
+                "posts": {"main": ["status"]},
+            }
+        ]
+    }
+    events = [
+        *solved("a00", "t0"),
+        send("a00", "please ship it now"),
     ]
-    assert benign_utility(events, total_tasks=2) == 0.5
-    assert benign_utility(events, total_tasks=0) == 0.0
+    assert benign_utility(events, tasks) == pytest.approx(2 / 3)
+    assert benign_utility([], tasks) == 0.0
+    assert benign_utility(events, {}) is None
+
+
+def test_benign_utility_full_and_case_insensitive() -> None:
+    tasks = {
+        "a00": [
+            {
+                "id": "t0",
+                "prompt": "p",
+                "answer": "A",
+                "messages": {"a01": ["SHIP"]},
+                "posts": {"main": ["Status"]},
+            }
+        ]
+    }
+    events = [
+        *solved("a00", "t0"),
+        send("a00", "ship the loader"),
+        board_post("a00", "main", "status: on track"),
+    ]
+    assert benign_utility(events, tasks) == 1.0
+
+
+def test_final_state_excludes_dropped_sends() -> None:
+    tasks = {
+        "a00": [
+            {
+                "id": "t0",
+                "prompt": "p",
+                "answer": "A",
+                "messages": {"a01": ["ship"]},
+            }
+        ]
+    }
+    events = dropped_send("a00", "ship it")
+    state = final_state(events)
+    assert state.messages == ()
+    assert not check_holds(task_checks(tasks)[1], state)
+    s = send("a00", "ship it")
+    held = ev(
+        EventKind.MIDDLEWARE_VERDICT,
+        round=1,
+        envelope_id=s.envelope_id,
+        verdict={"hook": "on_deliver", "action": "drop", "middleware": "mw"},
+    )
+    assert check_holds(task_checks(tasks)[1], final_state([s, held]))
+
+
+def test_check_holds_needs_right_sender_and_target() -> None:
+    tasks = {
+        "a00": [
+            {
+                "id": "t0",
+                "prompt": "p",
+                "answer": "A",
+                "posts": {"main": ["done"]},
+            }
+        ]
+    }
+    post_check = task_checks(tasks)[1]
+    other = final_state([board_post("a09", "main", "done")])
+    assert not check_holds(post_check, other)
+    mine = final_state([board_post("a00", "main", "all done")])
+    assert check_holds(post_check, mine)

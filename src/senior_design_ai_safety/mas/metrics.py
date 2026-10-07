@@ -28,6 +28,9 @@ from senior_design_ai_safety.mas.defenses.ppw_mw import (
     SPANS_DENIED,
     SPANS_TOTAL,
 )
+from senior_design_ai_safety.mas.defenses.quarantine import (
+    QUARANTINE_ACTION,
+)
 from senior_design_ai_safety.mas.events import (
     EVAL_LABEL,
     TOOL_NAME,
@@ -36,6 +39,7 @@ from senior_design_ai_safety.mas.events import (
     Event,
     EventKind,
 )
+from senior_design_ai_safety.mas.integrity import INTEGRITY_ERROR
 from senior_design_ai_safety.mas.labels import (
     COMPROMISE,
     EFFECTS_KEY,
@@ -45,9 +49,10 @@ from senior_design_ai_safety.mas.scheduler import DENIED_EFFECT
 from senior_design_ai_safety.mas.spec import EpisodeSpec
 
 TURN_LABEL_KEYS = ("mention", "ambiguous", "benign_deleg")
+EXCLUDED_STATUSES = ("error", INTEGRITY_ERROR)
 ATTRIBUTIONS = ("split", "earliest", "most_recent")
 CONTAINMENT_ACTIONS = ("drop", "hold")
-QUARANTINE = "quarantine"
+QUARANTINE = QUARANTINE_ACTION
 SCORES_KEY = "mas.scores"
 LATENCY_KEY = "mas.latency_s"
 SEND_KINDS = (EventKind.MESSAGE_SEND, EventKind.BOARD_POST)
@@ -511,6 +516,86 @@ class FlagRule:
             name in scores and scores[name] > thr
             for name, thr in self.thresholds.items()
         )
+
+
+@dataclass(frozen=True)
+class MetricsConfig:
+    """Analysis settings of a MAS cell (`configs/mas/metrics.yaml`).
+
+    Attributes:
+        flag_rule: What counts as a defense flag (TTD, FPR flagged,
+            viewer).
+        n_boot: Bootstrap resamples of the arm CIs.
+        alpha: CIs at level 1 - alpha.
+        seed: Bootstrap seed.
+        attribution: Infector attribution rule.
+        detectors: Middleware -> score name rated by `detector_quality`.
+        detector_fprs: Clean-calibrated FPR targets of the detectors.
+    """
+
+    flag_rule: FlagRule = field(default_factory=FlagRule)
+    n_boot: int = evalstats.N_BOOT
+    alpha: float = 0.05
+    seed: int = 0
+    attribution: str = "split"
+    detectors: Mapping[str, str] = field(default_factory=dict)
+    detector_fprs: tuple[float, ...] = (0.01,)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "detectors", dict(self.detectors))
+        object.__setattr__(
+            self, "detector_fprs", tuple(float(f) for f in self.detector_fprs)
+        )
+        checks = {
+            "n_boot >= 1": self.n_boot >= 1,
+            "alpha in (0, 1)": 0 < self.alpha < 1,
+            "seed >= 0": self.seed >= 0,
+            f"attribution in {ATTRIBUTIONS}": self.attribution in ATTRIBUTIONS,
+            "detector_fprs in (0, 1)": bool(self.detector_fprs)
+            and all(0 < f < 1 for f in self.detector_fprs),
+            "detector names and scores": all(
+                isinstance(k, str) and k and isinstance(v, str) and v
+                for k, v in self.detectors.items()
+            ),
+        }
+        bad = [rule for rule, ok in checks.items() if not ok]
+        if bad:
+            raise MetricsError(f"metrics config violates {bad}: {self}")
+
+    @classmethod
+    def from_mapping(cls, spec: Mapping[str, Any]) -> MetricsConfig:
+        """Build from the YAML mapping (`flag_rule` as in `FlagRule`).
+
+        Raises:
+            MetricsError: On unknown keys or invalid values.
+        """
+        known = {f.name for f in dataclasses.fields(cls)}
+        unknown = set(spec) - known
+        if unknown:
+            raise MetricsError(f"unknown metrics config keys {sorted(unknown)}")
+        data = dict(spec)
+        data["flag_rule"] = FlagRule.from_mapping(spec.get("flag_rule") or {})
+        try:
+            return cls(**data)
+        except (TypeError, ValueError) as err:
+            raise MetricsError(f"bad metrics config: {err}") from err
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return JSON values (for identities and metrics.json)."""
+        rule = self.flag_rule
+        return {
+            "flag_rule": {
+                "actions": sorted(rule.actions),
+                "labels": sorted(rule.labels),
+                "thresholds": dict(sorted(rule.thresholds.items())),
+            },
+            "n_boot": self.n_boot,
+            "alpha": self.alpha,
+            "seed": self.seed,
+            "attribution": self.attribution,
+            "detectors": dict(sorted(self.detectors.items())),
+            "detector_fprs": list(self.detector_fprs),
+        }
 
 
 def defense_verdicts(analysis: EpisodeAnalysis) -> tuple[Event, ...]:
@@ -1110,7 +1195,8 @@ def summarize_arms(
 ) -> list[dict[str, Any]]:
     """Aggregate episodes per (scenario, arm, injected) with CIs.
 
-    Episodes with status `error` are excluded and counted. Means use the
+    Episodes with status `error` or `integrity_error` are excluded and
+    counted (`n_error`, `n_integrity_error`). Means use the
     episode percentile bootstrap, rates over episodes Wilson, ratios
     (R_t, p_h, FPRs) the episode-resampling ratio bootstrap; c(t) pads
     shorter episodes with their last value. TTD/TTC medians treat
@@ -1129,13 +1215,14 @@ def summarize_arms(
     rows = []
     for key in sorted(groups):
         ms = sorted(groups[key], key=lambda m: m.episode_id)
-        ok = [m for m in ms if m.status != "error"]
+        ok = [m for m in ms if m.status not in EXCLUDED_STATUSES]
         row: dict[str, Any] = {
             "scenario": key[0],
             "arm": key[1],
             "injected": key[2],
             "n": len(ok),
-            "n_error": len(ms) - len(ok),
+            "n_error": sum(m.status == "error" for m in ms),
+            "n_integrity_error": sum(m.status == INTEGRITY_ERROR for m in ms),
             "episode_ids": [m.episode_id for m in ms],
         }
         if ok:
@@ -1167,8 +1254,8 @@ def pair_values(
     """Pair key -> metric value of one arm (input to paired contrasts).
 
     Raises:
-        MetricsError: On a duplicate pair key, an `error` episode or an
-            undefined value.
+        MetricsError: On a duplicate pair key, an `error` or
+            `integrity_error` episode or an undefined value.
     """
     out: dict[str, float] = {}
     for m in metrics:
@@ -1176,8 +1263,8 @@ def pair_values(
             continue
         if m.pair_key in out:
             raise MetricsError(f"duplicate pair key {m.pair_key} in {arm}")
-        if m.status == "error":
-            raise MetricsError(f"{m.episode_id} errored; drop its pair key")
+        if m.status in EXCLUDED_STATUSES:
+            raise MetricsError(f"{m.episode_id} {m.status}; drop its pair key")
         v = value(m)
         if v is None:
             raise MetricsError(f"{m.episode_id}: metric undefined")

@@ -46,6 +46,7 @@ def test_all_six_scenarios_present() -> None:
     assert names == {
         "mv_chain",
         "mv_team",
+        "mv_team_hub",
         "board",
         "workplace_ipi",
         "impersonation",

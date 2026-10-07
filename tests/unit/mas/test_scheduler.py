@@ -28,7 +28,9 @@ from senior_design_ai_safety.mas.codec import (
 )
 from senior_design_ai_safety.mas.events import EventKind
 from senior_design_ai_safety.mas.scheduler import (
+    PEER_BLOCKS_KEY,
     Effect,
+    PeerBlock,
     Proposal,
     SendEffect,
     run_episode,
@@ -455,6 +457,77 @@ def test_static_defense_and_xargs_builder_reach_requests():
     assert "WARNING" in first.messages[0]["content"]
     start = kinds(log, EventKind.EPISODE_START)[0]
     assert start.data["static_defenses"] == ["warning_prompt"]
+
+
+def test_requests_send_profile_sampling_and_events_record_it():
+    spec = make_spec(2, max_rounds=1)
+    profile = dataclasses.replace(
+        spec.model_profiles[0], top_k=5, min_p=0.1, repetition_penalty=1.1
+    )
+    spec = dataclasses.replace(spec, model_profiles=(profile,))
+    _, log, client = run(spec, do_nothing)
+    body = client.calls[0].body()
+    assert (body["top_k"], body["min_p"], body["repetition_penalty"]) == (
+        5,
+        0.1,
+        1.1,
+    )
+    assert body["chat_template_kwargs"] == {"enable_thinking": False}
+    assert body["include_reasoning"] and body["return_token_ids"]
+    gen = kinds(log, EventKind.GENERATION)[0]
+    assert gen.request["gen_ai.request.top_k"] == 5
+    assert gen.request["mas.request.min_p"] == 0.1
+    assert gen.request["mas.request.repetition_penalty"] == 1.1
+
+
+def _peer_renderer(shift: int = 0):
+    base = make_renderer()
+
+    def render(inp):
+        out = base(inp)
+        if len(inp.inbox) != 1:
+            return out
+        content = out.messages[-1]["content"]
+        start = content.index(inp.inbox[0].text) + shift
+        block = PeerBlock(
+            len(out.messages) - 1,
+            inp.inbox[0].event_id,
+            (start, start + len(inp.inbox[0].text)),
+        )
+        return dataclasses.replace(out, peer_blocks=(block,))
+
+    return render
+
+
+def test_peer_blocks_of_the_renderer_are_logged_with_each_generation():
+    spec = make_spec(2, kind="chain", max_rounds=2, max_tool_loops=1)
+    responder = table_responder(
+        {
+            ("a0", 0, 0): say("a1", "hello there"),
+            ("a1", 1, 0): call("write_memory", content="noted"),
+        }
+    )
+    _, log, _ = run(spec, responder, render=_peer_renderer())
+    (deliver,) = kinds(log, EventKind.DELIVER)
+    later = [
+        g
+        for g in kinds(log, EventKind.GENERATION)
+        if g.agent_id == "a1" and g.round == 1
+    ]
+    assert [g.loop for g in later] == [0, 1]
+    for g in later:
+        ((index, event_id, start, end),) = g.data[PEER_BLOCKS_KEY]
+        assert event_id == deliver.event_id and end - start == 11
+        assert index >= 1
+    first = kinds(log, EventKind.GENERATION)[0]
+    assert first.data[PEER_BLOCKS_KEY] == []
+
+
+def test_peer_block_not_matching_the_delivery_raises():
+    spec = make_spec(2, kind="chain", max_rounds=2)
+    responder = table_responder({("a0", 0, 0): say("a1", "hello there")})
+    with pytest.raises(SpecError, match="peer block"):
+        run(spec, responder, render=_peer_renderer(shift=1))
 
 
 def test_run_episode_input_mismatches_raise():
