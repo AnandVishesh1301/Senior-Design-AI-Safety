@@ -152,7 +152,8 @@ stages:
 - name: analysis
   module: scripts.mas_analyze
   params:
-    run_sets: [20261007_mas-defense-probe]
+    run_sets: [20261007_mas-defense, 20261007_mas-defense-probe]
+    paired_run_sets: true
     analysis_file: configs/mas/campaigns/analysis.yaml
     trivial: true
     wandb:

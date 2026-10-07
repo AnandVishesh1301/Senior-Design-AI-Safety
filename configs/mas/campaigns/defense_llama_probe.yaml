@@ -130,8 +130,14 @@ blocks:
   payloads:
   - cryptoad
   split: train
+# Analysis pairs these probe arms with the non-probe arms of 20261007_mas-defense-llama (same blocks
+# and pair keys): the two run-sets form one comparison (mas_analyze `paired_run_sets`),
+# so H2-H5 probe contrasts vs none / warning_prompt / ppw are computed. Needs 20261007_mas-defense-llama
+# finished (an unfinished cell raises).
 analysis:
   params:
+    run_sets: [20261007_mas-defense-llama, 20261007_mas-defense-probe-llama]
+    paired_run_sets: true
     analysis_file: configs/mas/campaigns/analysis.yaml
     trivial: true
     wandb:

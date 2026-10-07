@@ -14,7 +14,9 @@ Params: `run_sets` (ids, resolved next to this run-set as
 `<labdata>/{runs,smoke}/<id>`), `analysis_file`, optional
 `metrics_file` (default `configs/mas/metrics.yaml`: bootstrap size, CI
 level, seed, detectors), `trivial` (default false), `skip_incomplete`
-(default false: an episode cell without a manifest raises), `wandb`.
+(default false: an episode cell without a manifest raises),
+`paired_run_sets` (default false: contrasts within each run-set; true:
+the run-sets form one comparison, `pair_run_sets`), `wandb`.
 """
 
 from __future__ import annotations
@@ -667,6 +669,21 @@ def check_params(p: Mapping[str, Any]) -> None:
         raise ConfigError(f"run_sets must be unique and non-empty: {run_sets}")
     if not p.get("analysis_file"):
         raise ConfigError("analysis_file is required")
+    paired = p.get("paired_run_sets", False)
+    if not isinstance(paired, bool) or (paired and len(run_sets) < 2):
+        raise ConfigError(
+            f"paired_run_sets must be a bool and needs >= 2 run_sets: {paired}"
+        )
+
+
+def pair_run_sets(cells: Sequence[Cell], run_sets: Sequence[str]) -> list[Cell]:
+    """Cells relabeled to one comparison id, `+`-joined `run_sets`.
+
+    Arms of run-sets that share pair keys are then contrasted on matched
+    pairs; `Cell.name` keeps the source run-set.
+    """
+    label = "+".join(run_sets)
+    return [dataclasses.replace(c, run_set_id=label) for c in cells]
 
 
 def run(cfg: CellConfig) -> None:
@@ -694,6 +711,8 @@ def run(cfg: CellConfig) -> None:
         )
         cells += done
         missing += todo
+    if p.get("paired_run_sets"):
+        cells = pair_run_sets(cells, p["run_sets"])
     inputs = sorted(
         (c.name, rel, sha) for c in cells for rel, (_, sha) in c.outputs.items()
     )

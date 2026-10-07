@@ -12,6 +12,7 @@ import yaml
 import pipelines.mas_analyze as mas_analyze
 import pipelines.mas_episodes as mas_episodes
 from senior_design_ai_safety.config import CellConfig, ConfigError, Paths
+from senior_design_ai_safety.mas import analysis as A
 from senior_design_ai_safety.mas.client import (
     ChatRequest,
     ScriptedModelClient,
@@ -172,18 +173,18 @@ def turn_rows(an: EpisodeAnalysis) -> list[dict]:
     return rows
 
 
-def write_cell(root: Path, stage: str, params: dict) -> None:
+def write_cell(root: Path, stage: str, params: dict, rs: str = RS) -> None:
     """Run the cell's scripted episodes and write it like mas_episodes."""
     cid = "c-" + params["select"]["arms"][0].replace("_", "-")
-    cell = root / PROJECT / "runs" / RS / stage / cid
-    cfg = CellConfig(RS, PROJECT, stage, cid, "sha", params, Paths(cell, None))
+    cell = root / PROJECT / "runs" / rs / stage / cid
+    cfg = CellConfig(rs, PROJECT, stage, cid, "sha", params, Paths(cell, None))
     (cell / "results" / "events").mkdir(parents=True)
-    head = {"run_set_id": RS, "project": PROJECT, "stage": stage}
+    head = {"run_set_id": rs, "project": PROJECT, "stage": stage}
     (cell / "cell.yaml").write_text(
         yaml.safe_dump({**head, "cell_id": cid, "params": params})
     )
     inputs = mas_episodes.load_inputs(params)
-    tag = CellTag(RS, stage, cid)
+    tag = CellTag(rs, stage, cid)
     outputs, metrics, rows, turns = [], [], [], []
     for plan in inputs.plans:
         payload = inputs.payloads[plan.payload_key]
@@ -419,6 +420,74 @@ def test_check_params_rejects_bad_run_sets() -> None:
         mas_analyze.check_params({"run_sets": ["a", "a"], "analysis_file": "x"})
     with pytest.raises(ConfigError):
         mas_analyze.check_params({"run_sets": ["a"]})
+    for paired, run_sets in ((True, ["a"]), ("yes", ["a", "b"])):
+        with pytest.raises(ConfigError, match="paired_run_sets"):
+            mas_analyze.check_params(
+                {
+                    "run_sets": run_sets,
+                    "analysis_file": "x",
+                    "paired_run_sets": paired,
+                }
+            )
+
+
+RS_A, RS_B = "20261007_mas-unit-a", "20261007_mas-unit-b"
+
+
+@pytest.fixture(scope="module")
+def split_labdata(labdata: Path) -> Path:
+    """The none arm in run-set A, probe_monitor in B, same pair keys."""
+    scenario = labdata / "s1.yaml"
+    for rs, arm in ((RS_A, "none"), (RS_B, "probe_monitor")):
+        write_cell(labdata, "s1-mv-chain-l0", cell_params(scenario, arm), rs)
+    return labdata
+
+
+def test_analyze_paired_run_sets_contrasts_across_run_sets(
+    split_labdata: Path,
+) -> None:
+    run_sets = [RS_A, RS_B]
+    alone = analysis_cell(
+        split_labdata, "split", run_sets=run_sets, trivial=False
+    )
+    mas_analyze.run(alone)
+    assert not (alone.paths.cell_nfs / "results/contrasts.parquet").exists()
+    cfg = analysis_cell(
+        split_labdata,
+        "paired",
+        run_sets=run_sets,
+        paired_run_sets=True,
+        trivial=False,
+    )
+    mas_analyze.run(cfg)
+    (row,) = [
+        r
+        for r in table(cfg, "contrasts")
+        if (r["metric"], r["arm"], r["ref"])
+        == ("final_size", "probe_monitor", "none")
+    ]
+    assert row["run_set_id"] == RS_A + "+" + RS_B
+    assert row["n"] == len(SEEDS) and row["n_unpaired"] == 0
+    assert row["diff"] < 0
+    html = (cfg.paths.cell_nfs / "results/viewer/index.html").read_text()
+    for rs in run_sets:
+        assert rs + "/s1-mv-chain-l0/c-" in html
+    facts = json.loads((cfg.paths.cell_nfs / "metrics.json").read_text())
+    assert facts["run_sets"] == run_sets and facts["n_cells"] == 2
+
+
+def test_analyze_paired_run_sets_duplicate_pair_key_raises(
+    split_labdata: Path,
+) -> None:
+    cfg = analysis_cell(
+        split_labdata,
+        "dup",
+        run_sets=[RS, RS_A],
+        paired_run_sets=True,
+        trivial=False,
+    )
+    with pytest.raises(A.AnalysisError, match="duplicate episode"):
+        mas_analyze.run(cfg)
 
 
 def test_analyze_turn_summary_counts_generations(analyzed: CellConfig) -> None:
