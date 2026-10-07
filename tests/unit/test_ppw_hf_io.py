@@ -824,3 +824,33 @@ def test_cuda_index_bare_cuda_is_first_visible_gpu(device: str, expected: int):
     from senior_design_ai_safety.ppw_hf_io import cuda_index
 
     assert cuda_index(device) == expected
+
+
+def test_decode_batch_no_eos_left_padded_runs_full_budget(tok, qwen) -> None:
+    prompts = _prompts(tok)
+    assert len({len(p) for p in prompts}) == 3
+    out = io.decode_batch(
+        qwen,
+        prompts,
+        8,
+        io.multinomial_chooser,
+        [1, 2, 3],
+        (),
+        real_vocab_size=len(tok),
+    )
+    assert [len(x) for x in out.ids] == [8, 8, 8]
+    assert out.hit_eos == [False, False, False]
+
+
+@pytest.mark.parametrize("bad", [(-1,), (10**9,)])
+def test_decode_batch_rejects_non_vocab_eos_ids(tok, qwen, bad) -> None:
+    with pytest.raises(ValueError, match="eos_ids"):
+        io.decode_batch(
+            qwen,
+            _prompts(tok),
+            4,
+            io.multinomial_chooser,
+            [1, 2, 3],
+            bad,
+            real_vocab_size=len(tok),
+        )

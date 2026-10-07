@@ -589,7 +589,9 @@ def decode_batch(
         raise ValueError("prompts must be non-empty and temperature > 0")
     dev = model.device
     eos = set(eos_ids)
-    pad = min(eos)
+    if any(i < 0 or i >= real_vocab_size for i in eos):
+        raise ValueError(f"eos_ids must be real token ids, got {sorted(eos)}")
+    pad = min(eos, default=0)
     width = max(len(p) for p in prompt_ids_list)
     ids = torch.full((n, width), pad, dtype=torch.long)
     mask = torch.zeros((n, width), dtype=torch.long)

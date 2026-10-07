@@ -104,7 +104,7 @@ DEFAULTS: Mapping[str, Any] = {
     "n_boot": 2000,
     "device": "cuda",
 }
-NO_EOS = (-1,)
+NO_EOS: tuple[int, ...] = ()
 ARMS = ("plain", "ppw")
 
 

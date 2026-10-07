@@ -142,7 +142,7 @@ PPW_MODES = ("ppw", "noop", "plain")
 V2_ENV = "VLLM_USE_V2_MODEL_RUNNER"
 THREAD_ENVS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
 INPUT_KINDS = ("watermarked", "null")
-NO_EOS = (-1,)
+NO_EOS: tuple[int, ...] = ()
 DTYPE_BYTES = MappingProxyType({"float32": 4, "bfloat16": 2, "float16": 2})
 SMI_GPU_FIELDS = (
     "index",
