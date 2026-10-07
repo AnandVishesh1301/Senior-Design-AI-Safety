@@ -692,13 +692,39 @@ def _ppw_cell_record(
 def _ppw_trial(
     ctx: _Context, unit: X.GenerationUnit, trial: int
 ) -> list[dict[str, Any]]:
+    """Run one trial; paired codeword/h cells regenerate from the same seed.
+
+    A paired codeword or h changes the watermarked text, so each (codeword,
+    h) group gets its own text drawn with an identically seeded generator:
+    bank rows, relabelings, records and nonces stay paired across groups.
+    """
+    gen = unit.gen_dict
+    groups: dict[tuple[Any, Any], list[X.Cell]] = {}
+    for cell in unit.cells:
+        f = cell.factors
+        key = (f.get("codeword", gen.get("codeword")), f.get("h", gen.get("h")))
+        groups.setdefault(key, []).append(cell)
+    out: list[dict[str, Any]] = []
+    for (codeword, h), cells in groups.items():
+        out += _ppw_trial_group(ctx, unit, trial, codeword, h, cells)
+    return out
+
+
+def _ppw_trial_group(
+    ctx: _Context,
+    unit: X.GenerationUnit,
+    trial: int,
+    codeword: Any,
+    h: Any,
+    cells: list[X.Cell],
+) -> list[dict[str, Any]]:
     exp, spec = ctx.exp, ctx.spec
     arm, gen = exp.arm(unit.arm), unit.gen_dict
     t0 = time.perf_counter()
     seed = X.trial_seed(spec.run_set_id, exp.experiment, gen, trial)
     rng = np.random.Generator(np.random.PCG64(seed))
     ks = X.keyset_of(trial, exp.keysets)
-    p = X.params_for(arm, gen["codeword"], gen["h"])
+    p = X.params_for(arm, codeword, h)
     parts = X.parse_composition(gen["composition"])
     senders = _draw_senders(rng, ctx, ks)
     writers = _ppw_writers(
@@ -714,7 +740,7 @@ def _ppw_trial(
     index = ctx.index(ks, p) if arm.private else None
     edited: dict[Any, tuple[R.ReplayText, ScoringInputs]] = {}
     out = []
-    for cell in unit.cells:
+    for cell in cells:
         f = cell.factors
         q = f.get("edit_rate")
         if q not in edited:

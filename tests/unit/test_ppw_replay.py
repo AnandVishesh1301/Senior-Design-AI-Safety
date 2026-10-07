@@ -506,3 +506,28 @@ def test_trial_tasks_cover_shard_ranges_in_keyset_order() -> None:
     assert flat == [(u, i) for u in range(2) for i in range(7)]
     keysets = [X.keyset_of(t[2], 2) for t in tasks[0]]
     assert keysets == sorted(keysets)
+
+
+def test_run_paired_codeword_regenerates_per_codeword_with_paired_draws(
+    world,
+) -> None:
+    exp = {
+        **PPW_EXP,
+        "experiment": "E02",
+        "codeword": ["4x12", "3x16"],
+        "paired": ["codeword"],
+        "verifiers": ["lr"],
+    }
+    cfg = _cell(world, exp, "e02-paired")
+    PR.run(cfg)
+    recs = _records(cfg)
+    assert {r["cell"]["codeword"] for r in recs} == {"4x12", "3x16"}
+    by_trial: dict[int, list[dict]] = {}
+    for r in recs:
+        by_trial.setdefault(r["trial"], []).append(r)
+    for rows in by_trial.values():
+        assert len(rows) == 2
+        assert len({r["seed"] for r in rows}) == 1
+        assert len({r["true_record"] for r in rows}) == 1
+        assert len({r["nonce_P"] for r in rows}) == 1
+        assert all(r["misattribution"] is False for r in rows)
