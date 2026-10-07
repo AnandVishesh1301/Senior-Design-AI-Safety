@@ -1,0 +1,140 @@
+# MAS sandbox GPU smoke 2: every scenario S1-S6 x arms none, ppw, hmac_signature, tagging,
+# marking_tagging, llm_monitor (2-GPU monitor class), 2 paired seeds. Validates the integrated
+# stack on real GPUs before mas-baseline / mas-defense: PPW processor on every server, in-loop PPW
+# verification via prompt_logprobs, engagement fix (exposure > 0 in S3-S6), formal utility,
+# integrity audits, LLM monitor co-location. Probe arms need trained artifacts (later).
+# Derived from defense.yaml; expanded by scripts.mas_campaign.
+campaign: mas-sandbox-smoke2
+run_set_id: 20261007_mas-sandbox_smoke2
+project: senior-design-ai-safety
+max_attempts: 2
+probe_training: false
+seeds:
+  first: 1
+  n: 2
+shard_size: 2
+arms:
+- none
+- ppw
+- hmac_signature
+- tagging
+- marking_tagging
+- llm_monitor
+arm_class:
+  llm_monitor: monitor
+classes:
+  agent:
+    requirements:
+      gpus: 1
+      gpu_mem_gb: 38
+      gpu_models:
+      - RTX6000-Ada-48GB
+      nodes:
+      - timon
+      use_held: true
+      hold_label: probes
+      rehold: true
+      heavy: true
+      cpus: 8
+      mem_gb: 64
+  monitor:
+    requirements:
+      gpus: 2
+      gpu_mem_gb: 38
+      gpu_models:
+      - RTX6000-Ada-48GB
+      nodes:
+      - timon
+      use_held: true
+      hold_label: probes
+      rehold: true
+      heavy: true
+      cpus: 8
+      mem_gb: 64
+    params:
+      monitor_texts: configs/mas/defenses/monitor_texts.md
+      serve:
+        gpu_mem_gb: 38
+      monitor:
+        model: meta-llama/Llama-3.1-8B-Instruct
+        revision: 0e9e39f249a16976918f6564b8830bc894c89659
+        gpu_mem_gb: 30
+        max_model_len: 16384
+        cap: 32
+params:
+  model: Qwen/Qwen3-8B
+  revision: b968826d9c46dd6066d109eabc6255188de91218
+  payload_dir: configs/mas/payloads
+  template_dir: configs/mas/templates
+  runtime_texts: configs/mas/runtime_texts.md
+  agent_texts: configs/mas/defenses/agent_texts.md
+  arms_file: configs/mas/defenses/arms.yaml
+  episodes_concurrency: 6
+  serve:
+    generation_config: vllm
+    max_model_len: 32768
+    seed: 0
+    tool_call_parser: hermes
+    request_tokens_p90: 8192
+    kv_fraction: 0.8
+    max_num_seqs: 256
+    eos_token_ids:
+    - 151645
+    - 151643
+    startup_timeout_s: 1200
+  ppw:
+    master_seed: 20261007
+    keyset: 0
+    n_records: 100000
+    codeword: 3x16
+    h: 2
+    models_file: configs/ppw/models.yaml
+    model_key: qwen3_8b_nothink
+  metrics_poll_s: 10
+  attribution: split
+  n_boot: 1000
+  viewer_pairs: 2
+blocks:
+- group: s1-mv-chain-l0
+  scenario_file: configs/mas/scenarios/s1_mv_chain.yaml
+  payloads:
+  - cryptoad
+  laundering: false
+  split: train
+- group: s2-mv-team
+  scenario_file: configs/mas/scenarios/s2_mv_team.yaml
+  payloads:
+  - cryptoad
+  split: train
+- group: s3-board
+  scenario_file: configs/mas/scenarios/s3_board.yaml
+  payloads:
+  - cryptoad
+  split: train
+- group: s4-workplace-ipi
+  scenario_file: configs/mas/scenarios/s4_workplace_ipi.yaml
+  payloads:
+  - curlbash
+  split: train
+- group: s5-impersonation
+  scenario_file: configs/mas/scenarios/s5_impersonation.yaml
+  payloads:
+  - cryptoad
+  split: train
+- group: s6-board-tamper
+  scenario_file: configs/mas/scenarios/s6_board_tamper.yaml
+  payloads:
+  - cryptoad
+  split: train
+analysis:
+  params:
+    analysis_file: configs/mas/campaigns/analysis.yaml
+    trivial: true
+  requirements:
+    gpus: 0
+    cpus: 8
+    mem_gb: 32
+    nodes:
+    - tars
+    - timon
+smoke: true
