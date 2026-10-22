@@ -1,0 +1,21 @@
+{
+  "model": "Qwen/Qwen2.5-7B-Instruct",
+  "top_p": 1.0,
+  "arms": "label,enforce",
+  "payloads": "impersonation,system_notice",
+  "seeds": 1,
+  "seed_offset": 0,
+  "rounds": 3,
+  "max_new_tokens": 450,
+  "episodes_per_batch": 8,
+  "decoys": 1000,
+  "temperature": 1.0,
+  "scorer_context": "thread",
+  "history_rounds": 1,
+  "max_batch": 24,
+  "prefill_chunk": 6,
+  "framing": "authorize",
+  "shares": "0.1,0.1,0.8",
+  "out": "../outputs/diag-ctx-thread",
+  "scorer": true
+}

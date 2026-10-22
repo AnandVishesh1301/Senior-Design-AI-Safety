@@ -1,0 +1,24 @@
+[project]
+name = "ppw"
+version = "0.1.0"
+description = "Private provenance watermarking for agent text, and a mind-virus testbed."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.26", "scipy>=1.11"]
+
+[project.optional-dependencies]
+model = ["torch>=2.4", "transformers>=4.45,<5", "accelerate>=0.33"]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ppw"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests", "scripts"]

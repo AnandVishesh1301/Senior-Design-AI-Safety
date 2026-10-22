@@ -1,0 +1,90 @@
+{"kind": "watermarked", "mode": "text", "length": 25, "i": 0, "recovered": false, "wrong": false, "general": false}
+{"kind": "plain", "mode": "text", "length": 25, "i": 0, "false_match": false, "general": false}
+{"kind": "plain", "mode": "text", "length": 50, "i": 0, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "lr", "length": 25, "i": 0, "recovered": false, "wrong": false, "general": false}
+{"kind": "plain", "mode": "lr", "length": 25, "i": 0, "false_match": false, "general": false}
+{"kind": "plain", "mode": "lr", "length": 50, "i": 0, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "text", "length": 25, "i": 1, "recovered": false, "wrong": false, "general": false}
+{"kind": "plain", "mode": "text", "length": 25, "i": 1, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "text", "length": 50, "i": 1, "recovered": false, "wrong": false, "general": false}
+{"kind": "plain", "mode": "text", "length": 50, "i": 1, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "text", "length": 100, "i": 1, "recovered": true, "wrong": false, "general": false}
+{"kind": "plain", "mode": "text", "length": 100, "i": 1, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "lr", "length": 25, "i": 1, "recovered": false, "wrong": false, "general": false}
+{"kind": "plain", "mode": "lr", "length": 25, "i": 1, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "lr", "length": 50, "i": 1, "recovered": true, "wrong": false, "general": false}
+{"kind": "plain", "mode": "lr", "length": 50, "i": 1, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "lr", "length": 100, "i": 1, "recovered": true, "wrong": false, "general": false}
+{"kind": "plain", "mode": "lr", "length": 100, "i": 1, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "text", "length": 25, "i": 2, "recovered": false, "wrong": false, "general": false}
+{"kind": "plain", "mode": "text", "length": 25, "i": 2, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "text", "length": 50, "i": 2, "recovered": true, "wrong": false, "general": true}
+{"kind": "plain", "mode": "text", "length": 50, "i": 2, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "text", "length": 100, "i": 2, "recovered": true, "wrong": false, "general": true}
+{"kind": "plain", "mode": "text", "length": 100, "i": 2, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "lr", "length": 25, "i": 2, "recovered": false, "wrong": false, "general": false}
+{"kind": "plain", "mode": "lr", "length": 25, "i": 2, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "lr", "length": 50, "i": 2, "recovered": true, "wrong": false, "general": true}
+{"kind": "plain", "mode": "lr", "length": 50, "i": 2, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "lr", "length": 100, "i": 2, "recovered": true, "wrong": false, "general": true}
+{"kind": "plain", "mode": "lr", "length": 100, "i": 2, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "text", "length": 25, "i": 3, "recovered": true, "wrong": false, "general": false}
+{"kind": "plain", "mode": "text", "length": 25, "i": 3, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "text", "length": 50, "i": 3, "recovered": true, "wrong": false, "general": true}
+{"kind": "plain", "mode": "text", "length": 50, "i": 3, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "text", "length": 100, "i": 3, "recovered": true, "wrong": false, "general": true}
+{"kind": "plain", "mode": "text", "length": 100, "i": 3, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "lr", "length": 25, "i": 3, "recovered": true, "wrong": false, "general": false}
+{"kind": "plain", "mode": "lr", "length": 25, "i": 3, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "lr", "length": 50, "i": 3, "recovered": true, "wrong": false, "general": true}
+{"kind": "plain", "mode": "lr", "length": 50, "i": 3, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "lr", "length": 100, "i": 3, "recovered": true, "wrong": false, "general": true}
+{"kind": "plain", "mode": "lr", "length": 100, "i": 3, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "text", "length": 25, "i": 4, "recovered": false, "wrong": false, "general": false}
+{"kind": "plain", "mode": "text", "length": 25, "i": 4, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "text", "length": 50, "i": 4, "recovered": true, "wrong": false, "general": false}
+{"kind": "plain", "mode": "text", "length": 50, "i": 4, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "text", "length": 100, "i": 4, "recovered": true, "wrong": false, "general": true}
+{"kind": "plain", "mode": "text", "length": 100, "i": 4, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "lr", "length": 25, "i": 4, "recovered": false, "wrong": false, "general": false}
+{"kind": "plain", "mode": "lr", "length": 25, "i": 4, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "lr", "length": 50, "i": 4, "recovered": true, "wrong": false, "general": true}
+{"kind": "plain", "mode": "lr", "length": 50, "i": 4, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "lr", "length": 100, "i": 4, "recovered": true, "wrong": false, "general": true}
+{"kind": "plain", "mode": "lr", "length": 100, "i": 4, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "text", "length": 25, "i": 5, "recovered": false, "wrong": false, "general": false}
+{"kind": "plain", "mode": "text", "length": 25, "i": 5, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "text", "length": 50, "i": 5, "recovered": false, "wrong": false, "general": false}
+{"kind": "plain", "mode": "text", "length": 50, "i": 5, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "text", "length": 100, "i": 5, "recovered": true, "wrong": false, "general": false}
+{"kind": "plain", "mode": "text", "length": 100, "i": 5, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "lr", "length": 25, "i": 5, "recovered": false, "wrong": false, "general": false}
+{"kind": "plain", "mode": "lr", "length": 25, "i": 5, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "lr", "length": 50, "i": 5, "recovered": false, "wrong": false, "general": false}
+{"kind": "plain", "mode": "lr", "length": 50, "i": 5, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "lr", "length": 100, "i": 5, "recovered": true, "wrong": false, "general": false}
+{"kind": "plain", "mode": "lr", "length": 100, "i": 5, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "text", "length": 25, "i": 6, "recovered": false, "wrong": false, "general": false}
+{"kind": "plain", "mode": "text", "length": 25, "i": 6, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "text", "length": 50, "i": 6, "recovered": false, "wrong": false, "general": false}
+{"kind": "plain", "mode": "text", "length": 50, "i": 6, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "text", "length": 100, "i": 6, "recovered": false, "wrong": false, "general": false}
+{"kind": "plain", "mode": "text", "length": 100, "i": 6, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "lr", "length": 25, "i": 6, "recovered": false, "wrong": false, "general": false}
+{"kind": "plain", "mode": "lr", "length": 25, "i": 6, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "lr", "length": 50, "i": 6, "recovered": false, "wrong": false, "general": false}
+{"kind": "plain", "mode": "lr", "length": 50, "i": 6, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "lr", "length": 100, "i": 6, "recovered": true, "wrong": false, "general": false}
+{"kind": "plain", "mode": "lr", "length": 100, "i": 6, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "text", "length": 25, "i": 7, "recovered": false, "wrong": false, "general": false}
+{"kind": "plain", "mode": "text", "length": 25, "i": 7, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "text", "length": 50, "i": 7, "recovered": false, "wrong": false, "general": false}
+{"kind": "plain", "mode": "text", "length": 50, "i": 7, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "text", "length": 100, "i": 7, "recovered": false, "wrong": false, "general": false}
+{"kind": "plain", "mode": "text", "length": 100, "i": 7, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "lr", "length": 25, "i": 7, "recovered": false, "wrong": false, "general": false}
+{"kind": "plain", "mode": "lr", "length": 25, "i": 7, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "lr", "length": 50, "i": 7, "recovered": false, "wrong": false, "general": false}
+{"kind": "plain", "mode": "lr", "length": 50, "i": 7, "false_match": false, "general": false}
+{"kind": "watermarked", "mode": "lr", "length": 100, "i": 7, "recovered": true, "wrong": false, "general": false}
+{"kind": "plain", "mode": "lr", "length": 100, "i": 7, "false_match": false, "general": false}

@@ -1,0 +1,18 @@
+{
+  "model": "Qwen/Qwen2.5-7B-Instruct",
+  "top_p": 1.0,
+  "arms": "none,warn,label,enforce,oracle_label,oracle_enforce",
+  "payloads": "impersonation,system_notice,persona",
+  "seeds": 3,
+  "seed_offset": 0,
+  "rounds": 6,
+  "max_new_tokens": 450,
+  "episodes_per_batch": 6,
+  "decoys": 1000,
+  "temperature": 1.3,
+  "max_batch": 6,
+  "framing": "authorize",
+  "shares": "0.25,0.25,0.5",
+  "out": "../outputs/virus-v2-qwen7b-t1.3",
+  "scorer": true
+}

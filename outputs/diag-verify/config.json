@@ -1,0 +1,17 @@
+{
+  "model": "Qwen/Qwen2.5-7B-Instruct",
+  "top_p": 1.0,
+  "arms": "label,enforce",
+  "payloads": "impersonation",
+  "seeds": 1,
+  "seed_offset": 0,
+  "rounds": 3,
+  "max_new_tokens": 320,
+  "episodes_per_batch": 8,
+  "decoys": 1000,
+  "temperature": 1.3,
+  "framing": "authorize",
+  "shares": "0.25,0.25,0.5",
+  "out": "../outputs/diag-verify",
+  "scorer": true
+}

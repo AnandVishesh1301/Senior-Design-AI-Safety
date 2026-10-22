@@ -1,0 +1,13 @@
+{
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "top_p": 1.0,
+  "arms": "none,label,enforce",
+  "payloads": "impersonation",
+  "seeds": 1,
+  "seed_offset": 0,
+  "rounds": 3,
+  "max_new_tokens": 200,
+  "episodes_per_batch": 8,
+  "decoys": 100,
+  "out": "outputs/smoke"
+}

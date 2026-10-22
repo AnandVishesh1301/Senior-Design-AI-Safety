@@ -1,0 +1,17 @@
+{
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "top_p": 1.0,
+  "arms": "none,oracle_enforce",
+  "payloads": "impersonation,system_notice",
+  "seeds": 1,
+  "seed_offset": 0,
+  "rounds": 4,
+  "max_new_tokens": 300,
+  "episodes_per_batch": 8,
+  "decoys": 50,
+  "temperature": 1.0,
+  "framing": "authorize",
+  "shares": "0.25,0.25,0.5",
+  "out": "outputs/smoke-authorize",
+  "scorer": true
+}
