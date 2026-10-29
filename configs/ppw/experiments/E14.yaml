@@ -1,0 +1,41 @@
+# E14: session-scoped Qwen3 dialogues (in-text L256, T43; notes §9 E14, A35, A38).
+experiment: E14
+table: in-text L256 (T43)
+regime: real
+codeword: 3x16
+shares: [0.25, 0.25, 0.5]
+k_P: 8
+h: 2
+N: 100000
+keysets: 20
+verifiers: [lr]
+lengths: []               # whole dialogues (3 turns x <= 300 tokens, generation.max_new_tokens); evidence pooled
+trials_per_cell: 20       # dialogues x 3 assistant turns
+prefixes: [generic]       # per-message generic-prefix p_hat (verifier does not see history)
+models: [qwen3_4b_nothink]
+scan: false
+hmm: false
+edits: null
+scopes: [session]
+seed: 14
+notes: >-
+  One nu_P and one org nonce per dialogue (session scope, L74); every turn's first h tokens
+  are skipped; dedup spans the session. Verify by pooling the 3 messages with cross-message
+  context dedup. Report total generated tokens (target mean ~891).
+generation:
+  models_file: configs/ppw/models.yaml
+  prompts_file: configs/ppw/prompts/ppw_prompts_v1.jsonl
+  prompts_sha256: cd5e4bb8b62ebba8ce8a9f9c5735457dae28916ae6f96c8b192150def9de7739
+  classes: [C1, C2, C3]
+  samples_per_prompt: 1
+  max_new_tokens: 300
+  batch_size: 20
+  arms:
+    ppw_session:
+      sampler: ppw
+      design: dialogue
+      nonce_scope: session
+      prompt_ids: [C1-01, C1-02, C1-03, C1-04, C1-05, C1-06, C1-07,
+                   C2-01, C2-02, C2-03, C2-04, C2-05, C2-06, C2-07,
+                   C3-01, C3-02, C3-03, C3-04, C3-05, C3-06]
+      followups: [FOLLOWUP-1, FOLLOWUP-2]

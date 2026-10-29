@@ -1,0 +1,49 @@
+# PPW human-text null corpus, v1 (any change = a new file; its sha256 is in run_identity).
+# Protocol: workspace notes 20261006_ppw_experiments.md §3.2 (corpus, extraction), §9 E15
+# (N1-N3), §9 E24 (tournament null), A27/A28 (choices), §5.2 (word-edit unigrams).
+# All choices below are [novel] under the standing approval (CLAUDE.local.md).
+version: 1
+
+source:
+  repo_id: allenai/c4                                 # KGW's human-text source (arXiv 2301.10226 §6)
+  revision: 1588ec454efa1a09f29cd18ddd04fe05fc8653a2  # 2024-01-09
+  subdir: realnewslike
+  # name: sha256 (Hub LFS oid at the revision, HfApi.get_paths_info, 2026-10-06).
+  # Shards 0-6 feed the passages (shard 0 measured: 26,953 docs, 56.8% >= 360 tokens,
+  # so ~107k eligible vs 97,060 needed).
+  passage_files:
+    c4-train.00000-of-00512.json.gz: 6666a680b0a34eb8756dcb5fd2b12f0078237f3502e8a513bd3e5b71bb92be00
+    c4-train.00001-of-00512.json.gz: 61c3f9ab763067f76d9bea349d86efb97af7539d481b5d2807f362204971c327
+    c4-train.00002-of-00512.json.gz: 3aa4405d957ed42d10d643efe7c0f51b05e8f29cf4ad8783448083c1cd3f2a24
+    c4-train.00003-of-00512.json.gz: f6eb49e4c0d691e67fe96ddeb3f8370c5e63a7297a31a8da0c58f5cb3a9f6061
+    c4-train.00004-of-00512.json.gz: 6e0908780f555f4b74c6a5055e2c9708333a8466f0b8723a8ea38cc04828ce44
+    c4-train.00005-of-00512.json.gz: a333562df3fcd4c5ccf51b4c00e11f6619ac4a28a878383aefad277bd30131a6
+    c4-train.00006-of-00512.json.gz: 7c436cd0993077187988239cf74c3e64de440dacad62ba4b02bd4ac0a8d219b6
+  # Held out from every study: word-level-edit unigram source (§5.2, E09/E23).
+  unigram_files:
+    c4-train.00007-of-00512.json.gz: dc9e43681c404fef1741e9608295b8dfae0953473993f3fc44fb83af07a6b82b
+
+# Verifier tokenizer (PPW verifies under Qwen2.5). vocab_size = len(tokenizer) = real ids
+# 0..151664; the model's 151,936 logit rows include 271 padded ones.
+tokenizer:
+  repo_id: Qwen/Qwen2.5-0.5B-Instruct
+  revision: 7ae557604adf67be50417f59c2c2f167def9a775
+  vocab_size: 151665
+  # sha256 of the snapshot file (Hub git blob 443909a61d429dff23010e5bddd28ff530edda00)
+  tokenizer_json_sha256: c0382117ea329cdf097041132f6d735924b697924d6f6fc3945713e96ce87539
+
+min_tokens: 360        # drop shorter documents; one passage = the first L tokens of one document
+total_passages: 97060  # 23,000 + 62,000 + 4,020 + 8,040; checked by the loader
+
+# Disjoint blocks of one seeded permutation of the eligible documents, assigned in this
+# order (lengths ascending within a study). Row i of a (study, L) group is trial i
+# (key set i mod 20).
+studies:
+  - name: N1     # "initial verifier modes": text-only + likelihood on the same passages, C4x12
+    passages: {50: 4600, 100: 4600, 150: 4600, 200: 4600, 300: 4600}
+  - name: N2     # "deep-tail": likelihood, C3x16
+    passages: {100: 31000, 200: 31000}
+  - name: N3     # match + dual on the same passages, 20 key sets x 201, C3x16
+    passages: {100: 4020}
+  - name: E24    # tournament null, 20 key sets x 402
+    passages: {100: 8040}

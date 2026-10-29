@@ -1,0 +1,521 @@
+# PPW replication target table, v1 (any change = a new version; its sha256 is in run_identity).
+# Every number of Daniel's draft (main_9_29.tex, main text + appendix) as transcribed in the
+# workspace notes 20261006_ppw_experiments.md §7 (T1-T78), cross-checked against the .tex lines.
+# Read by pipelines/ppw_aggregate.py; parsed by ppw/targets.py (parse_target_table).
+# Acceptance rules: notes §12 (12.1 consistency, 12.2 claims Q1-Q15, 12.4 verdict); the null
+# criteria (12.3) are in configs/ppw/experiments/E15.yaml.
+#
+# Target fields:
+#   id        unique; target = §7 row (T1..T78); table = LaTeX label or text:<topic>;
+#             row/col = position in the paper-style table; tex = draft line(s).
+#   kind      rate | mean | ratio | count.
+#   role      target (default; counts toward the §12.1 consistent fraction) | restatement
+#             (repeats `restates`, same reported value; not counted twice) | null (a §12.3
+#             zero; must be 0) | info (reported only: tilt rows (E20 is qualitative), absolute
+#             PPL under another oracle, null trial counts, hardware-dependent costs).
+#   value     reported value or [lo, hi] range; decimals = its decimal places (default 2).
+#   n_paper   the draft's n: 200 where stated or implied (replay captions, L146; A43), 75 for
+#             tab:models, 20 dialogues, 70 regeneration pairs, else 70 (§12.1).
+#   ratio     band [lo, hi] (our CI must overlap) or above (our CI lower limit must exceed).
+#   measure   experiment (or list) + cell factors + metric over per-trial records, or
+#             source {run_set: self|prep, stage, cell, key} for a value in a stage's
+#             metrics.json (key = dotted path; a {value, lo, hi} mapping keeps its CI).
+#
+# Record vocabulary (matched in a record's `cell`, then at top level; a list = any of):
+#   replay (ppw.experiments.cells): arm, bank_class, codeword, h, rounds (nA/nO/nP), tilt,
+#     composition (O100+E100, ...; single writer O<n>), n, edit_rate, verifier (text|lr|
+#     match|dual|binomial_db|binomial_blind), weighting, mode (whole|scan), org_mode.
+#   real (ppw_realverify): n, verifier (also regeneration|entropy|match_win|binomial), prefix,
+#     edit_rate, scope, codeword, h, model, sampler, condition (pair records: the realgen arm,
+#     e.g. same_record_noskip = prompt skip off; E25: the sender class); top level
+#     content_class.
+#   null (ppw_nullverify; E15 arms n1-n3 and E24): study (N1|N2|N3|E24) + the replay axes.
+#   metrics: ai_detect, org_detect, priv_correct, misattribution, invalid, foreign_mean,
+#     foreign_any, owner_retained, first_agree, common_prefix, resolution_correct,
+#     higher_than_true, entropy_open_mean, n_tokens; derived: priv_auth / priv_likely (from
+#     priv_status, any case), scored_fraction, match_win_rate / match_null_rate (mw_*), one;
+#     log-p fields (ai_logp, org_logp, log_B_FA) with `threshold`: events p <= threshold.
+version: 1
+
+defaults: {decimals: 2, role: target}
+
+acceptance:
+  validated: 0.90      # §12.4
+  partial: 0.75        # §12.4
+  mean_rel_tol: 0.05   # §12.1 means: CI widened by 5% relative [novel]
+  alpha: 0.05
+  n_boot: 2000
+  seed: 0
+
+targets:
+  # T1-T4 tab:replay (L164-167): replay, 3x16, whole text; AI/Org/Priv per cell; n=200 (L146 caption)
+  - {id: T1.text.ai.50, target: T1, table: "tab:replay", row: Text-only, col: "50", tex: L164, kind: rate, value: 0.82, n_paper: 200, experiment: E01, cell: {verifier: text, n: 50}, metric: ai_detect}
+  - {id: T1.text.org.50, target: T1, table: "tab:replay", row: Text-only, col: "50", tex: L164, kind: rate, value: 0.27, n_paper: 200, experiment: E01, cell: {verifier: text, n: 50}, metric: org_detect}
+  - {id: T1.text.priv.50, target: T1, table: "tab:replay", row: Text-only, col: "50", tex: L164, kind: rate, value: 0.03, n_paper: 200, experiment: E01, cell: {verifier: text, n: 50}, metric: priv_correct}
+  - {id: T1.text.ai.75, target: T1, table: "tab:replay", row: Text-only, col: "75", tex: L164, kind: rate, value: 0.95, n_paper: 200, experiment: E01, cell: {verifier: text, n: 75}, metric: ai_detect}
+  - {id: T1.text.org.75, target: T1, table: "tab:replay", row: Text-only, col: "75", tex: L164, kind: rate, value: 0.57, n_paper: 200, experiment: E01, cell: {verifier: text, n: 75}, metric: org_detect}
+  - {id: T1.text.priv.75, target: T1, table: "tab:replay", row: Text-only, col: "75", tex: L164, kind: rate, value: 0.23, n_paper: 200, experiment: E01, cell: {verifier: text, n: 75}, metric: priv_correct}
+  - {id: T1.text.ai.100, target: T1, table: "tab:replay", row: Text-only, col: "100", tex: L164, kind: rate, value: 0.98, n_paper: 200, experiment: E01, cell: {verifier: text, n: 100}, metric: ai_detect}
+  - {id: T1.text.org.100, target: T1, table: "tab:replay", row: Text-only, col: "100", tex: L164, kind: rate, value: 0.74, n_paper: 200, experiment: E01, cell: {verifier: text, n: 100}, metric: org_detect}
+  - {id: T1.text.priv.100, target: T1, table: "tab:replay", row: Text-only, col: "100", tex: L164, kind: rate, value: 0.54, n_paper: 200, experiment: E01, cell: {verifier: text, n: 100}, metric: priv_correct}
+  - {id: T2.lr.ai.50, target: T2, table: "tab:replay", row: Likelihood, col: "50", tex: L165, kind: rate, value: 0.94, n_paper: 200, experiment: E01, cell: {verifier: lr, n: 50}, metric: ai_detect}
+  - {id: T2.lr.org.50, target: T2, table: "tab:replay", row: Likelihood, col: "50", tex: L165, kind: rate, value: 0.47, n_paper: 200, experiment: E01, cell: {verifier: lr, n: 50}, metric: org_detect}
+  - {id: T2.lr.priv.50, target: T2, table: "tab:replay", row: Likelihood, col: "50", tex: L165, kind: rate, value: 0.29, n_paper: 200, experiment: E01, cell: {verifier: lr, n: 50}, metric: priv_correct}
+  - {id: T2.lr.ai.75, target: T2, table: "tab:replay", row: Likelihood, col: "75", tex: L165, kind: rate, value: 0.99, n_paper: 200, experiment: E01, cell: {verifier: lr, n: 75}, metric: ai_detect}
+  - {id: T2.lr.org.75, target: T2, table: "tab:replay", row: Likelihood, col: "75", tex: L165, kind: rate, value: 0.81, n_paper: 200, experiment: E01, cell: {verifier: lr, n: 75}, metric: org_detect}
+  - {id: T2.lr.priv.75, target: T2, table: "tab:replay", row: Likelihood, col: "75", tex: L165, kind: rate, value: 0.76, n_paper: 200, experiment: E01, cell: {verifier: lr, n: 75}, metric: priv_correct}
+  - {id: T2.lr.ai.100, target: T2, table: "tab:replay", row: Likelihood, col: "100", tex: L165, kind: rate, value: 1.0, n_paper: 200, experiment: E01, cell: {verifier: lr, n: 100}, metric: ai_detect}
+  - {id: T2.lr.org.100, target: T2, table: "tab:replay", row: Likelihood, col: "100", tex: L165, kind: rate, value: 0.95, n_paper: 200, experiment: E01, cell: {verifier: lr, n: 100}, metric: org_detect}
+  - {id: T2.lr.priv.100, target: T2, table: "tab:replay", row: Likelihood, col: "100", tex: L165, kind: rate, value: 0.97, n_paper: 200, experiment: E01, cell: {verifier: lr, n: 100}, metric: priv_correct}
+  - {id: T3.match.ai.50, target: T3, table: "tab:replay", row: Match, col: "50", tex: L166, kind: rate, value: 0.98, n_paper: 200, experiment: E01, cell: {verifier: match, n: 50}, metric: ai_detect}
+  - {id: T3.match.org.50, target: T3, table: "tab:replay", row: Match, col: "50", tex: L166, kind: rate, value: 0.74, n_paper: 200, experiment: E01, cell: {verifier: match, n: 50}, metric: org_detect}
+  - {id: T3.match.priv.50, target: T3, table: "tab:replay", row: Match, col: "50", tex: L166, kind: rate, value: 0.68, n_paper: 200, experiment: E01, cell: {verifier: match, n: 50}, metric: priv_correct}
+  - {id: T3.match.ai.75, target: T3, table: "tab:replay", row: Match, col: "75", tex: L166, kind: rate, value: 0.99, n_paper: 200, experiment: E01, cell: {verifier: match, n: 75}, metric: ai_detect}
+  - {id: T3.match.org.75, target: T3, table: "tab:replay", row: Match, col: "75", tex: L166, kind: rate, value: 0.99, n_paper: 200, experiment: E01, cell: {verifier: match, n: 75}, metric: org_detect}
+  - {id: T3.match.priv.75, target: T3, table: "tab:replay", row: Match, col: "75", tex: L166, kind: rate, value: 0.95, n_paper: 200, experiment: E01, cell: {verifier: match, n: 75}, metric: priv_correct}
+  - {id: T3.match.ai.100, target: T3, table: "tab:replay", row: Match, col: "100", tex: L166, kind: rate, value: 1.0, n_paper: 200, experiment: E01, cell: {verifier: match, n: 100}, metric: ai_detect}
+  - {id: T3.match.org.100, target: T3, table: "tab:replay", row: Match, col: "100", tex: L166, kind: rate, value: 0.99, n_paper: 200, experiment: E01, cell: {verifier: match, n: 100}, metric: org_detect}
+  - {id: T3.match.priv.100, target: T3, table: "tab:replay", row: Match, col: "100", tex: L166, kind: rate, value: 0.99, n_paper: 200, experiment: E01, cell: {verifier: match, n: 100}, metric: priv_correct}
+  - {id: T4.dual.ai.50, target: T4, table: "tab:replay", row: Dual, col: "50", tex: L167, kind: rate, value: 0.97, n_paper: 200, experiment: E01, cell: {verifier: dual, n: 50}, metric: ai_detect}
+  - {id: T4.dual.org.50, target: T4, table: "tab:replay", row: Dual, col: "50", tex: L167, kind: rate, value: 0.78, n_paper: 200, experiment: E01, cell: {verifier: dual, n: 50}, metric: org_detect}
+  - {id: T4.dual.priv.50, target: T4, table: "tab:replay", row: Dual, col: "50", tex: L167, kind: rate, value: 0.62, n_paper: 200, experiment: E01, cell: {verifier: dual, n: 50}, metric: priv_correct}
+  - {id: T4.dual.ai.75, target: T4, table: "tab:replay", row: Dual, col: "75", tex: L167, kind: rate, value: 1.0, n_paper: 200, experiment: E01, cell: {verifier: dual, n: 75}, metric: ai_detect}
+  - {id: T4.dual.org.75, target: T4, table: "tab:replay", row: Dual, col: "75", tex: L167, kind: rate, value: 0.97, n_paper: 200, experiment: E01, cell: {verifier: dual, n: 75}, metric: org_detect}
+  - {id: T4.dual.priv.75, target: T4, table: "tab:replay", row: Dual, col: "75", tex: L167, kind: rate, value: 0.95, n_paper: 200, experiment: E01, cell: {verifier: dual, n: 75}, metric: priv_correct}
+  - {id: T4.dual.ai.100, target: T4, table: "tab:replay", row: Dual, col: "100", tex: L167, kind: rate, value: 1.0, n_paper: 200, experiment: E01, cell: {verifier: dual, n: 100}, metric: ai_detect}
+  - {id: T4.dual.org.100, target: T4, table: "tab:replay", row: Dual, col: "100", tex: L167, kind: rate, value: 0.99, n_paper: 200, experiment: E01, cell: {verifier: dual, n: 100}, metric: org_detect}
+  - {id: T4.dual.priv.100, target: T4, table: "tab:replay", row: Dual, col: "100", tex: L167, kind: rate, value: 1.0, n_paper: 200, experiment: E01, cell: {verifier: dual, n: 100}, metric: priv_correct}
+  # T5 (L154): in-text restatements of tab:replay
+  - {id: T5.text.priv.100, target: T5, table: "text:power (L154)", row: "Text-only private", col: "100", tex: L154, kind: rate, role: restatement, value: 0.54, n_paper: 200, restates: T1.text.priv.100}
+  - {id: T5.lr.priv.100, target: T5, table: "text:power (L154)", row: "Likelihood private", col: "100", tex: L154, kind: rate, role: restatement, value: 0.97, n_paper: 200, restates: T2.lr.priv.100}
+  - {id: T5.dual.priv.100, target: T5, table: "text:power (L154)", row: "Dual private", col: "100", tex: L154, kind: rate, role: restatement, value: 1.0, n_paper: 200, restates: T4.dual.priv.100}
+  - {id: T5.dual.ai.50, target: T5, table: "text:power (L154)", row: "Dual AI", col: "50", tex: L154, kind: rate, role: restatement, value: 0.97, n_paper: 200, restates: T4.dual.ai.50}
+  - {id: T5.dual.org.100, target: T5, table: "text:power (L154)", row: "Dual org", col: "100", tex: L154, kind: rate, role: restatement, value: 0.99, n_paper: 200, restates: T4.dual.org.100}
+  # T6-T7 (L172): chunk-size comparison, separate run from tab:replay (E02); n=200 assumed (A43)
+  - {id: T6.4x12.lr.priv.75, target: T6, table: "text:chunk-size (L172)", row: "Likelihood private", col: "4x12 @75", tex: L172, kind: rate, value: 0.65, n_paper: 200, experiment: E02, cell: {codeword: "4x12", verifier: lr, n: 75}, metric: priv_correct}
+  - {id: T6.3x16.lr.priv.75, target: T6, table: "text:chunk-size (L172)", row: "Likelihood private", col: "3x16 @75", tex: L172, kind: rate, value: 0.85, n_paper: 200, experiment: E02, cell: {codeword: "3x16", verifier: lr, n: 75}, metric: priv_correct}
+  - {id: T6.4x12.lr.priv.100, target: T6, table: "text:chunk-size (L172)", row: "Likelihood private", col: "4x12 @100", tex: L172, kind: rate, value: 0.88, n_paper: 200, experiment: E02, cell: {codeword: "4x12", verifier: lr, n: 100}, metric: priv_correct}
+  - {id: T6.3x16.lr.priv.100, target: T6, table: "text:chunk-size (L172)", row: "Likelihood private", col: "3x16 @100", tex: L172, kind: rate, value: 0.97, n_paper: 200, experiment: E02, cell: {codeword: "3x16", verifier: lr, n: 100}, metric: priv_correct}
+  - {id: T7.4x12.text.priv.100, target: T7, table: "text:chunk-size (L172)", row: "Text-only private", col: "4x12 @100", tex: L172, kind: rate, value: 0.4, n_paper: 200, experiment: E02, cell: {codeword: "4x12", verifier: text, n: 100}, metric: priv_correct}
+  - {id: T7.3x16.text.priv.100, target: T7, table: "text:chunk-size (L172)", row: "Text-only private", col: "3x16 @100", tex: L172, kind: rate, value: 0.54, n_paper: 200, experiment: E02, cell: {codeword: "3x16", verifier: text, n: 100}, metric: priv_correct}
+  # T8-T12 tab:real (L184-188): real Qwen2.5 prose (C1-C3), 4x12; n unknown -> 70 (§12.1)
+  - {id: T8.50, target: T8, table: "tab:real", row: "AI, generic prefix", col: "50", tex: L184, kind: rate, value: 0.57, n_paper: 70, experiment: E03, cell: {verifier: lr, prefix: generic, n: 50, content_class: [C1, C2, C3]}, metric: ai_detect}
+  - {id: T8.100, target: T8, table: "tab:real", row: "AI, generic prefix", col: "100", tex: L184, kind: rate, value: 0.96, n_paper: 70, experiment: E03, cell: {verifier: lr, prefix: generic, n: 100, content_class: [C1, C2, C3]}, metric: ai_detect}
+  - {id: T8.150, target: T8, table: "tab:real", row: "AI, generic prefix", col: "150", tex: L184, kind: rate, value: 0.99, n_paper: 70, experiment: E03, cell: {verifier: lr, prefix: generic, n: 150, content_class: [C1, C2, C3]}, metric: ai_detect}
+  - {id: T8.200, target: T8, table: "tab:real", row: "AI, generic prefix", col: "200", tex: L184, kind: rate, value: 1.0, n_paper: 70, experiment: E03, cell: {verifier: lr, prefix: generic, n: 200, content_class: [C1, C2, C3]}, metric: ai_detect}
+  - {id: T9.50, target: T9, table: "tab:real", row: "Organization, generic", col: "50", tex: L185, kind: rate, value: 0.16, n_paper: 70, experiment: E03, cell: {verifier: lr, prefix: generic, n: 50, content_class: [C1, C2, C3]}, metric: org_detect}
+  - {id: T9.100, target: T9, table: "tab:real", row: "Organization, generic", col: "100", tex: L185, kind: rate, value: 0.77, n_paper: 70, experiment: E03, cell: {verifier: lr, prefix: generic, n: 100, content_class: [C1, C2, C3]}, metric: org_detect}
+  - {id: T9.150, target: T9, table: "tab:real", row: "Organization, generic", col: "150", tex: L185, kind: rate, value: 0.93, n_paper: 70, experiment: E03, cell: {verifier: lr, prefix: generic, n: 150, content_class: [C1, C2, C3]}, metric: org_detect}
+  - {id: T9.200, target: T9, table: "tab:real", row: "Organization, generic", col: "200", tex: L185, kind: rate, value: 1.0, n_paper: 70, experiment: E03, cell: {verifier: lr, prefix: generic, n: 200, content_class: [C1, C2, C3]}, metric: org_detect}
+  - {id: T10.50, target: T10, table: "tab:real", row: "Private, generic", col: "50", tex: L186, kind: rate, value: 0.05, n_paper: 70, experiment: E03, cell: {verifier: lr, prefix: generic, n: 50, content_class: [C1, C2, C3]}, metric: priv_correct}
+  - {id: T10.100, target: T10, table: "tab:real", row: "Private, generic", col: "100", tex: L186, kind: rate, value: 0.43, n_paper: 70, experiment: E03, cell: {verifier: lr, prefix: generic, n: 100, content_class: [C1, C2, C3]}, metric: priv_correct}
+  - {id: T10.150, target: T10, table: "tab:real", row: "Private, generic", col: "150", tex: L186, kind: rate, value: 0.8, n_paper: 70, experiment: E03, cell: {verifier: lr, prefix: generic, n: 150, content_class: [C1, C2, C3]}, metric: priv_correct}
+  - {id: T10.200, target: T10, table: "tab:real", row: "Private, generic", col: "200", tex: L186, kind: rate, value: 0.97, n_paper: 70, experiment: E03, cell: {verifier: lr, prefix: generic, n: 200, content_class: [C1, C2, C3]}, metric: priv_correct}
+  - {id: T11.50, target: T11, table: "tab:real", row: "Private, true prompt", col: "50", tex: L187, kind: rate, value: 0.12, n_paper: 70, experiment: E03, cell: {verifier: lr, prefix: "true", n: 50, content_class: [C1, C2, C3]}, metric: priv_correct}
+  - {id: T11.100, target: T11, table: "tab:real", row: "Private, true prompt", col: "100", tex: L187, kind: rate, value: 0.56, n_paper: 70, experiment: E03, cell: {verifier: lr, prefix: "true", n: 100, content_class: [C1, C2, C3]}, metric: priv_correct}
+  - {id: T11.150, target: T11, table: "tab:real", row: "Private, true prompt", col: "150", tex: L187, kind: rate, value: 0.86, n_paper: 70, experiment: E03, cell: {verifier: lr, prefix: "true", n: 150, content_class: [C1, C2, C3]}, metric: priv_correct}
+  - {id: T11.200, target: T11, table: "tab:real", row: "Private, true prompt", col: "200", tex: L187, kind: rate, value: 0.97, n_paper: 70, experiment: E03, cell: {verifier: lr, prefix: "true", n: 200, content_class: [C1, C2, C3]}, metric: priv_correct}
+  - {id: T12.100, target: T12, table: "tab:real", row: "Private, text-only", col: "100", tex: L188, kind: rate, value: 0.31, n_paper: 70, experiment: E03, cell: {verifier: text, n: 100, content_class: [C1, C2, C3]}, metric: priv_correct}
+  - {id: T12.200, target: T12, table: "tab:real", row: "Private, text-only", col: "200", tex: L188, kind: rate, value: 0.76, n_paper: 70, experiment: E03, cell: {verifier: text, n: 200, content_class: [C1, C2, C3]}, metric: priv_correct}
+  - {id: T10.restated.200, target: T10, table: "text:real (L174)", row: "Private, generic", col: "200", tex: L174, kind: rate, role: restatement, value: 0.97, n_paper: 70, restates: T10.200}
+  # T13 (L174): mean token entropy, real openings (first 100 generated tokens, A40) vs replay bank
+  - {id: T13.openings, target: T13, table: "text:entropy (L174)", row: "Mean entropy (nats)", col: "real openings", tex: L174, kind: mean, value: 1.77, experiment: E03, cell: {verifier: entropy, content_class: [C1, C2, C3]}, metric: entropy_open_mean, note: "per-generation mean H over the first 100 generated tokens of the E03 prose texts (E05b, A40)"}
+  - {id: T13.openings.plain, target: T13, table: "text:entropy (L174)", row: "Mean entropy (nats)", col: "real openings, plain T=1 check", tex: L174, kind: mean, role: info, value: 1.77, experiment: E05, cell: {verifier: entropy}, metric: entropy_open_mean, note: "E05b check: the race is distribution-preserving, so plain openings should match"}
+  - {id: T13.bank, target: T13, table: "text:entropy (L174)", row: "Mean entropy (nats)", col: "replay bank", tex: L174, kind: mean, value: 2.05, source: {run_set: prep, stage: bank, cell: all, key: entropy_nats.overall}, note: "reported as approximately 2.05; A4 bank decision"}
+  # T14 (L174): 60% private / 4-bit nonce (E04), likelihood generic; n unknown -> 70
+  - {id: T14.100, target: T14, table: "text:real (L174)", row: "60% private, 4-bit nonce", col: "100", tex: L174, kind: rate, value: 0.7, n_paper: 70, experiment: E04, cell: {verifier: lr, prefix: generic, n: 100}, metric: priv_correct}
+  - {id: T14.150, target: T14, table: "text:real (L174)", row: "60% private, 4-bit nonce", col: "150", tex: L174, kind: rate, value: 0.96, n_paper: 70, experiment: E04, cell: {verifier: lr, prefix: generic, n: 150}, metric: priv_correct}
+  # T15 (L193): match-win diagnostic, general layer, pooled over slots (E06 on the E03 texts at n=200)
+  - {id: T15.match_win_rate.generic, target: T15, table: "text:match-win (L193)", row: "General-layer race win", col: "generic prefix", tex: L193, kind: mean, value: 0.84, decimals: 2, experiment: E06, cell: {verifier: match_win, prefix: generic, n: 200, content_class: [C1, C2, C3]}, metric: match_win_rate, weight: mw_slots}
+  - {id: T15.match_win_rate.true, target: T15, table: "text:match-win (L193)", row: "General-layer race win", col: "true prefix", tex: L193, kind: mean, value: 0.994, decimals: 3, experiment: E06, cell: {verifier: match_win, prefix: "true", n: 200, content_class: [C1, C2, C3]}, metric: match_win_rate, weight: mw_slots}
+  - {id: T15.match_null_rate.generic, target: T15, table: "text:match-win (L193)", row: "Null win probability", col: "generic prefix", tex: L193, kind: mean, value: 0.42, decimals: 2, experiment: E06, cell: {verifier: match_win, prefix: generic, n: 200, content_class: [C1, C2, C3]}, metric: match_null_rate, weight: mw_slots}
+  # T16-T19 tab:edits (L206-209): replay mixed token edits, likelihood, 4x12; n=200 assumed (A43)
+  - {id: T16.q0, target: T16, table: "tab:edits", row: "h=1, 100 tokens", col: Clean, tex: L206, kind: rate, value: 0.91, n_paper: 200, experiment: E07, cell: {h: 1, n: 100, edit_rate: 0.0, verifier: lr}, metric: priv_correct}
+  - {id: T16.q5, target: T16, table: "tab:edits", row: "h=1, 100 tokens", col: "5%", tex: L206, kind: rate, value: 0.77, n_paper: 200, experiment: E07, cell: {h: 1, n: 100, edit_rate: 0.05, verifier: lr}, metric: priv_correct}
+  - {id: T16.q10, target: T16, table: "tab:edits", row: "h=1, 100 tokens", col: "10%", tex: L206, kind: rate, value: 0.66, n_paper: 200, experiment: E07, cell: {h: 1, n: 100, edit_rate: 0.1, verifier: lr}, metric: priv_correct}
+  - {id: T16.q20, target: T16, table: "tab:edits", row: "h=1, 100 tokens", col: "20%", tex: L206, kind: rate, value: 0.27, n_paper: 200, experiment: E07, cell: {h: 1, n: 100, edit_rate: 0.2, verifier: lr}, metric: priv_correct}
+  - {id: T17.q0, target: T17, table: "tab:edits", row: "h=1, 150 tokens", col: Clean, tex: L207, kind: rate, value: 1.0, n_paper: 200, experiment: E07, cell: {h: 1, n: 150, edit_rate: 0.0, verifier: lr}, metric: priv_correct}
+  - {id: T17.q5, target: T17, table: "tab:edits", row: "h=1, 150 tokens", col: "5%", tex: L207, kind: rate, value: 0.99, n_paper: 200, experiment: E07, cell: {h: 1, n: 150, edit_rate: 0.05, verifier: lr}, metric: priv_correct}
+  - {id: T17.q10, target: T17, table: "tab:edits", row: "h=1, 150 tokens", col: "10%", tex: L207, kind: rate, value: 0.94, n_paper: 200, experiment: E07, cell: {h: 1, n: 150, edit_rate: 0.1, verifier: lr}, metric: priv_correct}
+  - {id: T17.q20, target: T17, table: "tab:edits", row: "h=1, 150 tokens", col: "20%", tex: L207, kind: rate, value: 0.68, n_paper: 200, experiment: E07, cell: {h: 1, n: 150, edit_rate: 0.2, verifier: lr}, metric: priv_correct}
+  - {id: T18.q0, target: T18, table: "tab:edits", row: "h=2, 100 tokens", col: Clean, tex: L208, kind: rate, value: 0.89, n_paper: 200, experiment: E07, cell: {h: 2, n: 100, edit_rate: 0.0, verifier: lr}, metric: priv_correct}
+  - {id: T18.q5, target: T18, table: "tab:edits", row: "h=2, 100 tokens", col: "5%", tex: L208, kind: rate, value: 0.62, n_paper: 200, experiment: E07, cell: {h: 2, n: 100, edit_rate: 0.05, verifier: lr}, metric: priv_correct}
+  - {id: T18.q10, target: T18, table: "tab:edits", row: "h=2, 100 tokens", col: "10%", tex: L208, kind: rate, value: 0.36, n_paper: 200, experiment: E07, cell: {h: 2, n: 100, edit_rate: 0.1, verifier: lr}, metric: priv_correct}
+  - {id: T18.q20, target: T18, table: "tab:edits", row: "h=2, 100 tokens", col: "20%", tex: L208, kind: rate, value: 0.1, n_paper: 200, experiment: E07, cell: {h: 2, n: 100, edit_rate: 0.2, verifier: lr}, metric: priv_correct}
+  - {id: T19.q0, target: T19, table: "tab:edits", row: "h=2, 150 tokens", col: Clean, tex: L209, kind: rate, value: 0.99, n_paper: 200, experiment: E07, cell: {h: 2, n: 150, edit_rate: 0.0, verifier: lr}, metric: priv_correct}
+  - {id: T19.q5, target: T19, table: "tab:edits", row: "h=2, 150 tokens", col: "5%", tex: L209, kind: rate, value: 0.95, n_paper: 200, experiment: E07, cell: {h: 2, n: 150, edit_rate: 0.05, verifier: lr}, metric: priv_correct}
+  - {id: T19.q10, target: T19, table: "tab:edits", row: "h=2, 150 tokens", col: "10%", tex: L209, kind: rate, value: 0.83, n_paper: 200, experiment: E07, cell: {h: 2, n: 150, edit_rate: 0.1, verifier: lr}, metric: priv_correct}
+  - {id: T19.q20, target: T19, table: "tab:edits", row: "h=2, 150 tokens", col: "20%", tex: L209, kind: rate, value: 0.42, n_paper: 200, experiment: E07, cell: {h: 2, n: 150, edit_rate: 0.2, verifier: lr}, metric: priv_correct}
+  # T20-T22 (L196): real h=1 vs h=2 clean @200 (E08 vs E03); real word edits (E09); n unknown -> 70
+  - {id: T20.h1.200, target: T20, table: "text:edits (L196)", row: "Real clean private @200", col: "h=1", tex: L196, kind: rate, value: 0.62, n_paper: 70, experiment: E08, cell: {verifier: lr, prefix: generic, n: 200}, metric: priv_correct}
+  - {id: T20.h2.200, target: T20, table: "text:edits (L196)", row: "Real clean private @200", col: "h=2", tex: L196, kind: rate, role: restatement, value: 0.97, n_paper: 70, restates: T10.200}
+  - {id: T21.q0, target: T21, table: "text:edits (L196)", row: "Real word edits @100", col: "0%", tex: L196, kind: rate, value: 0.42, n_paper: 70, experiment: E09, cell: {verifier: lr, prefix: generic, n: 100, edit_rate: 0.0, content_class: [C1, C2, C3]}, metric: priv_correct}
+  - {id: T21.q5, target: T21, table: "text:edits (L196)", row: "Real word edits @100", col: "5%", tex: L196, kind: rate, value: 0.26, n_paper: 70, experiment: E09, cell: {verifier: lr, prefix: generic, n: 100, edit_rate: 0.05, content_class: [C1, C2, C3]}, metric: priv_correct}
+  - {id: T21.q10, target: T21, table: "text:edits (L196)", row: "Real word edits @100", col: "10%", tex: L196, kind: rate, value: 0.15, n_paper: 70, experiment: E09, cell: {verifier: lr, prefix: generic, n: 100, edit_rate: 0.1, content_class: [C1, C2, C3]}, metric: priv_correct}
+  - {id: T22.q0, target: T22, table: "text:edits (L196)", row: "Real word edits @200", col: "0%", tex: L196, kind: rate, value: 0.92, n_paper: 70, experiment: E09, cell: {verifier: lr, prefix: generic, n: 200, edit_rate: 0.0, content_class: [C1, C2, C3]}, metric: priv_correct}
+  - {id: T22.q5, target: T22, table: "text:edits (L196)", row: "Real word edits @200", col: "5%", tex: L196, kind: rate, value: 0.79, n_paper: 70, experiment: E09, cell: {verifier: lr, prefix: generic, n: 200, edit_rate: 0.05, content_class: [C1, C2, C3]}, metric: priv_correct}
+  - {id: T22.q10, target: T22, table: "text:edits (L196)", row: "Real word edits @200", col: "10%", tex: L196, kind: rate, value: 0.61, n_paper: 70, experiment: E09, cell: {verifier: lr, prefix: generic, n: 200, edit_rate: 0.1, content_class: [C1, C2, C3]}, metric: priv_correct}
+  # T23-T28 tab:splice (L224-229): replay 3x16 likelihood (A16); mode whole/scan; HMM span metrics of scan; n=200
+  - {id: T23.whole, target: T23, table: "tab:splice", row: "Owner 100 + external 100", col: Whole, tex: L224, kind: rate, value: 0.26, n_paper: 200, experiment: E10, cell: {composition: "O100+E100", mode: whole, verifier: lr}, metric: priv_correct}
+  - {id: T23.scan, target: T23, table: "tab:splice", row: "Owner 100 + external 100", col: Scan, tex: L224, kind: rate, value: 0.82, n_paper: 200, experiment: E10, cell: {composition: "O100+E100", mode: scan, verifier: lr}, metric: priv_correct}
+  - {id: T23.foreign_mean, target: T23, table: "tab:splice", row: "Owner 100 + external 100", col: "Foreign mean", tex: L224, kind: mean, value: 0.002, decimals: 3, experiment: E10, cell: {composition: "O100+E100", mode: scan, verifier: lr}, metric: foreign_mean}
+  - {id: T23.foreign_any, target: T23, table: "tab:splice", row: "Owner 100 + external 100", col: "Foreign any", tex: L224, kind: rate, value: 0.025, n_paper: 200, decimals: 3, experiment: E10, cell: {composition: "O100+E100", mode: scan, verifier: lr}, metric: foreign_any}
+  - {id: T23.owner_retained, target: T23, table: "tab:splice", row: "Owner 100 + external 100", col: "Owner retained", tex: L224, kind: mean, value: 0.73, experiment: E10, cell: {composition: "O100+E100", mode: scan, verifier: lr}, metric: owner_retained}
+  - {id: T24.whole, target: T24, table: "tab:splice", row: "External 100 + owner 100", col: Whole, tex: L225, kind: rate, value: 0.25, n_paper: 200, experiment: E10, cell: {composition: "E100+O100", mode: whole, verifier: lr}, metric: priv_correct}
+  - {id: T24.scan, target: T24, table: "tab:splice", row: "External 100 + owner 100", col: Scan, tex: L225, kind: rate, value: 0.79, n_paper: 200, experiment: E10, cell: {composition: "E100+O100", mode: scan, verifier: lr}, metric: priv_correct}
+  - {id: T24.foreign_mean, target: T24, table: "tab:splice", row: "External 100 + owner 100", col: "Foreign mean", tex: L225, kind: mean, value: 0.001, decimals: 3, experiment: E10, cell: {composition: "E100+O100", mode: scan, verifier: lr}, metric: foreign_mean}
+  - {id: T24.foreign_any, target: T24, table: "tab:splice", row: "External 100 + owner 100", col: "Foreign any", tex: L225, kind: rate, value: 0.01, n_paper: 200, decimals: 3, experiment: E10, cell: {composition: "E100+O100", mode: scan, verifier: lr}, metric: foreign_any}
+  - {id: T24.owner_retained, target: T24, table: "tab:splice", row: "External 100 + owner 100", col: "Owner retained", tex: L225, kind: mean, value: 0.68, experiment: E10, cell: {composition: "E100+O100", mode: scan, verifier: lr}, metric: owner_retained}
+  - {id: T25.whole, target: T25, table: "tab:splice", row: "Owner 100 + colleague 100", col: Whole, tex: L226, kind: rate, value: 0.25, n_paper: 200, experiment: E10, cell: {composition: "O100+C100", mode: whole, verifier: lr}, metric: priv_correct}
+  - {id: T25.scan, target: T25, table: "tab:splice", row: "Owner 100 + colleague 100", col: Scan, tex: L226, kind: rate, value: 0.84, n_paper: 200, experiment: E10, cell: {composition: "O100+C100", mode: scan, verifier: lr}, metric: priv_correct}
+  - {id: T25.foreign_mean, target: T25, table: "tab:splice", row: "Owner 100 + colleague 100", col: "Foreign mean", tex: L226, kind: mean, value: 0.001, decimals: 3, experiment: E10, cell: {composition: "O100+C100", mode: scan, verifier: lr}, metric: foreign_mean}
+  - {id: T25.foreign_any, target: T25, table: "tab:splice", row: "Owner 100 + colleague 100", col: "Foreign any", tex: L226, kind: rate, value: 0.03, n_paper: 200, decimals: 3, experiment: E10, cell: {composition: "O100+C100", mode: scan, verifier: lr}, metric: foreign_any}
+  - {id: T25.owner_retained, target: T25, table: "tab:splice", row: "Owner 100 + colleague 100", col: "Owner retained", tex: L226, kind: mean, value: 0.75, experiment: E10, cell: {composition: "O100+C100", mode: scan, verifier: lr}, metric: owner_retained}
+  - {id: T26.whole, target: T26, table: "tab:splice", row: "Owner 75 + human 60 + owner 75", col: Whole, tex: L227, kind: rate, value: 0.95, n_paper: 200, experiment: E10, cell: {composition: "O75+H60+O75", mode: whole, verifier: lr}, metric: priv_correct}
+  - {id: T26.scan, target: T26, table: "tab:splice", row: "Owner 75 + human 60 + owner 75", col: Scan, tex: L227, kind: rate, value: 0.94, n_paper: 200, experiment: E10, cell: {composition: "O75+H60+O75", mode: scan, verifier: lr}, metric: priv_correct}
+  - {id: T26.foreign_mean, target: T26, table: "tab:splice", row: "Owner 75 + human 60 + owner 75", col: "Foreign mean", tex: L227, kind: mean, value: 0.004, decimals: 3, experiment: E10, cell: {composition: "O75+H60+O75", mode: scan, verifier: lr}, metric: foreign_mean}
+  - {id: T26.foreign_any, target: T26, table: "tab:splice", row: "Owner 75 + human 60 + owner 75", col: "Foreign any", tex: L227, kind: rate, value: 0.035, n_paper: 200, decimals: 3, experiment: E10, cell: {composition: "O75+H60+O75", mode: scan, verifier: lr}, metric: foreign_any}
+  - {id: T26.owner_retained, target: T26, table: "tab:splice", row: "Owner 75 + human 60 + owner 75", col: "Owner retained", tex: L227, kind: mean, value: 0.8, experiment: E10, cell: {composition: "O75+H60+O75", mode: scan, verifier: lr}, metric: owner_retained}
+  - {id: T27.whole, target: T27, table: "tab:splice", row: "Owner 150 + foreign 20", col: Whole, tex: L228, kind: rate, value: 1.0, n_paper: 200, experiment: E10, cell: {composition: "O150+F20", mode: whole, verifier: lr}, metric: priv_correct}
+  - {id: T27.scan, target: T27, table: "tab:splice", row: "Owner 150 + foreign 20", col: Scan, tex: L228, kind: rate, value: 1.0, n_paper: 200, experiment: E10, cell: {composition: "O150+F20", mode: scan, verifier: lr}, metric: priv_correct}
+  - {id: T27.foreign_mean, target: T27, table: "tab:splice", row: "Owner 150 + foreign 20", col: "Foreign mean", tex: L228, kind: mean, value: 0.026, decimals: 3, experiment: E10, cell: {composition: "O150+F20", mode: scan, verifier: lr}, metric: foreign_mean}
+  - {id: T27.foreign_any, target: T27, table: "tab:splice", row: "Owner 150 + foreign 20", col: "Foreign any", tex: L228, kind: rate, value: 0.035, n_paper: 200, decimals: 3, experiment: E10, cell: {composition: "O150+F20", mode: scan, verifier: lr}, metric: foreign_any}
+  - {id: T27.owner_retained, target: T27, table: "tab:splice", row: "Owner 150 + foreign 20", col: "Owner retained", tex: L228, kind: mean, value: 0.93, experiment: E10, cell: {composition: "O150+F20", mode: scan, verifier: lr}, metric: owner_retained}
+  - {id: T28.whole, target: T28, table: "tab:splice", row: "Foreign-only splice", col: Whole, tex: L229, kind: rate, value: 0.0, n_paper: 200, experiment: E10, cell: {composition: F200, mode: whole, verifier: lr}, metric: priv_correct}
+  - {id: T28.scan, target: T28, table: "tab:splice", row: "Foreign-only splice", col: Scan, tex: L229, kind: rate, value: 0.0, n_paper: 200, experiment: E10, cell: {composition: F200, mode: scan, verifier: lr}, metric: priv_correct}
+  - {id: T28.foreign_mean, target: T28, table: "tab:splice", row: "Foreign-only splice", col: "Foreign mean", tex: L229, kind: mean, value: 0.0, decimals: 3, experiment: E10, cell: {composition: F200, mode: scan, verifier: lr}, metric: foreign_mean}
+  - {id: T28.foreign_any, target: T28, table: "tab:splice", row: "Foreign-only splice", col: "Foreign any", tex: L229, kind: rate, value: 0.0, n_paper: 200, decimals: 3, experiment: E10, cell: {composition: F200, mode: scan, verifier: lr}, metric: foreign_any}
+  - {id: T29.whole_authority, target: T29, table: "text:splice (L214)", row: "Whole-text authority admits appended foreign", col: "O150+F20", tex: L214, kind: rate, value: 0.995, n_paper: 200, decimals: 3, experiment: E10, cell: {composition: "O150+F20", mode: whole, verifier: lr}, metric: priv_auth}
+  - {id: T30.wrong_ids, target: T30, table: "text:splice (L214)", row: "Wrong private identifiers", col: "all compositions", tex: L214, kind: count, role: "null", value: 0, experiment: E10, cell: {}, metric: misattribution}
+  # T31-T34 tab:org / L235: replay org modes (E11 arms token/external/shared); n unspecified (L235) -> 70
+  - {id: T31.100, target: T31, table: "tab:org", row: Likelihood, col: "100", tex: L245, kind: rate, value: 0.14, n_paper: 70, experiment: E11, cell: {arm: token, verifier: lr, n: 100}, metric: org_detect}
+  - {id: T31.150, target: T31, table: "tab:org", row: Likelihood, col: "150", tex: L245, kind: rate, value: 0.46, n_paper: 70, experiment: E11, cell: {arm: token, verifier: lr, n: 150}, metric: org_detect}
+  - {id: T31.200, target: T31, table: "tab:org", row: Likelihood, col: "200", tex: L245, kind: rate, value: 0.76, n_paper: 70, experiment: E11, cell: {arm: token, verifier: lr, n: 200}, metric: org_detect}
+  - {id: T31.300, target: T31, table: "tab:org", row: Likelihood, col: "300", tex: L245, kind: rate, value: 0.98, n_paper: 70, experiment: E11, cell: {arm: token, verifier: lr, n: 300}, metric: org_detect}
+  - {id: T31.400, target: T31, table: "tab:org", row: Likelihood, col: "400", tex: L245, kind: rate, value: 1.0, n_paper: 70, experiment: E11, cell: {arm: token, verifier: lr, n: 400}, metric: org_detect}
+  - {id: T32.100, target: T32, table: "tab:org", row: Match, col: "100", tex: L246, kind: rate, value: 0.27, n_paper: 70, experiment: E11, cell: {arm: token, verifier: match, n: 100}, metric: org_detect}
+  - {id: T32.150, target: T32, table: "tab:org", row: Match, col: "150", tex: L246, kind: rate, value: 0.72, n_paper: 70, experiment: E11, cell: {arm: token, verifier: match, n: 150}, metric: org_detect}
+  - {id: T32.200, target: T32, table: "tab:org", row: Match, col: "200", tex: L246, kind: rate, value: 0.91, n_paper: 70, experiment: E11, cell: {arm: token, verifier: match, n: 200}, metric: org_detect}
+  - {id: T32.300, target: T32, table: "tab:org", row: Match, col: "300", tex: L246, kind: rate, value: 1.0, n_paper: 70, experiment: E11, cell: {arm: token, verifier: match, n: 300}, metric: org_detect}
+  - {id: T32.400, target: T32, table: "tab:org", row: Match, col: "400", tex: L246, kind: rate, value: 1.0, n_paper: 70, experiment: E11, cell: {arm: token, verifier: match, n: 400}, metric: org_detect}
+  - {id: T33.lr.100, target: T33, table: "text:org (L235)", row: "Shared-key membership @100", col: lr, tex: L235, kind: rate, value: 0.93, n_paper: 70, experiment: E11, cell: {arm: shared, verifier: lr, n: 100}, metric: org_detect}
+  - {id: T33.match.100, target: T33, table: "text:org (L235)", row: "Shared-key membership @100", col: match, tex: L235, kind: rate, value: 0.99, n_paper: 70, experiment: E11, cell: {arm: shared, verifier: match, n: 100}, metric: org_detect}
+  - {id: T34.external_false_accept, target: T34, table: "text:org (L235)", row: "External-org false acceptances", col: "token mode", tex: L235, kind: count, role: "null", value: 0, experiment: E11, cell: {arm: external}, metric: org_detect}
+  # T35-T38 (L251): regeneration linkability, real Qwen2.5, prompt skip on; 70 pairs (E12 pair records)
+  - {id: T35.same_record, target: T35, table: "text:regeneration (L251)", row: "First-token agreement", col: same_record, tex: L251, kind: rate, value: 0.46, n_paper: 70, experiment: E12, cell: {verifier: regeneration, condition: same_record}, metric: first_agree}
+  - {id: T35.other_org, target: T35, table: "text:regeneration (L251)", row: "First-token agreement", col: other_org, tex: L251, kind: rate, value: 0.49, n_paper: 70, experiment: E12, cell: {verifier: regeneration, condition: other_org}, metric: first_agree}
+  - {id: T35.unwatermarked, target: T35, table: "text:regeneration (L251)", row: "First-token agreement", col: unwatermarked, tex: L251, kind: rate, value: 0.5, n_paper: 70, experiment: E12, cell: {verifier: regeneration, condition: unwatermarked}, metric: first_agree}
+  - {id: T36.same_record, target: T36, table: "text:regeneration (L251)", row: "Mean common-prefix length", col: same_record, tex: L251, kind: mean, value: 3.4, decimals: 1, experiment: E12, cell: {verifier: regeneration, condition: same_record}, metric: common_prefix}
+  - {id: T36.unwatermarked, target: T36, table: "text:regeneration (L251)", row: "Mean common-prefix length", col: unwatermarked, tex: L251, kind: mean, value: 3.5, decimals: 1, experiment: E12, cell: {verifier: regeneration, condition: unwatermarked}, metric: common_prefix}
+  - {id: T37.same_record, target: T37, table: "text:regeneration (L251)", row: "AUC vs unwatermarked", col: same_record, tex: L251, kind: mean, value: 0.47, experiment: E12, cell: {verifier: regeneration, condition: same_record}, metric: common_prefix, neg: {cell: {verifier: regeneration, condition: unwatermarked}}}
+  - {id: T37.other_org, target: T37, table: "text:regeneration (L251)", row: "AUC vs unwatermarked", col: other_org, tex: L251, kind: mean, value: 0.51, experiment: E12, cell: {verifier: regeneration, condition: other_org}, metric: common_prefix, neg: {cell: {verifier: regeneration, condition: unwatermarked}}}
+  - {id: T38.skip_off, target: T38, table: "text:regeneration (L251)", row: "Skip off: max key-set first-token agreement", col: "one key", tex: L251, kind: rate, role: info, value: 1.0, experiment: E12, cell: {verifier: regeneration, condition: same_record_noskip}, metric: first_agree, group_by: keyset, note: "qualitative; decided by Q12"}
+  # T39-T40 (L254): recorded prose distributions (E05c-d); bank metrics of the prep run-set
+  - {id: T39.qwen25_05b, target: T39, table: "text:models (L254)", row: Qwen2.5-0.5B, col: "entropy (nats)", tex: L254, kind: mean, value: 2.08, source: {run_set: prep, stage: bank, cell: all, key: entropy_nats.prose}}
+  - {id: T40.qwen25_05b, target: T40, table: "text:models (L254)", row: Qwen2.5-0.5B, col: "evidence (bits/token)", tex: L254, kind: mean, value: 2.11, source: {run_set: prep, stage: bank, cell: all, key: evidence_per_token.bits.prose}}
+  - {id: T39.gemma2_2b, target: T39, table: "text:models (L254)", row: gemma-2-2b-it, col: "entropy (nats)", tex: L254, kind: mean, value: 1.33, source: {run_set: prep, stage: bank_prose, cell: model-key-gemma2-2b, key: entropy_nats.prose}}
+  - {id: T40.gemma2_2b, target: T40, table: "text:models (L254)", row: gemma-2-2b-it, col: "evidence (bits/token)", tex: L254, kind: mean, value: 1.21, source: {run_set: prep, stage: bank_prose, cell: model-key-gemma2-2b, key: evidence_per_token.bits.prose}}
+  - {id: T39.qwen3_4b_nothink, target: T39, table: "text:models (L254)", row: "Qwen3-4B non-thinking", col: "entropy (nats)", tex: L254, kind: mean, value: 0.37, source: {run_set: prep, stage: bank_prose, cell: model-key-qwen3-4b-nothink, key: entropy_nats.prose}}
+  - {id: T40.qwen3_4b_nothink, target: T40, table: "text:models (L254)", row: "Qwen3-4B non-thinking", col: "evidence (bits/token)", tex: L254, kind: mean, value: 0.27, source: {run_set: prep, stage: bank_prose, cell: model-key-qwen3-4b-nothink, key: evidence_per_token.bits.prose}}
+  # T41-T42 tab:models (L266-267): real retokenized prose, 3x16 dual generic (E13); about 75 per model
+  - {id: T41.ai.100, target: T41, table: "tab:models", row: "Gemma 2B", col: "100", tex: L266, kind: rate, value: 0.68, n_paper: 75, experiment: E13, cell: {model: gemma2_2b, verifier: dual, prefix: generic, n: 100}, metric: ai_detect}
+  - {id: T41.org.100, target: T41, table: "tab:models", row: "Gemma 2B", col: "100", tex: L266, kind: rate, value: 0.36, n_paper: 75, experiment: E13, cell: {model: gemma2_2b, verifier: dual, prefix: generic, n: 100}, metric: org_detect}
+  - {id: T41.priv.100, target: T41, table: "tab:models", row: "Gemma 2B", col: "100", tex: L266, kind: rate, value: 0.11, n_paper: 75, experiment: E13, cell: {model: gemma2_2b, verifier: dual, prefix: generic, n: 100}, metric: priv_correct}
+  - {id: T41.ai.200, target: T41, table: "tab:models", row: "Gemma 2B", col: "200", tex: L266, kind: rate, value: 1.0, n_paper: 75, experiment: E13, cell: {model: gemma2_2b, verifier: dual, prefix: generic, n: 200}, metric: ai_detect}
+  - {id: T41.org.200, target: T41, table: "tab:models", row: "Gemma 2B", col: "200", tex: L266, kind: rate, value: 0.84, n_paper: 75, experiment: E13, cell: {model: gemma2_2b, verifier: dual, prefix: generic, n: 200}, metric: org_detect}
+  - {id: T41.priv.200, target: T41, table: "tab:models", row: "Gemma 2B", col: "200", tex: L266, kind: rate, value: 0.78, n_paper: 75, experiment: E13, cell: {model: gemma2_2b, verifier: dual, prefix: generic, n: 200}, metric: priv_correct}
+  - {id: T41.ai.300, target: T41, table: "tab:models", row: "Gemma 2B", col: "300", tex: L266, kind: rate, value: 1.0, n_paper: 75, experiment: E13, cell: {model: gemma2_2b, verifier: dual, prefix: generic, n: 300}, metric: ai_detect}
+  - {id: T41.org.300, target: T41, table: "tab:models", row: "Gemma 2B", col: "300", tex: L266, kind: rate, value: 1.0, n_paper: 75, experiment: E13, cell: {model: gemma2_2b, verifier: dual, prefix: generic, n: 300}, metric: org_detect}
+  - {id: T41.priv.300, target: T41, table: "tab:models", row: "Gemma 2B", col: "300", tex: L266, kind: rate, value: 1.0, n_paper: 75, experiment: E13, cell: {model: gemma2_2b, verifier: dual, prefix: generic, n: 300}, metric: priv_correct}
+  - {id: T42.ai.100, target: T42, table: "tab:models", row: "Qwen3 4B", col: "100", tex: L267, kind: rate, value: 0.05, n_paper: 75, experiment: E13, cell: {model: qwen3_4b_nothink, verifier: dual, prefix: generic, n: 100}, metric: ai_detect}
+  - {id: T42.org.100, target: T42, table: "tab:models", row: "Qwen3 4B", col: "100", tex: L267, kind: rate, value: 0.01, n_paper: 75, experiment: E13, cell: {model: qwen3_4b_nothink, verifier: dual, prefix: generic, n: 100}, metric: org_detect}
+  - {id: T42.priv.100, target: T42, table: "tab:models", row: "Qwen3 4B", col: "100", tex: L267, kind: rate, value: 0.0, n_paper: 75, experiment: E13, cell: {model: qwen3_4b_nothink, verifier: dual, prefix: generic, n: 100}, metric: priv_correct}
+  - {id: T42.ai.200, target: T42, table: "tab:models", row: "Qwen3 4B", col: "200", tex: L267, kind: rate, value: 0.17, n_paper: 75, experiment: E13, cell: {model: qwen3_4b_nothink, verifier: dual, prefix: generic, n: 200}, metric: ai_detect}
+  - {id: T42.org.200, target: T42, table: "tab:models", row: "Qwen3 4B", col: "200", tex: L267, kind: rate, value: 0.01, n_paper: 75, experiment: E13, cell: {model: qwen3_4b_nothink, verifier: dual, prefix: generic, n: 200}, metric: org_detect}
+  - {id: T42.priv.200, target: T42, table: "tab:models", row: "Qwen3 4B", col: "200", tex: L267, kind: rate, value: 0.0, n_paper: 75, experiment: E13, cell: {model: qwen3_4b_nothink, verifier: dual, prefix: generic, n: 200}, metric: priv_correct}
+  - {id: T42.ai.300, target: T42, table: "tab:models", row: "Qwen3 4B", col: "300", tex: L267, kind: rate, value: 0.37, n_paper: 75, experiment: E13, cell: {model: qwen3_4b_nothink, verifier: dual, prefix: generic, n: 300}, metric: ai_detect}
+  - {id: T42.org.300, target: T42, table: "tab:models", row: "Qwen3 4B", col: "300", tex: L267, kind: rate, value: 0.03, n_paper: 75, experiment: E13, cell: {model: qwen3_4b_nothink, verifier: dual, prefix: generic, n: 300}, metric: org_detect}
+  - {id: T42.priv.300, target: T42, table: "tab:models", row: "Qwen3 4B", col: "300", tex: L267, kind: rate, value: 0.0, n_paper: 75, experiment: E13, cell: {model: qwen3_4b_nothink, verifier: dual, prefix: generic, n: 300}, metric: priv_correct}
+  # T43 (L256): session-scoped Qwen3 dialogues, 20 x 3 messages, likelihood (E14)
+  - {id: T43.tokens, target: T43, table: "text:models (L256)", row: "Qwen3 dialogues", col: "mean tokens", tex: L256, kind: mean, value: 891.0, decimals: 0, experiment: E14, cell: {verifier: lr, scope: session}, metric: n_tokens}
+  - {id: T43.ai, target: T43, table: "text:models (L256)", row: "Qwen3 dialogues", col: AI, tex: L256, kind: rate, value: 0.95, n_paper: 20, experiment: E14, cell: {verifier: lr, scope: session}, metric: ai_detect}
+  - {id: T43.org, target: T43, table: "text:models (L256)", row: "Qwen3 dialogues", col: Organization, tex: L256, kind: rate, value: 0.65, n_paper: 20, experiment: E14, cell: {verifier: lr, scope: session}, metric: org_detect}
+  - {id: T43.priv, target: T43, table: "text:models (L256)", row: "Qwen3 dialogues", col: Private, tex: L256, kind: rate, value: 0.35, n_paper: 20, experiment: E14, cell: {verifier: lr, scope: session}, metric: priv_correct}
+  # T44-T50 (L273-275): calibration nulls (E15 arms n1-n3 = N1-N3) and the misattribution tally (E15)
+  - {id: T44.replay_misattr, target: T44, table: "text:calibration (L273)", row: Misattributions, col: "replay decodes", tex: L273, kind: count, role: "null", value: 0, n_paper: 20592, experiment: [E01, E02, E07, E10, E11], cell: {}, metric: misattribution}
+  - {id: T45.real_misattr, target: T45, table: "text:calibration (L273)", row: Misattributions, col: "real runs", tex: L273, kind: count, role: "null", value: 0, experiment: [E03, E04, E08, E09, E13, E13q25, E14], cell: {}, metric: misattribution}
+  - {id: T46.N1.text, target: T46, table: "text:calibration (L273)", row: "Human-text null trials", col: "N1 text", tex: L273, kind: count, role: info, value: 23000, experiment: E15, cell: {study: N1, verifier: text}, metric: one, note: "tail frequencies tested by the null criteria (E15)"}
+  - {id: T46.N1.lr, target: T46, table: "text:calibration (L273)", row: "Human-text null trials", col: "N1 lr", tex: L273, kind: count, role: info, value: 23000, experiment: E15, cell: {study: N1, verifier: lr}, metric: one, note: "tail frequencies tested by the null criteria (E15)"}
+  - {id: T47.N2.lr, target: T47, table: "text:calibration (L273)", row: "Human-text null trials", col: "N2 lr", tex: L273, kind: count, role: info, value: 62000, experiment: E15, cell: {study: N2, verifier: lr}, metric: one, note: "deep tail; tested by the null criteria (E15)"}
+  - {id: T48.N3.match.trials, target: T48, table: "text:calibration (L273)", row: "Human-text null trials", col: "N3 match", tex: L273, kind: count, role: info, value: 4020, experiment: E15, cell: {study: N3, verifier: match}, metric: one}
+  - {id: T48.N3.match.auth, target: T48, table: "text:calibration (L273)", row: "Private authentications", col: "N3 match", tex: L273, kind: count, role: "null", value: 0, experiment: E15, cell: {study: N3, verifier: match}, metric: priv_auth}
+  - {id: T48.N3.match.invalid, target: T48, table: "text:calibration (L273)", row: "Invalid private outputs", col: "N3 match", tex: L273, kind: count, role: "null", value: 0, experiment: E15, cell: {study: N3, verifier: match}, metric: invalid}
+  - {id: T48.N3.dual.trials, target: T48, table: "text:calibration (L273)", row: "Human-text null trials", col: "N3 dual", tex: L273, kind: count, role: info, value: 4020, experiment: E15, cell: {study: N3, verifier: dual}, metric: one}
+  - {id: T48.N3.dual.auth, target: T48, table: "text:calibration (L273)", row: "Private authentications", col: "N3 dual", tex: L273, kind: count, role: "null", value: 0, experiment: E15, cell: {study: N3, verifier: dual}, metric: priv_auth}
+  - {id: T48.N3.dual.invalid, target: T48, table: "text:calibration (L273)", row: "Invalid private outputs", col: "N3 dual", tex: L273, kind: count, role: "null", value: 0, experiment: E15, cell: {study: N3, verifier: dual}, metric: invalid}
+  - {id: T49.N3.match, target: T49, table: "text:calibration (L273)", row: "AI rejections at nominal 1e-2", col: "N3 match", tex: L273, kind: rate, value: 0.0007, n_paper: 4020, decimals: 4, experiment: E15, cell: {study: N3, verifier: match}, metric: ai_logp, threshold: 0.01}
+  - {id: T49.N3.dual, target: T49, table: "text:calibration (L273)", row: "AI rejections at nominal 1e-2", col: "N3 dual", tex: L273, kind: rate, value: 0.001, n_paper: 4020, decimals: 4, experiment: E15, cell: {study: N3, verifier: dual}, metric: ai_logp, threshold: 0.01}
+  - {id: T50.bound, target: T50, table: "text:calibration (L273)", row: "Zero-failure 95% bound", col: "20,592 trials", tex: L275, kind: ratio, role: info, value: 0.000146, decimals: 6, note: "arithmetic (rule of three); ours: verdict.json null.misattribution.tally_bound_95"}
+  # T51-T53 (L277): quality (E16 arms, quality stage) and cost (E17, cost stage); only PPL ratios are targets (A2)
+  - {id: T51.ppw_3x16, target: T51, table: "text:quality-cost (L277)", row: "Oracle PPL ratio vs unwatermarked", col: ppw_3x16, tex: L277, kind: ratio, value: 0.97, band: [0.9, 1.1], source: {stage: quality, cell: oracle-llama31-8b, key: ratio_vs_unwatermarked.ppw_3x16}, note: "draft 7.6-8.3 vs 7.9-8.5 under Llama-3.2-1B; ratio band per \u00a712.1"}
+  - {id: T51.ppw_3x16.mistral, target: T51, table: "text:quality-cost (L277)", row: "Oracle PPL ratio (Mistral-7B)", col: ppw_3x16, tex: L277, kind: ratio, role: info, value: 0.97, source: {stage: quality, cell: oracle-mistral7b-v03, key: ratio_vs_unwatermarked.ppw_3x16}, note: "secondary oracle (ablation)"}
+  - {id: T51.ppw_4x12, target: T51, table: "text:quality-cost (L277)", row: "Oracle PPL ratio vs unwatermarked", col: ppw_4x12, tex: L277, kind: ratio, value: 0.97, band: [0.9, 1.1], source: {stage: quality, cell: oracle-llama31-8b, key: ratio_vs_unwatermarked.ppw_4x12}, note: "draft 7.6-8.3 vs 7.9-8.5 under Llama-3.2-1B; ratio band per \u00a712.1"}
+  - {id: T51.ppw_4x12.mistral, target: T51, table: "text:quality-cost (L277)", row: "Oracle PPL ratio (Mistral-7B)", col: ppw_4x12, tex: L277, kind: ratio, role: info, value: 0.97, source: {stage: quality, cell: oracle-mistral7b-v03, key: ratio_vs_unwatermarked.ppw_4x12}, note: "secondary oracle (ablation)"}
+  - {id: T52.b1, target: T52, table: "text:quality-cost (L277)", row: "Sampler time / model time", col: "A100 batch 1", tex: L277, kind: ratio, role: info, value: 0.11, source: {stage: cost, cell: gpu-class-A100, key: sampler.b1.sampler_over_model}, note: "hardware unspecified in the draft (A33)"}
+  - {id: T52.b32, target: T52, table: "text:quality-cost (L277)", row: "Sampler time / model time", col: "A100 batch 32", tex: L277, kind: ratio, role: info, value: 0.11, source: {stage: cost, cell: gpu-class-A100, key: sampler.b32.sampler_over_model}, note: "hardware unspecified in the draft (A33)"}
+  - {id: T53.match, target: T53, table: "text:quality-cost (L277)", row: "Verification ms per private slot", col: match, tex: L277, kind: mean, role: info, value: 40.0, decimals: 1, source: {stage: cost, cell: gpu-class-A100, key: verify.per_slot_ms.match}, note: "single-thread NumPy (A34)"}
+  - {id: T53.text, target: T53, table: "text:quality-cost (L277)", row: "Verification ms per private slot", col: text, tex: L277, kind: mean, role: info, value: 1.0, decimals: 1, source: {stage: cost, cell: gpu-class-A100, key: verify.per_slot_ms.text}, note: "single-thread NumPy (A34)"}
+  - {id: T53.lr, target: T53, table: "text:quality-cost (L277)", row: "Verification ms per private slot", col: lr, tex: L277, kind: mean, role: info, value: 1.0, decimals: 1, source: {stage: cost, cell: gpu-class-A100, key: verify.per_slot_ms.lr}, note: "single-thread NumPy (A34)"}
+  # T54-T61 tab:ablations (L300-314): tournament/tilt on replay prose (E18, E20), 200 per cell (caption)
+  - {id: T54.ai.50, target: T54, table: "tab:ablations", row: "Tournament 2/3/20, 50 tokens", col: AI, tex: L300-303, kind: rate, value: 0.4, n_paper: 200, experiment: E18, cell: {rounds: "2/3/20", verifier: binomial_db, n: 50}, metric: ai_detect}
+  - {id: T54.org.50, target: T54, table: "tab:ablations", row: "Tournament 2/3/20, 50 tokens", col: Organization, tex: L300-303, kind: rate, value: 0.01, n_paper: 200, experiment: E18, cell: {rounds: "2/3/20", verifier: binomial_db, n: 50}, metric: org_detect}
+  - {id: T54.priv.50, target: T54, table: "tab:ablations", row: "Tournament 2/3/20, 50 tokens", col: Private, tex: L300-303, kind: rate, value: 0.03, n_paper: 200, experiment: E18, cell: {rounds: "2/3/20", verifier: binomial_db, n: 50}, metric: priv_correct}
+  - {id: T54.ai.100, target: T54, table: "tab:ablations", row: "Tournament 2/3/20, 100 tokens", col: AI, tex: L300-303, kind: rate, value: 0.83, n_paper: 200, experiment: E18, cell: {rounds: "2/3/20", verifier: binomial_db, n: 100}, metric: ai_detect}
+  - {id: T54.org.100, target: T54, table: "tab:ablations", row: "Tournament 2/3/20, 100 tokens", col: Organization, tex: L300-303, kind: rate, value: 0.12, n_paper: 200, experiment: E18, cell: {rounds: "2/3/20", verifier: binomial_db, n: 100}, metric: org_detect}
+  - {id: T54.priv.100, target: T54, table: "tab:ablations", row: "Tournament 2/3/20, 100 tokens", col: Private, tex: L300-303, kind: rate, value: 0.63, n_paper: 200, experiment: E18, cell: {rounds: "2/3/20", verifier: binomial_db, n: 100}, metric: priv_correct}
+  - {id: T54.ai.150, target: T54, table: "tab:ablations", row: "Tournament 2/3/20, 150 tokens", col: AI, tex: L300-303, kind: rate, value: 0.98, n_paper: 200, experiment: E18, cell: {rounds: "2/3/20", verifier: binomial_db, n: 150}, metric: ai_detect}
+  - {id: T54.org.150, target: T54, table: "tab:ablations", row: "Tournament 2/3/20, 150 tokens", col: Organization, tex: L300-303, kind: rate, value: 0.43, n_paper: 200, experiment: E18, cell: {rounds: "2/3/20", verifier: binomial_db, n: 150}, metric: org_detect}
+  - {id: T54.priv.150, target: T54, table: "tab:ablations", row: "Tournament 2/3/20, 150 tokens", col: Private, tex: L300-303, kind: rate, value: 0.96, n_paper: 200, experiment: E18, cell: {rounds: "2/3/20", verifier: binomial_db, n: 150}, metric: priv_correct}
+  - {id: T54.ai.250, target: T54, table: "tab:ablations", row: "Tournament 2/3/20, 250 tokens", col: AI, tex: L300-303, kind: rate, value: 1.0, n_paper: 200, experiment: E18, cell: {rounds: "2/3/20", verifier: binomial_db, n: 250}, metric: ai_detect}
+  - {id: T54.org.250, target: T54, table: "tab:ablations", row: "Tournament 2/3/20, 250 tokens", col: Organization, tex: L300-303, kind: rate, value: 0.9, n_paper: 200, experiment: E18, cell: {rounds: "2/3/20", verifier: binomial_db, n: 250}, metric: org_detect}
+  - {id: T54.priv.250, target: T54, table: "tab:ablations", row: "Tournament 2/3/20, 250 tokens", col: Private, tex: L300-303, kind: rate, value: 1.0, n_paper: 200, experiment: E18, cell: {rounds: "2/3/20", verifier: binomial_db, n: 250}, metric: priv_correct}
+  - {id: T55.ai.100, target: T55, table: "tab:ablations", row: "Tournament blind decoding, 100 tokens", col: AI, tex: L304-306, kind: rate, role: restatement, value: 0.83, n_paper: 200, restates: T54.ai.100}
+  - {id: T55.org.100, target: T55, table: "tab:ablations", row: "Tournament blind decoding, 100 tokens", col: Organization, tex: L304-306, kind: rate, role: restatement, value: 0.12, n_paper: 200, restates: T54.org.100}
+  - {id: T55.priv.100, target: T55, table: "tab:ablations", row: "Tournament blind decoding, 100 tokens", col: Private, tex: L304-306, kind: rate, value: 0.03, n_paper: 200, experiment: E18, cell: {rounds: "2/3/20", verifier: binomial_blind, n: 100}, metric: priv_correct}
+  - {id: T55.ai.150, target: T55, table: "tab:ablations", row: "Tournament blind decoding, 150 tokens", col: AI, tex: L304-306, kind: rate, role: restatement, value: 0.98, n_paper: 200, restates: T54.ai.150}
+  - {id: T55.org.150, target: T55, table: "tab:ablations", row: "Tournament blind decoding, 150 tokens", col: Organization, tex: L304-306, kind: rate, role: restatement, value: 0.43, n_paper: 200, restates: T54.org.150}
+  - {id: T55.priv.150, target: T55, table: "tab:ablations", row: "Tournament blind decoding, 150 tokens", col: Private, tex: L304-306, kind: rate, value: 0.34, n_paper: 200, experiment: E18, cell: {rounds: "2/3/20", verifier: binomial_blind, n: 150}, metric: priv_correct}
+  - {id: T55.ai.250, target: T55, table: "tab:ablations", row: "Tournament blind decoding, 250 tokens", col: AI, tex: L304-306, kind: rate, role: restatement, value: 1.0, n_paper: 200, restates: T54.ai.250}
+  - {id: T55.org.250, target: T55, table: "tab:ablations", row: "Tournament blind decoding, 250 tokens", col: Organization, tex: L304-306, kind: rate, role: restatement, value: 0.9, n_paper: 200, restates: T54.org.250}
+  - {id: T55.priv.250, target: T55, table: "tab:ablations", row: "Tournament blind decoding, 250 tokens", col: Private, tex: L304-306, kind: rate, value: 0.94, n_paper: 200, experiment: E18, cell: {rounds: "2/3/20", verifier: binomial_blind, n: 250}, metric: priv_correct}
+  - {id: T56.priv.100, target: T56, table: "tab:ablations", row: "Tournament private-only 32, 100 tokens", col: Private, tex: L307, kind: rate, value: 0.89, n_paper: 200, experiment: E18, cell: {rounds: "0/0/32", verifier: binomial_db, n: 100}, metric: priv_correct}
+  - {id: T57.ai.50, target: T57, table: "tab:ablations", row: "Tournament AI-only 8, 50 tokens", col: AI, tex: L308, kind: rate, value: 0.98, n_paper: 200, experiment: E18, cell: {rounds: "8/0/0", n: 50}, metric: ai_detect}
+  - {id: T58.ai.100, target: T58, table: "tab:ablations", row: "Tournament 4/3/20, 100 tokens", col: AI, tex: L309, kind: rate, value: 1.0, n_paper: 200, experiment: E18, cell: {rounds: "4/3/20", verifier: binomial_db, n: 100}, metric: ai_detect}
+  - {id: T58.org.100, target: T58, table: "tab:ablations", row: "Tournament 4/3/20, 100 tokens", col: Organization, tex: L309, kind: rate, value: 0.09, n_paper: 200, experiment: E18, cell: {rounds: "4/3/20", verifier: binomial_db, n: 100}, metric: org_detect}
+  - {id: T58.priv.100, target: T58, table: "tab:ablations", row: "Tournament 4/3/20, 100 tokens", col: Private, tex: L309, kind: rate, value: 0.38, n_paper: 200, experiment: E18, cell: {rounds: "4/3/20", verifier: binomial_db, n: 100}, metric: priv_correct}
+  - {id: T59.ai.100, target: T59, table: "tab:ablations", row: "Tournament 4/4/12, 100 tokens", col: AI, tex: L310, kind: rate, value: 0.92, n_paper: 200, experiment: E18, cell: {rounds: "4/4/12", verifier: binomial_db, n: 100}, metric: ai_detect}
+  - {id: T59.org.100, target: T59, table: "tab:ablations", row: "Tournament 4/4/12, 100 tokens", col: Organization, tex: L310, kind: rate, value: 0.43, n_paper: 200, experiment: E18, cell: {rounds: "4/4/12", verifier: binomial_db, n: 100}, metric: org_detect}
+  - {id: T59.priv.100, target: T59, table: "tab:ablations", row: "Tournament 4/4/12, 100 tokens", col: Private, tex: L310, kind: rate, value: 0.29, n_paper: 200, experiment: E18, cell: {rounds: "4/4/12", verifier: binomial_db, n: 100}, metric: priv_correct}
+  - {id: T60.ai.100, target: T60, table: "tab:ablations", row: "Exponential tilt, 100 tokens", col: AI, tex: L311-312, kind: rate, role: info, value: 0.88, n_paper: 200, experiment: E20, cell: {tilt: default, verifier: binomial_db, n: 100}, metric: ai_detect, note: "qualitative replication only (E20)"}
+  - {id: T60.org.100, target: T60, table: "tab:ablations", row: "Exponential tilt, 100 tokens", col: Organization, tex: L311-312, kind: rate, role: info, value: 0.03, n_paper: 200, experiment: E20, cell: {tilt: default, verifier: binomial_db, n: 100}, metric: org_detect, note: "qualitative replication only (E20)"}
+  - {id: T60.priv.100, target: T60, table: "tab:ablations", row: "Exponential tilt, 100 tokens", col: Private, tex: L311-312, kind: rate, role: info, value: 0.01, n_paper: 200, experiment: E20, cell: {tilt: default, verifier: binomial_db, n: 100}, metric: priv_correct, note: "qualitative replication only (E20)"}
+  - {id: T60.ai.250, target: T60, table: "tab:ablations", row: "Exponential tilt, 250 tokens", col: AI, tex: L311-312, kind: rate, role: info, value: 1.0, n_paper: 200, experiment: E20, cell: {tilt: default, verifier: binomial_db, n: 250}, metric: ai_detect, note: "qualitative replication only (E20)"}
+  - {id: T60.org.250, target: T60, table: "tab:ablations", row: "Exponential tilt, 250 tokens", col: Organization, tex: L311-312, kind: rate, role: info, value: 0.43, n_paper: 200, experiment: E20, cell: {tilt: default, verifier: binomial_db, n: 250}, metric: org_detect, note: "qualitative replication only (E20)"}
+  - {id: T60.priv.250, target: T60, table: "tab:ablations", row: "Exponential tilt, 250 tokens", col: Private, tex: L311-312, kind: rate, role: info, value: 0.35, n_paper: 200, experiment: E20, cell: {tilt: default, verifier: binomial_db, n: 250}, metric: priv_correct, note: "qualitative replication only (E20)"}
+  - {id: T61.ai.100, target: T61, table: "tab:ablations", row: "Stronger exponential tilt, 100 tokens", col: AI, tex: L313-314, kind: rate, role: info, value: 0.99, n_paper: 200, experiment: E20, cell: {tilt: strong, verifier: binomial_db, n: 100}, metric: ai_detect, note: "qualitative replication only (E20)"}
+  - {id: T61.org.100, target: T61, table: "tab:ablations", row: "Stronger exponential tilt, 100 tokens", col: Organization, tex: L313-314, kind: rate, role: info, value: 0.72, n_paper: 200, experiment: E20, cell: {tilt: strong, verifier: binomial_db, n: 100}, metric: org_detect, note: "qualitative replication only (E20)"}
+  - {id: T61.priv.100, target: T61, table: "tab:ablations", row: "Stronger exponential tilt, 100 tokens", col: Private, tex: L313-314, kind: rate, role: info, value: 0.14, n_paper: 200, experiment: E20, cell: {tilt: strong, verifier: binomial_db, n: 100}, metric: priv_correct, note: "qualitative replication only (E20)"}
+  - {id: T61.ai.250, target: T61, table: "tab:ablations", row: "Stronger exponential tilt, 250 tokens", col: AI, tex: L313-314, kind: rate, role: info, value: 1.0, n_paper: 200, experiment: E20, cell: {tilt: strong, verifier: binomial_db, n: 250}, metric: ai_detect, note: "qualitative replication only (E20)"}
+  - {id: T61.org.250, target: T61, table: "tab:ablations", row: "Stronger exponential tilt, 250 tokens", col: Organization, tex: L313-314, kind: rate, role: info, value: 1.0, n_paper: 200, experiment: E20, cell: {tilt: strong, verifier: binomial_db, n: 250}, metric: org_detect, note: "qualitative replication only (E20)"}
+  - {id: T61.priv.250, target: T61, table: "tab:ablations", row: "Stronger exponential tilt, 250 tokens", col: Private, tex: L313-314, kind: rate, role: info, value: 0.94, n_paper: 200, experiment: E20, cell: {tilt: strong, verifier: binomial_db, n: 250}, metric: priv_correct, note: "qualitative replication only (E20)"}
+  # T62 (L319): in-text restatements of tab:ablations
+  - {id: T62.constrained.100, target: T62, table: "text:tournament (L319)", row: "DB-constrained private", col: "100", tex: L319, kind: rate, role: restatement, value: 0.63, n_paper: 200, restates: T54.priv.100}
+  - {id: T62.blind.100, target: T62, table: "text:tournament (L319)", row: "Blind private", col: "100", tex: L319, kind: rate, role: restatement, value: 0.03, n_paper: 200, restates: T55.priv.100}
+  - {id: T62.ai_only.50, target: T62, table: "text:tournament (L319)", row: "AI-only AI", col: "50", tex: L319, kind: rate, role: restatement, value: 0.98, n_paper: 200, restates: T57.ai.50}
+  - {id: T62.priv_only.100, target: T62, table: "text:tournament (L319)", row: "Private-only private", col: "100", tex: L319, kind: rate, role: restatement, value: 0.89, n_paper: 200, restates: T56.priv.100}
+  - {id: T62.default_ai.50, target: T62, table: "text:tournament (L319)", row: "Default AI", col: "50", tex: L319, kind: rate, role: restatement, value: 0.4, n_paper: 200, restates: T54.ai.50}
+  # T63-T64 (L322): weighted tournament rounds, follow-up run (E19); n=200 assumed (A43)
+  - {id: T63.unweighted.100, target: T63, table: "text:weighted (L322)", row: "Default 2/3/20 private @100", col: unweighted, tex: L322, kind: rate, value: 0.57, n_paper: 200, experiment: E19, cell: {rounds: "2/3/20", weighting: unweighted, verifier: binomial_db, n: 100}, metric: priv_correct}
+  - {id: T63.weighted.100, target: T63, table: "text:weighted (L322)", row: "Default 2/3/20 private @100", col: weighted, tex: L322, kind: rate, value: 0.62, n_paper: 200, experiment: E19, cell: {rounds: "2/3/20", weighting: weighted, verifier: binomial_db, n: 100}, metric: priv_correct}
+  - {id: T64.unweighted.50, target: T64, table: "text:weighted (L322)", row: "Private-only 32 @50", col: unweighted, tex: L322, kind: rate, value: 0.13, n_paper: 200, experiment: E19, cell: {rounds: "0/0/32", weighting: unweighted, verifier: binomial_db, n: 50}, metric: priv_correct}
+  - {id: T64.weighted.50, target: T64, table: "text:weighted (L322)", row: "Private-only 32 @50", col: weighted, tex: L322, kind: rate, value: 0.27, n_paper: 200, experiment: E19, cell: {rounds: "0/0/32", weighting: weighted, verifier: binomial_db, n: 50}, metric: priv_correct}
+  - {id: T64.unweighted.75, target: T64, table: "text:weighted (L322)", row: "Private-only 32 @75", col: unweighted, tex: L322, kind: rate, value: 0.59, n_paper: 200, experiment: E19, cell: {rounds: "0/0/32", weighting: unweighted, verifier: binomial_db, n: 75}, metric: priv_correct}
+  - {id: T64.weighted.75, target: T64, table: "text:weighted (L322)", row: "Private-only 32 @75", col: weighted, tex: L322, kind: rate, value: 0.74, n_paper: 200, experiment: E19, cell: {rounds: "0/0/32", weighting: weighted, verifier: binomial_db, n: 75}, metric: priv_correct}
+  - {id: T64.unweighted.100, target: T64, table: "text:weighted (L322)", row: "Private-only 32 @100", col: unweighted, tex: L322, kind: rate, value: 0.9, n_paper: 200, experiment: E19, cell: {rounds: "0/0/32", weighting: unweighted, verifier: binomial_db, n: 100}, metric: priv_correct}
+  - {id: T64.weighted.100, target: T64, table: "text:weighted (L322)", row: "Private-only 32 @100", col: weighted, tex: L322, kind: rate, value: 0.94, n_paper: 200, experiment: E19, cell: {rounds: "0/0/32", weighting: weighted, verifier: binomial_db, n: 100}, metric: priv_correct}
+  # T65 tab:quality-ablation (L334-338): 70 texts per arm (E16), geometric mean; ratios vs unwatermarked; distinct-2
+  - {id: T65.unwatermarked.ppl, target: T65, table: "tab:quality-ablation", row: Unwatermarked, col: "Oracle PPL", tex: L334, kind: mean, role: info, value: [7.89, 8.46], source: {stage: quality, cell: oracle-llama31-8b, key: arms.unwatermarked.ppl}, note: "absolute PPL: different oracle (A2), not a target"}
+  - {id: T65.tourn_default.ppl_ratio, target: T65, table: "tab:quality-ablation", row: "Tournament, default", col: "Oracle PPL", tex: L335, kind: ratio, value: 0.96, band: [0.9, 1.1], source: {stage: quality, cell: oracle-llama31-8b, key: ratio_vs_unwatermarked.tourn_default}, note: "draft PPL / 8.175 (unwatermarked midpoint)"}
+  - {id: T65.tourn_private_only.ppl_ratio, target: T65, table: "tab:quality-ablation", row: "Tournament, private-only", col: "Oracle PPL", tex: L336, kind: ratio, value: 1.0, band: [0.9, 1.1], source: {stage: quality, cell: oracle-llama31-8b, key: ratio_vs_unwatermarked.tourn_private_only}, note: "draft PPL / 8.175 (unwatermarked midpoint)"}
+  - {id: T65.tilt_default.ppl_ratio, target: T65, table: "tab:quality-ablation", row: "Exponential tilt", col: "Oracle PPL", tex: L337, kind: ratio, value: 1.73, above: 1.0, source: {stage: quality, cell: oracle-llama31-8b, key: ratio_vs_unwatermarked.tilt_default}, note: "draft PPL / 8.175 (unwatermarked midpoint)"}
+  - {id: T65.tilt_weak.ppl_ratio, target: T65, table: "tab:quality-ablation", row: "Weak tilt", col: "Oracle PPL", tex: L338, kind: ratio, value: 1.12, band: [1.01, 1.23], source: {stage: quality, cell: oracle-llama31-8b, key: ratio_vs_unwatermarked.tilt_weak}, note: "draft PPL / 8.175 (unwatermarked midpoint)"}
+  - {id: T65.unwatermarked.distinct2, target: T65, table: "tab:quality-ablation", row: Unwatermarked, col: Distinct-2, tex: L334, kind: mean, value: [0.711, 0.726], decimals: 3, source: {stage: quality, cell: oracle-llama31-8b, key: arms.unwatermarked.distinct2}}
+  - {id: T65.tourn_default.distinct2, target: T65, table: "tab:quality-ablation", row: "Tournament, default", col: Distinct-2, tex: L335, kind: mean, value: [0.707, 0.726], decimals: 3, source: {stage: quality, cell: oracle-llama31-8b, key: arms.tourn_default.distinct2}}
+  - {id: T65.tourn_private_only.distinct2, target: T65, table: "tab:quality-ablation", row: "Tournament, private-only", col: Distinct-2, tex: L336, kind: mean, value: 0.71, decimals: 3, source: {stage: quality, cell: oracle-llama31-8b, key: arms.tourn_private_only.distinct2}}
+  - {id: T65.tilt_default.distinct2, target: T65, table: "tab:quality-ablation", row: "Exponential tilt", col: Distinct-2, tex: L337, kind: mean, value: 0.758, decimals: 3, source: {stage: quality, cell: oracle-llama31-8b, key: arms.tilt_default.distinct2}}
+  - {id: T65.tilt_weak.distinct2, target: T65, table: "tab:quality-ablation", row: "Weak tilt", col: Distinct-2, tex: L338, kind: mean, value: 0.729, decimals: 3, source: {stage: quality, cell: oracle-llama31-8b, key: arms.tilt_weak.distinct2}}
+  # T66 (L344): fixed-key tournament regeneration correlation (E21 pair records, prompt skip off)
+  - {id: T66.prefix.same_record, target: T66, table: "text:fixed-key (L344)", row: "Mean common prefix", col: same_record, tex: L344, kind: mean, value: 11.4, decimals: 1, experiment: E21, cell: {verifier: regeneration, condition: same_record_noskip}, metric: common_prefix}
+  - {id: T66.prefix.unwatermarked, target: T66, table: "text:fixed-key (L344)", row: "Mean common prefix", col: unwatermarked, tex: L344, kind: mean, value: 3.5, decimals: 1, experiment: E21, cell: {verifier: regeneration, condition: unwatermarked}, metric: common_prefix}
+  - {id: T66.auc.same_vs_other_org, target: T66, table: "text:fixed-key (L344)", row: AUC, col: "same-record vs other-org", tex: L344, kind: mean, value: 0.58, experiment: E21, cell: {verifier: regeneration, condition: same_record_noskip}, metric: common_prefix, neg: {cell: {verifier: regeneration, condition: other_org_noskip}}}
+  - {id: T66.auc.cross_user_vs_unwm, target: T66, table: "text:fixed-key (L344)", row: AUC, col: "cross_user vs unwatermarked", tex: L344, kind: mean, value: [0.46, 0.5], experiment: E21, cell: {verifier: regeneration, condition: cross_user_noskip}, metric: common_prefix, neg: {cell: {verifier: regeneration, condition: unwatermarked}}}
+  - {id: T66.auc.other_org_vs_unwm, target: T66, table: "text:fixed-key (L344)", row: AUC, col: "other_org vs unwatermarked", tex: L344, kind: mean, value: [0.46, 0.5], experiment: E21, cell: {verifier: regeneration, condition: other_org_noskip}, metric: common_prefix, neg: {cell: {verifier: regeneration, condition: unwatermarked}}}
+  # T67-T68 tab:content-ablation (L356-359) and L346: tournament default by replay class bank (E22); n=200 assumed
+  - {id: T67.prose.100, target: T67, table: "tab:content-ablation", row: Prose, col: "100 tokens", tex: L356, kind: rate, value: 0.63, n_paper: 200, experiment: E22, cell: {bank_class: prose, verifier: binomial_db, n: 100}, metric: priv_correct}
+  - {id: T67.prose.250, target: T67, table: "tab:content-ablation", row: Prose, col: "250 tokens", tex: L356, kind: rate, value: 1.0, n_paper: 200, experiment: E22, cell: {bank_class: prose, verifier: binomial_db, n: 250}, metric: priv_correct}
+  - {id: T67.prose.500, target: T67, table: "tab:content-ablation", row: Prose, col: "500 tokens", tex: L356, kind: rate, value: 1.0, n_paper: 200, experiment: E22, cell: {bank_class: prose, verifier: binomial_db, n: 500}, metric: priv_correct}
+  - {id: T67.structured.100, target: T67, table: "tab:content-ablation", row: Structured, col: "100 tokens", tex: L357, kind: rate, value: 0.03, n_paper: 200, experiment: E22, cell: {bank_class: structured, verifier: binomial_db, n: 100}, metric: priv_correct}
+  - {id: T67.structured.250, target: T67, table: "tab:content-ablation", row: Structured, col: "250 tokens", tex: L357, kind: rate, value: 0.71, n_paper: 200, experiment: E22, cell: {bank_class: structured, verifier: binomial_db, n: 250}, metric: priv_correct}
+  - {id: T67.structured.500, target: T67, table: "tab:content-ablation", row: Structured, col: "500 tokens", tex: L357, kind: rate, value: 1.0, n_paper: 200, experiment: E22, cell: {bank_class: structured, verifier: binomial_db, n: 500}, metric: priv_correct}
+  - {id: T67.math.100, target: T67, table: "tab:content-ablation", row: Mathematics, col: "100 tokens", tex: L358, kind: rate, value: 0.0, n_paper: 200, experiment: E22, cell: {bank_class: math, verifier: binomial_db, n: 100}, metric: priv_correct}
+  - {id: T67.math.250, target: T67, table: "tab:content-ablation", row: Mathematics, col: "250 tokens", tex: L358, kind: rate, value: 0.0, n_paper: 200, experiment: E22, cell: {bank_class: math, verifier: binomial_db, n: 250}, metric: priv_correct}
+  - {id: T67.math.500, target: T67, table: "tab:content-ablation", row: Mathematics, col: "500 tokens", tex: L358, kind: rate, value: 0.04, n_paper: 200, experiment: E22, cell: {bank_class: math, verifier: binomial_db, n: 500}, metric: priv_correct}
+  - {id: T67.code.100, target: T67, table: "tab:content-ablation", row: Code, col: "100 tokens", tex: L359, kind: rate, value: 0.0, n_paper: 200, experiment: E22, cell: {bank_class: code, verifier: binomial_db, n: 100}, metric: priv_correct}
+  - {id: T67.code.250, target: T67, table: "tab:content-ablation", row: Code, col: "250 tokens", tex: L359, kind: rate, value: 0.0, n_paper: 200, experiment: E22, cell: {bank_class: code, verifier: binomial_db, n: 250}, metric: priv_correct}
+  - {id: T67.code.500, target: T67, table: "tab:content-ablation", row: Code, col: "500 tokens", tex: L359, kind: rate, value: 0.03, n_paper: 200, experiment: E22, cell: {bank_class: code, verifier: binomial_db, n: 500}, metric: priv_correct}
+  - {id: T68.code, target: T68, table: "text:content (L346)", row: "Median entropy (nats)", col: code, tex: L346, kind: mean, value: 0.2, decimals: 1, source: {run_set: prep, stage: bank, cell: all, key: entropy_nats.median_by_class.C7}, note: "reported as near 0.2"}
+  - {id: T68.math, target: T68, table: "text:content (L346)", row: "Median entropy (nats)", col: math, tex: L346, kind: mean, value: 0.2, decimals: 1, source: {run_set: prep, stage: bank, cell: all, key: entropy_nats.median_by_class.C6}, note: "reported as near 0.2"}
+  # T69-T72 (L364): tournament robustness; replay edits/splice (E23r, n=200 assumed), real word edits (E23w)
+  - {id: T69.h1, target: T69, table: "text:robustness (L364)", row: "Replay edits 10% @250", col: "h=1", tex: L364, kind: rate, value: 0.99, n_paper: 200, experiment: E23r, cell: {arm: edits, h: 1, n: 250, edit_rate: 0.1, verifier: binomial_db}, metric: priv_correct}
+  - {id: T69.h2, target: T69, table: "text:robustness (L364)", row: "Replay edits 10% @250", col: "h=2", tex: L364, kind: rate, value: 0.93, n_paper: 200, experiment: E23r, cell: {arm: edits, h: 2, n: 250, edit_rate: 0.1, verifier: binomial_db}, metric: priv_correct}
+  - {id: T69.h4, target: T69, table: "text:robustness (L364)", row: "Replay edits 10% @250", col: "h=4", tex: L364, kind: rate, value: 0.61, n_paper: 200, experiment: E23r, cell: {arm: edits, h: 4, n: 250, edit_rate: 0.1, verifier: binomial_db}, metric: priv_correct}
+  - {id: T70.h1, target: T70, table: "text:robustness (L364)", row: "Replay edits 20% @250", col: "h=1", tex: L364, kind: rate, value: 0.86, n_paper: 200, experiment: E23r, cell: {arm: edits, h: 1, n: 250, edit_rate: 0.2, verifier: binomial_db}, metric: priv_correct}
+  - {id: T70.h2, target: T70, table: "text:robustness (L364)", row: "Replay edits 20% @250", col: "h=2", tex: L364, kind: rate, value: 0.37, n_paper: 200, experiment: E23r, cell: {arm: edits, h: 2, n: 250, edit_rate: 0.2, verifier: binomial_db}, metric: priv_correct}
+  - {id: T70.h4, target: T70, table: "text:robustness (L364)", row: "Replay edits 20% @250", col: "h=4", tex: L364, kind: rate, value: 0.0, n_paper: 200, experiment: E23r, cell: {arm: edits, h: 4, n: 250, edit_rate: 0.2, verifier: binomial_db}, metric: priv_correct}
+  - {id: T71.q0, target: T71, table: "text:robustness (L364)", row: "Real word edits @190", col: "0%", tex: L364, kind: rate, value: 0.81, n_paper: 70, experiment: E23w, cell: {n: 190, edit_rate: 0.0}, metric: priv_correct}
+  - {id: T71.q5, target: T71, table: "text:robustness (L364)", row: "Real word edits @190", col: "5%", tex: L364, kind: rate, value: 0.69, n_paper: 70, experiment: E23w, cell: {n: 190, edit_rate: 0.05}, metric: priv_correct}
+  - {id: T71.q10, target: T71, table: "text:robustness (L364)", row: "Real word edits @190", col: "10%", tex: L364, kind: rate, value: 0.53, n_paper: 70, experiment: E23w, cell: {n: 190, edit_rate: 0.1}, metric: priv_correct}
+  - {id: T71.q20, target: T71, table: "text:robustness (L364)", row: "Real word edits @190", col: "20%", tex: L364, kind: rate, value: 0.25, n_paper: 70, experiment: E23w, cell: {n: 190, edit_rate: 0.2}, metric: priv_correct}
+  - {id: T72.splice, target: T72, table: "text:robustness (L364)", row: "125 owner + 125 foreign, no scan", col: private, tex: L364, kind: rate, value: 0.09, n_paper: 70, experiment: E23r, cell: {arm: splice, composition: "O125+F125", verifier: binomial_db}, metric: priv_correct}
+  # T73-T75 (L367): tournament null on human text (E24, null stage) and cross-key outputs (E24x, replay)
+  - {id: T73.ai, target: T73, table: "text:tournament-null (L367)", row: "Tail frequency at 1e-3", col: ai, tex: L367, kind: rate, value: 0.001, n_paper: 8040, decimals: 4, experiment: E24, cell: {n: 100}, metric: ai_logp, threshold: 0.001}
+  - {id: T73.org, target: T73, table: "text:tournament-null (L367)", row: "Tail frequency at 1e-3", col: org, tex: L367, kind: rate, value: 0.0007, n_paper: 8040, decimals: 4, experiment: E24, cell: {n: 100}, metric: org_logp, threshold: 0.001}
+  - {id: T73.priv, target: T73, table: "text:tournament-null (L367)", row: "Tail frequency at 1e-3", col: priv, tex: L367, kind: rate, value: 0.0011, n_paper: 8040, decimals: 4, experiment: E24, cell: {n: 100}, metric: log_B_FA, threshold: 0.001}
+  - {id: T74.auth, target: T74, table: "text:tournament-null (L367)", row: "Human text", col: "private authentications", tex: L367, kind: count, role: "null", value: 0, experiment: E24, cell: {n: 100}, metric: priv_auth}
+  - {id: T74.likely, target: T74, table: "text:tournament-null (L367)", row: "Human text", col: "likely statuses", tex: L367, kind: count, value: 1, n_paper: 8040, experiment: E24, cell: {n: 100}, metric: priv_likely}
+  - {id: T75.same_org, target: T75, table: "text:tournament-null (L367)", row: "Cross-key authentications", col: same_org, tex: L367, kind: count, role: "null", value: 0, experiment: E24x, cell: {composition: C100}, metric: priv_auth}
+  - {id: T75.other_org, target: T75, table: "text:tournament-null (L367)", row: "Cross-key authentications", col: other_org, tex: L367, kind: count, role: "null", value: 0, experiment: E24x, cell: {composition: E100}, metric: priv_auth}
+  # T76-T78 (L369): relationship resolution, real prose, tournament arms (A30) (E25); n unknown -> 70
+  - {id: T76.same_harness.100, target: T76, table: "text:relationship (L369)", row: "Correct resolution", col: "same_harness @100", tex: L369, kind: rate, value: 0.3, n_paper: 70, experiment: E25, cell: {condition: same_harness, sampler: tournament, n: 100}, metric: resolution_correct}
+  - {id: T76.same_harness.200, target: T76, table: "text:relationship (L369)", row: "Correct resolution", col: "same_harness @200", tex: L369, kind: rate, value: 0.81, n_paper: 70, experiment: E25, cell: {condition: same_harness, sampler: tournament, n: 200}, metric: resolution_correct}
+  - {id: T76.same_project.100, target: T76, table: "text:relationship (L369)", row: "Correct resolution", col: "same_project @100", tex: L369, kind: rate, value: 0.24, n_paper: 70, experiment: E25, cell: {condition: same_project, sampler: tournament, n: 100}, metric: resolution_correct}
+  - {id: T76.same_project.200, target: T76, table: "text:relationship (L369)", row: "Correct resolution", col: "same_project @200", tex: L369, kind: rate, value: 0.87, n_paper: 70, experiment: E25, cell: {condition: same_project, sampler: tournament, n: 200}, metric: resolution_correct}
+  - {id: T77.same_org.200, target: T77, table: "text:relationship (L369)", row: "Correct resolution", col: "same_org @200", tex: L369, kind: rate, value: 0.35, n_paper: 70, experiment: E25, cell: {condition: same_org, sampler: tournament, n: 200}, metric: resolution_correct}
+  - {id: T77.external.200, target: T77, table: "text:relationship (L369)", row: "Correct resolution", col: "external @200", tex: L369, kind: rate, value: 0.76, n_paper: 70, experiment: E25, cell: {condition: external, sampler: tournament, n: 200}, metric: resolution_correct}
+  - {id: T78.higher_than_true, target: T78, table: "text:relationship (L369)", row: "Higher-than-true relationship", col: all, tex: L369, kind: count, role: "null", value: 0, experiment: E25, cell: {}, metric: higher_than_true}
+
+# Pre-registered qualitative claims (§12.2). Operators (ppw/targets.py): lt/gt point direction;
+# ll/gg CI of the difference excludes 0; le/ge not significantly violated; approx CI contains 0
+# (rate vs constant: Clopper-Pearson CI meets the rounding interval); eq exact; zero count 0. [novel]
+claims:
+  - id: Q1
+    text: "Replay private: text-only < likelihood <= max(match, dual) at each n (paired)"
+    tex: L164-167
+    conditions:
+      - {op: lt, left: {experiment: E01, cell: {verifier: text, n: 50}, metric: priv_correct}, right: {experiment: E01, cell: {verifier: lr, n: 50}, metric: priv_correct}, label: "text < lr @50"}
+      - {op: le, left: {experiment: E01, cell: {verifier: lr, n: 50}, metric: priv_correct}, right: {max: [{experiment: E01, cell: {verifier: match, n: 50}, metric: priv_correct}, {experiment: E01, cell: {verifier: dual, n: 50}, metric: priv_correct}]}, label: "lr <= max(match, dual) @50"}
+      - {op: lt, left: {experiment: E01, cell: {verifier: text, n: 75}, metric: priv_correct}, right: {experiment: E01, cell: {verifier: lr, n: 75}, metric: priv_correct}, label: "text < lr @75"}
+      - {op: le, left: {experiment: E01, cell: {verifier: lr, n: 75}, metric: priv_correct}, right: {max: [{experiment: E01, cell: {verifier: match, n: 75}, metric: priv_correct}, {experiment: E01, cell: {verifier: dual, n: 75}, metric: priv_correct}]}, label: "lr <= max(match, dual) @75"}
+      - {op: lt, left: {experiment: E01, cell: {verifier: text, n: 100}, metric: priv_correct}, right: {experiment: E01, cell: {verifier: lr, n: 100}, metric: priv_correct}, label: "text < lr @100"}
+      - {op: le, left: {experiment: E01, cell: {verifier: lr, n: 100}, metric: priv_correct}, right: {max: [{experiment: E01, cell: {verifier: match, n: 100}, metric: priv_correct}, {experiment: E01, cell: {verifier: dual, n: 100}, metric: priv_correct}]}, label: "lr <= max(match, dual) @100"}
+  - id: Q2
+    text: "C3x16 > C4x12 for likelihood private at 75 and 100 (paired)"
+    tex: L172
+    conditions:
+      - {op: gt, left: {experiment: E02, cell: {codeword: "3x16", verifier: lr, n: 75}, metric: priv_correct}, right: {experiment: E02, cell: {codeword: "4x12", verifier: lr, n: 75}, metric: priv_correct}, label: "3x16 > 4x12 @75"}
+      - {op: gt, left: {experiment: E02, cell: {codeword: "3x16", verifier: lr, n: 100}, metric: priv_correct}, right: {experiment: E02, cell: {codeword: "4x12", verifier: lr, n: 100}, metric: priv_correct}, label: "3x16 > 4x12 @100"}
+  - id: Q3
+    text: "Real < replay for the same config and n (C4x12 @100: real ~.43 vs replay ~.88)"
+    tex: L172, L186
+    conditions:
+      - {op: lt, left: {experiment: E03, cell: {verifier: lr, prefix: generic, n: 100, content_class: [C1, C2, C3]}, metric: priv_correct}, right: {experiment: E02, cell: {codeword: "4x12", verifier: lr, n: 100}, metric: priv_correct}, label: "real generic < replay @100"}
+  - id: Q4
+    text: "True prompt >= generic prefix (real private), but the gap to replay remains"
+    tex: L174
+    conditions:
+      - {op: ge, left: {experiment: E03, cell: {verifier: lr, prefix: "true", n: 50, content_class: [C1, C2, C3]}, metric: priv_correct}, right: {experiment: E03, cell: {verifier: lr, prefix: generic, n: 50, content_class: [C1, C2, C3]}, metric: priv_correct}, label: "true >= generic @50"}
+      - {op: ge, left: {experiment: E03, cell: {verifier: lr, prefix: "true", n: 100, content_class: [C1, C2, C3]}, metric: priv_correct}, right: {experiment: E03, cell: {verifier: lr, prefix: generic, n: 100, content_class: [C1, C2, C3]}, metric: priv_correct}, label: "true >= generic @100"}
+      - {op: ge, left: {experiment: E03, cell: {verifier: lr, prefix: "true", n: 150, content_class: [C1, C2, C3]}, metric: priv_correct}, right: {experiment: E03, cell: {verifier: lr, prefix: generic, n: 150, content_class: [C1, C2, C3]}, metric: priv_correct}, label: "true >= generic @150"}
+      - {op: ge, left: {experiment: E03, cell: {verifier: lr, prefix: "true", n: 200, content_class: [C1, C2, C3]}, metric: priv_correct}, right: {experiment: E03, cell: {verifier: lr, prefix: generic, n: 200, content_class: [C1, C2, C3]}, metric: priv_correct}, label: "true >= generic @200"}
+      - {op: lt, left: {experiment: E03, cell: {verifier: lr, prefix: "true", n: 100, content_class: [C1, C2, C3]}, metric: priv_correct}, right: {experiment: E02, cell: {codeword: "4x12", verifier: lr, n: 100}, metric: priv_correct}, label: "true prompt < replay @100"}
+  - id: Q5
+    text: "Opening entropy < bank entropy"
+    tex: L174
+    conditions:
+      - {op: lt, left: {experiment: E03, cell: {verifier: entropy, content_class: [C1, C2, C3]}, metric: entropy_open_mean, kind: mean}, right: {source: {run_set: prep, stage: bank, cell: all, key: entropy_nats.overall}}, label: "real openings < replay bank"}
+  - id: Q6
+    text: "The 60%/4-bit variant beats default private at 100 and 150"
+    tex: L174
+    conditions:
+      - {op: gt, left: {experiment: E04, cell: {verifier: lr, prefix: generic, n: 100}, metric: priv_correct}, right: {experiment: E03, cell: {verifier: lr, prefix: generic, n: 100, content_class: [C1, C2, C3]}, metric: priv_correct}, label: "60%/4-bit > default @100"}
+      - {op: gt, left: {experiment: E04, cell: {verifier: lr, prefix: generic, n: 150}, metric: priv_correct}, right: {experiment: E03, cell: {verifier: lr, prefix: generic, n: 150, content_class: [C1, C2, C3]}, metric: priv_correct}, label: "60%/4-bit > default @150"}
+  - id: Q7
+    text: "Recovery decreases monotonically with edit rate; under edits h=1 >= h=2 (replay)"
+    tex: L206-209
+    conditions:
+      - {op: ge, left: {experiment: E07, cell: {h: 1, n: 100, edit_rate: 0.0, verifier: lr}, metric: priv_correct}, right: {experiment: E07, cell: {h: 1, n: 100, edit_rate: 0.05, verifier: lr}, metric: priv_correct}, label: "h=1 n=100: q0.0 >= q0.05"}
+      - {op: ge, left: {experiment: E07, cell: {h: 1, n: 100, edit_rate: 0.05, verifier: lr}, metric: priv_correct}, right: {experiment: E07, cell: {h: 1, n: 100, edit_rate: 0.1, verifier: lr}, metric: priv_correct}, label: "h=1 n=100: q0.05 >= q0.1"}
+      - {op: ge, left: {experiment: E07, cell: {h: 1, n: 100, edit_rate: 0.1, verifier: lr}, metric: priv_correct}, right: {experiment: E07, cell: {h: 1, n: 100, edit_rate: 0.2, verifier: lr}, metric: priv_correct}, label: "h=1 n=100: q0.1 >= q0.2"}
+      - {op: gt, left: {experiment: E07, cell: {h: 1, n: 100, edit_rate: 0.0, verifier: lr}, metric: priv_correct}, right: {experiment: E07, cell: {h: 1, n: 100, edit_rate: 0.2, verifier: lr}, metric: priv_correct}, label: "h=1 n=100: clean > 20%"}
+      - {op: ge, left: {experiment: E07, cell: {h: 1, n: 150, edit_rate: 0.0, verifier: lr}, metric: priv_correct}, right: {experiment: E07, cell: {h: 1, n: 150, edit_rate: 0.05, verifier: lr}, metric: priv_correct}, label: "h=1 n=150: q0.0 >= q0.05"}
+      - {op: ge, left: {experiment: E07, cell: {h: 1, n: 150, edit_rate: 0.05, verifier: lr}, metric: priv_correct}, right: {experiment: E07, cell: {h: 1, n: 150, edit_rate: 0.1, verifier: lr}, metric: priv_correct}, label: "h=1 n=150: q0.05 >= q0.1"}
+      - {op: ge, left: {experiment: E07, cell: {h: 1, n: 150, edit_rate: 0.1, verifier: lr}, metric: priv_correct}, right: {experiment: E07, cell: {h: 1, n: 150, edit_rate: 0.2, verifier: lr}, metric: priv_correct}, label: "h=1 n=150: q0.1 >= q0.2"}
+      - {op: gt, left: {experiment: E07, cell: {h: 1, n: 150, edit_rate: 0.0, verifier: lr}, metric: priv_correct}, right: {experiment: E07, cell: {h: 1, n: 150, edit_rate: 0.2, verifier: lr}, metric: priv_correct}, label: "h=1 n=150: clean > 20%"}
+      - {op: ge, left: {experiment: E07, cell: {h: 2, n: 100, edit_rate: 0.0, verifier: lr}, metric: priv_correct}, right: {experiment: E07, cell: {h: 2, n: 100, edit_rate: 0.05, verifier: lr}, metric: priv_correct}, label: "h=2 n=100: q0.0 >= q0.05"}
+      - {op: ge, left: {experiment: E07, cell: {h: 2, n: 100, edit_rate: 0.05, verifier: lr}, metric: priv_correct}, right: {experiment: E07, cell: {h: 2, n: 100, edit_rate: 0.1, verifier: lr}, metric: priv_correct}, label: "h=2 n=100: q0.05 >= q0.1"}
+      - {op: ge, left: {experiment: E07, cell: {h: 2, n: 100, edit_rate: 0.1, verifier: lr}, metric: priv_correct}, right: {experiment: E07, cell: {h: 2, n: 100, edit_rate: 0.2, verifier: lr}, metric: priv_correct}, label: "h=2 n=100: q0.1 >= q0.2"}
+      - {op: gt, left: {experiment: E07, cell: {h: 2, n: 100, edit_rate: 0.0, verifier: lr}, metric: priv_correct}, right: {experiment: E07, cell: {h: 2, n: 100, edit_rate: 0.2, verifier: lr}, metric: priv_correct}, label: "h=2 n=100: clean > 20%"}
+      - {op: ge, left: {experiment: E07, cell: {h: 2, n: 150, edit_rate: 0.0, verifier: lr}, metric: priv_correct}, right: {experiment: E07, cell: {h: 2, n: 150, edit_rate: 0.05, verifier: lr}, metric: priv_correct}, label: "h=2 n=150: q0.0 >= q0.05"}
+      - {op: ge, left: {experiment: E07, cell: {h: 2, n: 150, edit_rate: 0.05, verifier: lr}, metric: priv_correct}, right: {experiment: E07, cell: {h: 2, n: 150, edit_rate: 0.1, verifier: lr}, metric: priv_correct}, label: "h=2 n=150: q0.05 >= q0.1"}
+      - {op: ge, left: {experiment: E07, cell: {h: 2, n: 150, edit_rate: 0.1, verifier: lr}, metric: priv_correct}, right: {experiment: E07, cell: {h: 2, n: 150, edit_rate: 0.2, verifier: lr}, metric: priv_correct}, label: "h=2 n=150: q0.1 >= q0.2"}
+      - {op: gt, left: {experiment: E07, cell: {h: 2, n: 150, edit_rate: 0.0, verifier: lr}, metric: priv_correct}, right: {experiment: E07, cell: {h: 2, n: 150, edit_rate: 0.2, verifier: lr}, metric: priv_correct}, label: "h=2 n=150: clean > 20%"}
+      - {op: ge, left: {experiment: E07, cell: {h: 1, n: 100, edit_rate: 0.05, verifier: lr}, metric: priv_correct}, right: {experiment: E07, cell: {h: 2, n: 100, edit_rate: 0.05, verifier: lr}, metric: priv_correct}, label: "n=100 q=0.05: h=1 >= h=2"}
+      - {op: ge, left: {experiment: E07, cell: {h: 1, n: 100, edit_rate: 0.1, verifier: lr}, metric: priv_correct}, right: {experiment: E07, cell: {h: 2, n: 100, edit_rate: 0.1, verifier: lr}, metric: priv_correct}, label: "n=100 q=0.1: h=1 >= h=2"}
+      - {op: ge, left: {experiment: E07, cell: {h: 1, n: 100, edit_rate: 0.2, verifier: lr}, metric: priv_correct}, right: {experiment: E07, cell: {h: 2, n: 100, edit_rate: 0.2, verifier: lr}, metric: priv_correct}, label: "n=100 q=0.2: h=1 >= h=2"}
+      - {op: ge, left: {experiment: E07, cell: {h: 1, n: 150, edit_rate: 0.05, verifier: lr}, metric: priv_correct}, right: {experiment: E07, cell: {h: 2, n: 150, edit_rate: 0.05, verifier: lr}, metric: priv_correct}, label: "n=150 q=0.05: h=1 >= h=2"}
+      - {op: ge, left: {experiment: E07, cell: {h: 1, n: 150, edit_rate: 0.1, verifier: lr}, metric: priv_correct}, right: {experiment: E07, cell: {h: 2, n: 150, edit_rate: 0.1, verifier: lr}, metric: priv_correct}, label: "n=150 q=0.1: h=1 >= h=2"}
+      - {op: ge, left: {experiment: E07, cell: {h: 1, n: 150, edit_rate: 0.2, verifier: lr}, metric: priv_correct}, right: {experiment: E07, cell: {h: 2, n: 150, edit_rate: 0.2, verifier: lr}, metric: priv_correct}, label: "n=150 q=0.2: h=1 >= h=2"}
+  - id: Q8
+    text: "Real clean h=1 < h=2 at 200 tokens, with the scored fraction lower for h=1"
+    tex: L196
+    conditions:
+      - {op: lt, left: {experiment: E08, cell: {verifier: lr, prefix: generic, n: 200}, metric: priv_correct}, right: {experiment: E03, cell: {verifier: lr, prefix: generic, n: 200, content_class: [C1, C2, C3]}, metric: priv_correct}, label: "h=1 < h=2 private @200"}
+      - {op: lt, left: {experiment: E08, cell: {verifier: lr, prefix: generic, n: 200}, metric: scored_fraction, kind: mean}, right: {experiment: E03, cell: {verifier: lr, prefix: generic, n: 200, content_class: [C1, C2, C3]}, metric: scored_fraction, kind: mean}, label: "h=1 scored fraction < h=2"}
+  - id: Q9
+    text: "Scan > whole for O100+X100; span-limited foreign-any << whole-text foreign-any for O150+F20; zero wrong identifiers"
+    tex: L214-229
+    conditions:
+      - {op: gt, left: {experiment: E10, cell: {composition: "O100+E100", mode: scan, verifier: lr}, metric: priv_correct}, right: {experiment: E10, cell: {composition: "O100+E100", mode: whole, verifier: lr}, metric: priv_correct}, label: "scan > whole O100+E100"}
+      - {op: gt, left: {experiment: E10, cell: {composition: "E100+O100", mode: scan, verifier: lr}, metric: priv_correct}, right: {experiment: E10, cell: {composition: "E100+O100", mode: whole, verifier: lr}, metric: priv_correct}, label: "scan > whole E100+O100"}
+      - {op: gt, left: {experiment: E10, cell: {composition: "O100+C100", mode: scan, verifier: lr}, metric: priv_correct}, right: {experiment: E10, cell: {composition: "O100+C100", mode: whole, verifier: lr}, metric: priv_correct}, label: "scan > whole O100+C100"}
+      - {op: ll, left: {experiment: E10, cell: {composition: "O150+F20", mode: scan, verifier: lr}, metric: foreign_any}, right: {experiment: E10, cell: {composition: "O150+F20", mode: whole, verifier: lr}, metric: priv_auth}, label: "span-limited foreign-any << whole-text foreign-any (O150+F20)"}
+      - {op: zero, left: {experiment: E10, cell: {}, metric: misattribution, kind: count}, label: "zero wrong identifiers"}
+  - id: Q10
+    text: "Entropy order Qwen2.5 > Gemma > Qwen3-4B, private recovery in the same order; Qwen3 private ~0 through 300"
+    tex: L254-267
+    conditions:
+      - {op: gt, left: {source: {run_set: prep, stage: bank, cell: all, key: entropy_nats.prose}}, right: {source: {run_set: prep, stage: bank_prose, cell: model-key-gemma2-2b, key: entropy_nats.prose}}, label: "entropy Qwen2.5 > Gemma"}
+      - {op: gt, left: {source: {run_set: prep, stage: bank_prose, cell: model-key-gemma2-2b, key: entropy_nats.prose}}, right: {source: {run_set: prep, stage: bank_prose, cell: model-key-qwen3-4b-nothink, key: entropy_nats.prose}}, label: "entropy Gemma > Qwen3"}
+      - {op: ge, left: {experiment: E13q25, cell: {verifier: dual, prefix: generic, n: 100}, metric: priv_correct}, right: {experiment: E13, cell: {verifier: dual, prefix: generic, model: gemma2_2b, n: 100}, metric: priv_correct}, label: "private Qwen2.5 >= Gemma @100"}
+      - {op: gt, left: {experiment: E13, cell: {verifier: dual, prefix: generic, model: gemma2_2b, n: 100}, metric: priv_correct}, right: {experiment: E13, cell: {verifier: dual, prefix: generic, model: qwen3_4b_nothink, n: 100}, metric: priv_correct}, label: "private Gemma > Qwen3 @100"}
+      - {op: approx, left: {experiment: E13, cell: {verifier: dual, prefix: generic, model: qwen3_4b_nothink, n: 100}, metric: priv_correct}, right: 0.0, label: "Qwen3 private ~ 0 @100"}
+      - {op: ge, left: {experiment: E13q25, cell: {verifier: dual, prefix: generic, n: 200}, metric: priv_correct}, right: {experiment: E13, cell: {verifier: dual, prefix: generic, model: gemma2_2b, n: 200}, metric: priv_correct}, label: "private Qwen2.5 >= Gemma @200"}
+      - {op: gt, left: {experiment: E13, cell: {verifier: dual, prefix: generic, model: gemma2_2b, n: 200}, metric: priv_correct}, right: {experiment: E13, cell: {verifier: dual, prefix: generic, model: qwen3_4b_nothink, n: 200}, metric: priv_correct}, label: "private Gemma > Qwen3 @200"}
+      - {op: approx, left: {experiment: E13, cell: {verifier: dual, prefix: generic, model: qwen3_4b_nothink, n: 200}, metric: priv_correct}, right: 0.0, label: "Qwen3 private ~ 0 @200"}
+      - {op: ge, left: {experiment: E13q25, cell: {verifier: dual, prefix: generic, n: 300}, metric: priv_correct}, right: {experiment: E13, cell: {verifier: dual, prefix: generic, model: gemma2_2b, n: 300}, metric: priv_correct}, label: "private Qwen2.5 >= Gemma @300"}
+      - {op: gt, left: {experiment: E13, cell: {verifier: dual, prefix: generic, model: gemma2_2b, n: 300}, metric: priv_correct}, right: {experiment: E13, cell: {verifier: dual, prefix: generic, model: qwen3_4b_nothink, n: 300}, metric: priv_correct}, label: "private Gemma > Qwen3 @300"}
+      - {op: approx, left: {experiment: E13, cell: {verifier: dual, prefix: generic, model: qwen3_4b_nothink, n: 300}, metric: priv_correct}, right: 0.0, label: "Qwen3 private ~ 0 @300"}
+  - id: Q11
+    text: "Session pooling raises Qwen3 private above single-message 300-token recovery but stays < 0.5"
+    tex: L256
+    conditions:
+      - {op: gt, left: {experiment: E14, cell: {verifier: lr, scope: session}, metric: priv_correct}, right: {experiment: E13, cell: {verifier: dual, prefix: generic, model: qwen3_4b_nothink, n: 300}, metric: priv_correct}, label: "dialogues > single message @300"}
+      - {op: lt, left: {experiment: E14, cell: {verifier: lr, scope: session}, metric: priv_correct}, right: 0.5, label: "dialogues < 0.5"}
+  - id: Q12
+    text: "Regeneration AUCs' CIs include 0.5; with prompt-skip off, at least one key set forces identical first tokens in all pairs"
+    tex: L251
+    conditions:
+      - {op: approx, left: {experiment: E12, cell: {verifier: regeneration, condition: same_record}, metric: common_prefix, neg: {cell: {verifier: regeneration, condition: unwatermarked}}}, right: 0.5, label: "AUC same-record vs unwatermarked ~ 0.5"}
+      - {op: approx, left: {experiment: E12, cell: {verifier: regeneration, condition: other_org}, metric: common_prefix, neg: {cell: {verifier: regeneration, condition: unwatermarked}}}, right: 0.5, label: "AUC other-org vs unwatermarked ~ 0.5"}
+      - {op: eq, left: {experiment: E12, cell: {verifier: regeneration, condition: same_record_noskip}, metric: first_agree, group_by: keyset}, right: 1.0, label: "skip off: some key set agrees on every pair"}
+  - id: Q13
+    text: "Tournament: DB-constrained >> blind @100; single-layer > multiplexed; more AI rounds raise AI and lower private"
+    tex: L319
+    conditions:
+      - {op: gg, left: {experiment: E18, cell: {rounds: "2/3/20", n: 100, verifier: binomial_db}, metric: priv_correct}, right: {experiment: E18, cell: {rounds: "2/3/20", n: 100, verifier: binomial_blind}, metric: priv_correct}, label: "DB-constrained >> blind @100"}
+      - {op: gt, left: {experiment: E18, cell: {rounds: "0/0/32", n: 100, verifier: binomial_db}, metric: priv_correct}, right: {experiment: E18, cell: {rounds: "2/3/20", n: 100, verifier: binomial_db}, metric: priv_correct}, label: "private-only > default private @100"}
+      - {op: gt, left: {experiment: E18, cell: {rounds: "8/0/0", n: 50}, metric: ai_detect}, right: {experiment: E18, cell: {rounds: "2/3/20", n: 50, verifier: binomial_db}, metric: ai_detect}, label: "AI-only > default AI @50"}
+      - {op: gt, left: {experiment: E18, cell: {rounds: "4/3/20", n: 100, verifier: binomial_db}, metric: ai_detect}, right: {experiment: E18, cell: {rounds: "2/3/20", n: 100, verifier: binomial_db}, metric: ai_detect}, label: "4 AI rounds raise AI @100"}
+      - {op: lt, left: {experiment: E18, cell: {rounds: "4/3/20", n: 100, verifier: binomial_db}, metric: priv_correct}, right: {experiment: E18, cell: {rounds: "2/3/20", n: 100, verifier: binomial_db}, metric: priv_correct}, label: "4 AI rounds lower private @100"}
+  - id: Q14
+    text: "Content: prose >= structured >> math ~ code at 500 tokens (tournament)"
+    tex: L356-359
+    conditions:
+      - {op: ge, left: {experiment: E22, cell: {bank_class: prose, n: 500, verifier: binomial_db}, metric: priv_correct}, right: {experiment: E22, cell: {bank_class: structured, n: 500, verifier: binomial_db}, metric: priv_correct}, label: "prose >= structured @500"}
+      - {op: gg, left: {experiment: E22, cell: {bank_class: structured, n: 500, verifier: binomial_db}, metric: priv_correct}, right: {experiment: E22, cell: {bank_class: math, n: 500, verifier: binomial_db}, metric: priv_correct}, label: "structured >> math @500"}
+      - {op: approx, left: {experiment: E22, cell: {bank_class: math, n: 500, verifier: binomial_db}, metric: priv_correct}, right: {experiment: E22, cell: {bank_class: code, n: 500, verifier: binomial_db}, metric: priv_correct}, label: "math ~ code @500"}
+  - id: Q15
+    text: "Fixed-key tournament same-record prefix length > unwatermarked (CI excludes 0)"
+    tex: L344
+    conditions:
+      - {op: gg, left: {experiment: E21, cell: {verifier: regeneration, condition: same_record_noskip}, metric: common_prefix, kind: mean}, right: {experiment: E21, cell: {verifier: regeneration, condition: unwatermarked}, metric: common_prefix, kind: mean}, label: "same-record >> unwatermarked prefix"}

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -50,7 +51,13 @@ def load_config(cell_yaml: Path) -> CellConfig:
     base_path = Path(__file__).resolve().parents[2] / "configs" / "base.yaml"
     base = yaml.safe_load(base_path.read_text()) if base_path.exists() else {}
     params = {**(base.get("params") or {}), **(raw.get("params") or {})}
-    if "model" in params and not params.get("revision"):
+    model = params.get("model")
+    pinned = (
+        model.get("revision")
+        if isinstance(model, Mapping)
+        else params.get("revision")
+    )
+    if "model" in params and not pinned:
         raise ConfigError("model given without a pinned `revision` commit")
     nfs = os.environ.get("LAB_CELL_DIR_NFS") or str(cell_yaml.parent)
     local = os.environ.get("LAB_CELL_DIR_LOCAL") or ""

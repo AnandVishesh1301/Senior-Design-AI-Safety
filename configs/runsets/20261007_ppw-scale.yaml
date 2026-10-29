@@ -1,0 +1,440 @@
+# PPW scaling and latency study (plan .claude/plans/ppw_scaling.plan.md; PREREG
+# docs/PREREG_20261007_ppw-scale.md; workspace notes 20261006_scaling_latency.md, critic
+# 20261006_research_critic.md). Spec arm: PPW as in the draft, T = 1, N = 1e5, k_P = 8, 3x16,
+# generic-prefix dual verification ("Please respond to my request."), no edits, whole-text
+# (no scan). Texts are generated once (vLLM V1 + ppw_vllm processor); length, N, transforms,
+# statistic and scorer vary at verification time, one axis per variant.
+#
+# Order (labkit `after` is a stage barrier):
+#   gate:  gen-gate -> score-gate -> verify-gate -> aggregate-gate   (critic decision 12:
+#          Qwen3-8B no-think and Llama-3.1-8B-Instruct agent-DM / tool-call evidence first)
+#   main:  gen-* -> score-* -> verify-* -> aggregate (with the bench-* stages)
+# GPUs: the user's `probes` holds. Ada = timon (gpu_mem_gb <= 38; holds 0,1,2,4,5,6,7, incl.
+# the user's timon 1-2 request); A100 = tars 1 (single GPU) and the NVLink pair 2-3 (TP = 2,
+# explicit so labkit cannot split the pair). Timings: tars holds have a light co-tenant, so
+# A100 bench numbers are contended relative (ABBA) measurements; the Ada bench cell takes the
+# uncontended hold timon 4. Verification is CPU on timon (idle; score arrays are timon-local),
+# except the 32B cells (scored on tars).
+# Budget choices [novel, PREREG]: dual/match cost ~67 ms per private slot single-threaded on
+# timon (vs ~1.3 ms for LR), so the length axis runs LR on every class and dual on the short
+# classes; the statistic axis runs on Qwen2.5-0.5B/7B; the N axis runs LR on every class and
+# dual on agent DMs; transforms run LR on every class and dual for the hermes path on tool
+# calls. Qwen2.5-32B T = 0.7 is dropped (SCL cut #3: HF scoring at T != 1 does not fit one
+# A100 at <= 60 GiB); 32B has no token stats (vLLM scoring has no full distribution).
+run_set_id: 20261007_ppw-scale
+project: senior-design-ai-safety
+max_attempts: 3
+stages:
+  # ---------------------------------------------------------------- generation (S1)
+  - name: gen-gate
+    module: scripts.ppw_scale_gen
+    grid:
+      model_key: [qwen3_8b_nothink, llama31_8b_instruct]
+      temperature: [1.0, 0.7]
+    params: &gen
+      models_file: configs/ppw/scaling/models.yaml
+      registry_file: configs/ppw/models.yaml
+      classes_file: configs/ppw/scaling/classes.yaml
+      classes: [agent_dm, tool_call, tool_call_rationale]
+      shard: 0
+      n_shards: 1
+      seed: 20261007
+      n_keysets: 4
+      record_pool: 1000            # true records < min N, so every nested DB holds them
+      codeword: 3x16
+      h: 2
+      nonce_scope: message
+      twins_per_class: 50          # unwatermarked PLAIN twins (SCL §8: 50 controls per class)
+      # sha256("ppw-scale/20261007/experimental-keys"): experimental keys only, not a secret
+      master_seed: &master 380a5fb48e2360ce70680c4fbd2e074e115c921b70585544ae42469863950f1f
+      owner_role: &role recipient
+    requirements: &ada
+      gpus: 1
+      use_held: true
+      hold_label: probes
+      rehold: true
+      gpu_models: [RTX6000-Ada-48GB]
+      nodes: [timon]
+      gpu_mem_gb: 38               # >= every Ada model's engine budget (<= 36, models.yaml)
+      cpus: 8
+      mem_gb: 48
+  - name: gen-ada
+    module: scripts.ppw_scale_gen
+    grid:
+      model_key: [qwen25_05b, qwen25_15b, qwen25_3b, qwen25_7b, mistral7b_instruct_v03, gemma2_9b]
+      temperature: [1.0]
+    params:
+      <<: *gen
+      classes: &all_classes [prose_long, agent_dm, tool_call, tool_call_rationale, code, session]
+    requirements: *ada
+  - name: gen-rest
+    module: scripts.ppw_scale_gen
+    grid:
+      model_key: [qwen3_8b_nothink, llama31_8b_instruct]
+      temperature: [1.0, 0.7]
+    params:
+      <<: *gen
+      classes: [prose_long, code, session]
+    requirements: *ada
+  - name: gen-t07
+    module: scripts.ppw_scale_gen
+    grid: {model_key: [qwen25_7b], temperature: [0.7]}
+    params:
+      <<: *gen
+      classes: *all_classes
+    requirements: *ada
+  - name: gen-session
+    module: scripts.ppw_scale_gen
+    grid:
+      model_key: [qwen25_7b, qwen3_8b_nothink, llama31_8b_instruct]
+      temperature: [0.7]
+    params:
+      <<: *gen
+      classes: [session]
+      nonce_scope: session         # SCL §4.9 arm 2 (approximation: per-message dedup)
+    requirements: *ada
+  - name: gen-a100
+    module: scripts.ppw_scale_gen
+    grid: {model_key: [qwen25_14b], temperature: [1.0]}
+    params:
+      <<: *gen
+      classes: *all_classes
+    requirements: &a100
+      gpus: 1
+      use_held: true
+      hold_label: probes
+      rehold: true
+      gpu_models: [A100-80GB-PCIe]
+      nodes: [tars]
+      explicit_gpus: [1]           # keeps the NVLink pair 2-3 free for TP = 2
+      gpu_mem_gb: 60
+      cpus: 8
+      mem_gb: 64
+  - name: gen-32b
+    module: scripts.ppw_scale_gen
+    grid: {model_key: [qwen25_32b], temperature: [1.0]}
+    params:
+      <<: *gen
+      classes: *all_classes
+    requirements: &a100_tp2
+      gpus: 2
+      use_held: true
+      hold_label: probes
+      rehold: true
+      gpu_models: [A100-80GB-PCIe]
+      nodes: [tars]
+      explicit_gpus: [2, 3]        # NVLink pair (labkit takes the lowest contiguous held window)
+      gpu_mem_gb: 60
+      cpus: 8
+      mem_gb: 128
+      heavy: true
+
+  # ---------------------------------------------------------------- scoring (S2)
+  - name: score-gate
+    module: scripts.ppw_scale_score
+    after: [gen-gate]
+    grid:
+      generator: [qwen3_8b_nothink, llama31_8b_instruct]
+      temperature: [1.0, 0.7]
+    params: &score
+      models_file: configs/ppw/models.yaml
+      gen_cells: [gen-gate]
+      engine: hf                   # teacher forcing on full logits at T_gen (critic B8)
+      top_k: 64                    # match candidates (PPWParams.match_top)
+      transforms: [none, json_default, json_compact, json_indent2, hermes_args, ws_collapse, md_strip]
+      lengths: &lengths [25, 50, 75, 100, 150, 200, 300, 400, 600]
+      include_full: true
+      batch_size: 2
+      device: cuda
+      token_stats: {h: 2, top_k: 256}
+    requirements: &ada_score
+      <<: *ada
+      mem_gb: 64
+      heavy: true
+  - name: score-t1
+    module: scripts.ppw_scale_score
+    after: [gen-ada, gen-rest, gen-a100]
+    grid:
+      generator: [qwen25_05b, qwen25_15b, qwen25_3b, qwen25_7b, qwen25_14b, qwen3_8b_nothink,
+                  llama31_8b_instruct, mistral7b_instruct_v03, gemma2_9b]
+      temperature: [1.0]
+    params:
+      <<: *score
+      gen_cells: [gen-ada, gen-rest, gen-a100]
+    requirements: *ada_score
+  - name: score-t07
+    module: scripts.ppw_scale_score
+    after: [gen-rest, gen-t07, gen-session]
+    grid:
+      generator: [qwen25_7b, qwen3_8b_nothink, llama31_8b_instruct]
+      temperature: [0.7]
+    params:
+      <<: *score
+      gen_cells: [gen-rest, gen-t07, gen-session]
+    requirements: *ada_score
+  - name: score-32b
+    module: scripts.ppw_scale_score
+    after: [gen-32b]
+    grid: {generator: [qwen25_32b], temperature: [1.0]}
+    params:
+      models_file: configs/ppw/models.yaml
+      gen_cells: [gen-32b]
+      engine: vllm                 # processor-free server; raw T = 1 prompt_logprobs
+      top_k: 64
+      transforms: [none, json_default, json_compact, json_indent2, hermes_args, ws_collapse, md_strip]
+      lengths: *lengths
+      include_full: true
+      tensor_parallel_size: 2
+      max_workers: 8
+      vllm_args: [--max-model-len, "4096"]
+    requirements: *a100_tp2
+  - name: score-xs7
+    module: scripts.ppw_scale_score
+    after: [gen-ada]
+    grid: {generator: [qwen25_7b], scorer: [qwen25_05b], temperature: [1.0]}
+    params: &score_xs
+      <<: *score
+      gen_cells: [gen-ada]
+      transforms: [none]
+      token_stats: null
+    requirements: *ada_score
+  - name: score-xs32
+    module: scripts.ppw_scale_score
+    after: [gen-32b]
+    grid: {generator: [qwen25_32b], scorer: [qwen25_05b, qwen25_7b], temperature: [1.0]}
+    params:
+      <<: *score_xs
+      gen_cells: [gen-32b]
+    requirements: *ada_score
+
+  # ---------------------------------------------------------------- verification (S4, CPU)
+  - name: verify-gate
+    module: scripts.ppw_scale_verify
+    after: [score-gate]
+    grid:
+      variant: [len_dual, len_lr]
+      shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    params: &verify
+      models_file: configs/ppw/models.yaml
+      score_cells: [score-gate]
+      axis: length
+      transforms: [none]
+      lengths: *lengths
+      include_full: true
+      n_records: [100000]
+      statistics: [dual]
+      session_k: [1]
+      scan: false
+      threads: 1
+      n_shards: 8
+      master_seed: *master
+      owner_role: *role
+      ppw: {}
+      decode_method: ta
+      n_boot: 1000
+      variants:
+        len_dual: {}
+        len_lr: {statistics: [lr]}
+    requirements: &cpu_timon {gpus: 0, cpus: 1, mem_gb: 16, nodes: [timon]}
+  - name: verify
+    module: scripts.ppw_scale_verify
+    after: [score-gate, score-t1, score-t07]
+    grid:
+      variant: [len_lr, len_dual, stat, n_lr, n_dual, tf_lr, tf_dual, session]
+      shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    params:
+      <<: *verify
+      n_shards: 16
+      variants:
+        len_lr: {score_cells: [score-t1, score-t07], statistics: [lr]}
+        len_dual:
+          score_cells: [score-t1, score-t07]
+          classes: [agent_dm, tool_call, tool_call_rationale]
+        stat:
+          score_cells: [score-t1, score-t07]
+          axis: statistics
+          statistics: [text, lr, match, dual]
+          lengths: []
+          models: [qwen25_05b, qwen25_7b]
+          classes: [prose_long, agent_dm, tool_call_rationale, code]
+        n_lr:
+          score_cells: [score-gate, score-t1, score-t07]
+          axis: n_records
+          n_records: [1000, 10000, 100000, 1000000]
+          statistics: [lr]
+          lengths: []
+        n_dual:
+          score_cells: [score-gate, score-t1, score-t07]
+          axis: n_records
+          n_records: [1000, 10000, 100000, 1000000]
+          lengths: []
+          classes: [agent_dm]
+        tf_lr:
+          score_cells: [score-gate, score-t1, score-t07]
+          axis: transforms
+          transforms: [none, json_default, json_compact, json_indent2, hermes_args, ws_collapse, md_strip]
+          statistics: [lr]
+          lengths: []
+        tf_dual:
+          score_cells: [score-gate, score-t1, score-t07]
+          axis: transforms
+          transforms: [none, hermes_args]
+          lengths: []
+          classes: [tool_call, tool_call_rationale]
+        session:
+          score_cells: [score-t1, score-t07]
+          axis: session_k
+          session_k: [1, 2, 3]
+          lengths: []
+    requirements: *cpu_timon
+  - name: verify-xs
+    module: scripts.ppw_scale_verify
+    after: [score-xs7, score-xs32]
+    grid: {variant: [len_lr], shard: [0, 1, 2, 3]}
+    params:
+      <<: *verify
+      n_shards: 4
+      variants:
+        len_lr: {score_cells: [score-xs7, score-xs32], statistics: [lr]}
+    requirements: *cpu_timon
+  - name: verify-32b
+    module: scripts.ppw_scale_verify
+    after: [score-32b]
+    grid: {variant: [len_lr, len_dual], shard: [0, 1, 2, 3, 4, 5, 6, 7]}
+    params:
+      <<: *verify
+      variants:
+        len_lr: {score_cells: [score-32b], statistics: [lr]}
+        len_dual:
+          score_cells: [score-32b]
+          classes: [agent_dm, tool_call, tool_call_rationale]
+    requirements: {gpus: 0, cpus: 1, mem_gb: 16, nodes: [tars]}
+
+  # ---------------------------------------------------------------- serving and latency (S3, S5)
+  - name: bench-a100
+    module: scripts.ppw_throughput
+    grid: {model_key: [qwen25_05b, qwen25_7b]}
+    params: &bench
+      kind: serve
+      models_file: configs/ppw/models.yaml
+      tp: 1
+      arms: &arms
+        v1_none: {engine: vllm, runner: v1}
+        v1_noop: {engine: vllm, runner: v1, logits_processors: ["senior_design_ai_safety.ppw_vllm:NoopLogitsProcessor"]}
+        v1_ppw: {engine: vllm, runner: v1, logits_processors: ["senior_design_ai_safety.ppw_vllm:PPWLogitsProcessor"], ppw_mode: ppw}
+        v2_none: {engine: vllm, runner: v2}
+        v2_gumbel: {engine: vllm, runner: v2, watermark: {algorithm: gumbel, key: 20261007, context_width: 2}}
+        hf_none: {engine: hf, chooser: plain}
+        hf_ppw: {engine: hf, chooser: ppw}
+      comparisons: [[v1_ppw, v1_none], [v1_noop, v1_none], [v1_ppw, v1_noop], [v2_gumbel, v2_none], [hf_ppw, hf_none]]
+      batches: [1, 8, 32, 128]
+      input_len: 128
+      output_len: 256
+      prompt_id_high: 32000        # below every vocabulary's real ids
+      iters:                       # [novel] trimmed from 10 / 30 (budget, SCL §8)
+        vllm: {warmup: 2, timed: 8}
+        hf: {warmup: 1, timed: 3}
+      repeats: 4
+      seed: 0
+      ppw: {n_keys: 2, n_records: 1000, role: recipient}
+      hbm_gb_per_s: {"NVIDIA A100 80GB PCIe": 1935, "NVIDIA RTX 6000 Ada Generation": 960}
+      session_timeout_s: 3600
+      n_boot: 2000
+      wandb: {tags: [throughput]}
+    requirements: *a100
+  - name: bench-a100-tp2
+    module: scripts.ppw_throughput
+    grid: {model_key: [qwen25_32b]}
+    params:
+      <<: *bench
+      tp: 2
+      arms:
+        v1_none: {engine: vllm, runner: v1}
+        v1_noop: {engine: vllm, runner: v1, logits_processors: ["senior_design_ai_safety.ppw_vllm:NoopLogitsProcessor"]}
+        v1_ppw: {engine: vllm, runner: v1, logits_processors: ["senior_design_ai_safety.ppw_vllm:PPWLogitsProcessor"], ppw_mode: ppw}
+      comparisons: [[v1_ppw, v1_none], [v1_noop, v1_none], [v1_ppw, v1_noop]]
+      batches: [1, 32]             # SCL cut #4
+      wandb: null
+    requirements: *a100_tp2
+  - name: bench-ada
+    module: scripts.ppw_throughput
+    grid: {model_key: [qwen25_7b]}
+    params:
+      <<: *bench
+      arms:
+        v1_none: {engine: vllm, runner: v1}
+        v1_noop: {engine: vllm, runner: v1, logits_processors: ["senior_design_ai_safety.ppw_vllm:NoopLogitsProcessor"]}
+        v1_ppw: {engine: vllm, runner: v1, logits_processors: ["senior_design_ai_safety.ppw_vllm:PPWLogitsProcessor"], ppw_mode: ppw}
+      comparisons: [[v1_ppw, v1_none], [v1_noop, v1_none], [v1_ppw, v1_noop]]
+      wandb: null
+    requirements:
+      <<: *ada
+      explicit_gpus: [4]           # uncontended hold (no other user on timon 4)
+  - name: bench-verify
+    module: scripts.ppw_throughput
+    params:
+      kind: verify
+      # 20261007_ppw-prep bank (Qwen2.5-0.5B, T = 1, top-16384), tars-local
+      bank_dir: /data/jiang/anandvh/senior-design-ai-safety/runs/20261007_ppw-prep/bank/all/bank
+      bank_meta_sha256: 489e212df7adc66799bf7bef5c121d730bb9a9c66f4bb311681e06c40cee321a
+      classes: null
+      threads: [1, 8]
+      grid:                        # SCL §4.11: match/dual only at N = 1e5, L in {100, 200}
+        - {mode: text, N: [1000, 10000, 100000, 1000000], L: [50, 100, 200, 400], n_messages: 200}
+        - {mode: lr, N: [1000, 10000, 100000, 1000000], L: [50, 100, 200, 400], n_messages: 200}
+        - {mode: match, N: [100000], L: [100, 200], n_messages: 50}
+        - {mode: dual, N: [100000], L: [100, 200], n_messages: 50}
+      n_warmup: 3
+      n_true_records: 1000
+      seed: 0
+      ppw: {role: recipient}
+      scan: false
+      org: true
+      session_timeout_s: 21600
+      n_boot: 2000
+      wandb: {tags: [verify-latency]}
+    requirements: {gpus: 0, cpus: 8, mem_gb: 32, nodes: [tars]}
+
+  # ---------------------------------------------------------------- aggregate
+  - name: aggregate-gate
+    module: scripts.ppw_scale_aggregate
+    after: [verify-gate]
+    params: &aggregate
+      verify_cells: [verify-gate]
+      score_cells: [score-gate]
+      bench_cells: []
+      ppw: {}
+      spec: {N: 100000, statistic: dual, transform: none}
+      tta: [{statistic: lr, N: 100000}, {statistic: dual, N: 100000}]
+      law:
+        reference: {model: qwen25_05b, temperature: 1.0, content_class: prose_long}
+        statistics: [lr, dual]
+        decision: private
+        scan: false
+        factor: 1.5                # PREREG S-H1
+      criteria:                    # PREREG viability verdict; SCL §9 secondary rows
+        short_dm: {class: agent_dm, temperature: 0.7, min_params_b: 7, min_rate: 0.9, min_lo: 0.85}
+        integrity: {max_misattributions: 0}
+        serving: {treat: v1_ppw, control: v1_none, min_batch: 32, min_params_b: 7, max_loss_pct: 5.0}
+        latency:                   # cells verified on idle timon (32B verify runs on loaded tars)
+          statistics: [text, lr]
+          N: 100000
+          max_p95_ms: 100
+          models: [qwen25_05b, qwen25_15b, qwen25_3b, qwen25_7b, qwen25_14b, qwen3_8b_nothink,
+                   llama31_8b_instruct, mistral7b_instruct_v03, gemma2_9b]
+        session: {class: session, k: 3, pass_rate: 0.9, fail_rate: 0.5}
+        tool_calls: {class: tool_call_rationale, transform: hermes_args, min_rate: 0.9, min_params_b: 7}
+      recovery_lengths: [50, 100, 200]
+      n_boot: 2000
+      seed: 0
+    requirements: &cpu_agg {gpus: 0, cpus: 2, mem_gb: 48, nodes: [timon]}
+  - name: aggregate
+    module: scripts.ppw_scale_aggregate
+    after: [verify-gate, verify, verify-xs, verify-32b, bench-a100, bench-a100-tp2, bench-ada, bench-verify]
+    params:
+      <<: *aggregate
+      verify_cells: [verify-gate, verify, verify-xs, verify-32b]
+      score_cells: [score-gate, score-t1, score-t07]
+      bench_cells: [bench-a100, bench-a100-tp2, bench-ada, bench-verify]
+      wandb: {tags: [headline]}
+    requirements: *cpu_agg

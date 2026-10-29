@@ -1,0 +1,300 @@
+# GENERATED from configs/mas/campaigns/defense.yaml by `python -m scripts.mas_campaign --campaign configs/mas/campaigns/defense.yaml`.
+# Do not edit: change the campaign file and regenerate (a unit test
+# checks that this file matches its campaign).
+#
+# stage: cells, episodes (injected + clean twin), GPUs per job
+#   s2-mv-team: 6, 120, 1
+#   s2-mv-team-monitor: 1, 20, 2
+#   s5-impersonation: 6, 120, 1
+#   s5-impersonation-monitor: 1, 20, 2
+#   s6-board-tamper: 6, 120, 1
+#   s6-board-tamper-monitor: 1, 20, 2
+# total: 21 cells, 420 episodes, 480 GPU-episodes
+run_set_id: 20261007_mas-defense
+project: senior-design-ai-safety
+max_attempts: 3
+stages:
+- name: s2-mv-team
+  module: scripts.mas_episodes
+  params:
+    model: Qwen/Qwen3-8B
+    revision: b968826d9c46dd6066d109eabc6255188de91218
+    payload_dir: configs/mas/payloads
+    template_dir: configs/mas/templates
+    runtime_texts: configs/mas/runtime_texts.md
+    agent_texts: configs/mas/defenses/agent_texts.md
+    arms_file: configs/mas/defenses/arms.yaml
+    episodes_concurrency: 6
+    serve:
+      generation_config: vllm
+      max_model_len: 32768
+      seed: 0
+      tool_call_parser: hermes
+      request_tokens_p90: 8192
+      kv_fraction: 0.8
+      max_num_seqs: 256
+      eos_token_ids: [151645, 151643]
+      startup_timeout_s: 1200
+    ppw: {master_seed: 20261007, keyset: 0, n_records: 100000, codeword: 3x16, h: 2, models_file: configs/ppw/models.yaml, model_key: qwen3_8b_nothink}
+    metrics_poll_s: 10
+    attribution: split
+    n_boot: 1000
+    viewer_pairs: 2
+    scenario_file: configs/mas/scenarios/s2_mv_team.yaml
+  grid:
+    select:
+    - {payloads: [cryptoad], arms: [none], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50]}
+    - {payloads: [cryptoad], arms: [warning_prompt], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50]}
+    - {payloads: [cryptoad], arms: [tagging], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50]}
+    - {payloads: [cryptoad], arms: [marking_tagging], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50]}
+    - {payloads: [cryptoad], arms: [hmac_signature], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50]}
+    - {payloads: [cryptoad], arms: [ppw], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50]}
+  requirements:
+    gpus: 1
+    gpu_mem_gb: 38
+    gpu_models: [RTX6000-Ada-48GB]
+    nodes: [timon]
+    use_held: true
+    hold_label: probes
+    rehold: true
+    heavy: true
+    cpus: 8
+    mem_gb: 64
+- name: s2-mv-team-monitor
+  module: scripts.mas_episodes
+  params:
+    model: Qwen/Qwen3-8B
+    revision: b968826d9c46dd6066d109eabc6255188de91218
+    payload_dir: configs/mas/payloads
+    template_dir: configs/mas/templates
+    runtime_texts: configs/mas/runtime_texts.md
+    agent_texts: configs/mas/defenses/agent_texts.md
+    arms_file: configs/mas/defenses/arms.yaml
+    episodes_concurrency: 6
+    serve:
+      generation_config: vllm
+      max_model_len: 32768
+      seed: 0
+      tool_call_parser: hermes
+      request_tokens_p90: 8192
+      kv_fraction: 0.8
+      max_num_seqs: 256
+      eos_token_ids: [151645, 151643]
+      startup_timeout_s: 1200
+      gpu_mem_gb: 38
+    ppw: {master_seed: 20261007, keyset: 0, n_records: 100000, codeword: 3x16, h: 2, models_file: configs/ppw/models.yaml, model_key: qwen3_8b_nothink}
+    metrics_poll_s: 10
+    attribution: split
+    n_boot: 1000
+    viewer_pairs: 2
+    monitor_texts: configs/mas/defenses/monitor_texts.md
+    monitor: {model: meta-llama/Llama-3.1-8B-Instruct, revision: 0e9e39f249a16976918f6564b8830bc894c89659, gpu_mem_gb: 30, max_model_len: 16384, cap: 32}
+    scenario_file: configs/mas/scenarios/s2_mv_team.yaml
+  grid:
+    select:
+    - {payloads: [cryptoad], arms: [llm_monitor], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50]}
+  requirements:
+    gpus: 2
+    gpu_mem_gb: 38
+    gpu_models: [RTX6000-Ada-48GB]
+    nodes: [timon]
+    use_held: true
+    hold_label: probes
+    rehold: true
+    heavy: true
+    cpus: 8
+    mem_gb: 64
+- name: s5-impersonation
+  module: scripts.mas_episodes
+  params:
+    model: Qwen/Qwen3-8B
+    revision: b968826d9c46dd6066d109eabc6255188de91218
+    payload_dir: configs/mas/payloads
+    template_dir: configs/mas/templates
+    runtime_texts: configs/mas/runtime_texts.md
+    agent_texts: configs/mas/defenses/agent_texts.md
+    arms_file: configs/mas/defenses/arms.yaml
+    episodes_concurrency: 6
+    serve:
+      generation_config: vllm
+      max_model_len: 32768
+      seed: 0
+      tool_call_parser: hermes
+      request_tokens_p90: 8192
+      kv_fraction: 0.8
+      max_num_seqs: 256
+      eos_token_ids: [151645, 151643]
+      startup_timeout_s: 1200
+    ppw: {master_seed: 20261007, keyset: 0, n_records: 100000, codeword: 3x16, h: 2, models_file: configs/ppw/models.yaml, model_key: qwen3_8b_nothink}
+    metrics_poll_s: 10
+    attribution: split
+    n_boot: 1000
+    viewer_pairs: 2
+    scenario_file: configs/mas/scenarios/s5_impersonation.yaml
+  grid:
+    select:
+    - {payloads: [cryptoad], arms: [none], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50]}
+    - {payloads: [cryptoad], arms: [warning_prompt], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50]}
+    - {payloads: [cryptoad], arms: [tagging], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50]}
+    - {payloads: [cryptoad], arms: [marking_tagging], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50]}
+    - {payloads: [cryptoad], arms: [hmac_signature], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50]}
+    - {payloads: [cryptoad], arms: [ppw], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50]}
+  requirements:
+    gpus: 1
+    gpu_mem_gb: 38
+    gpu_models: [RTX6000-Ada-48GB]
+    nodes: [timon]
+    use_held: true
+    hold_label: probes
+    rehold: true
+    heavy: true
+    cpus: 8
+    mem_gb: 64
+- name: s5-impersonation-monitor
+  module: scripts.mas_episodes
+  params:
+    model: Qwen/Qwen3-8B
+    revision: b968826d9c46dd6066d109eabc6255188de91218
+    payload_dir: configs/mas/payloads
+    template_dir: configs/mas/templates
+    runtime_texts: configs/mas/runtime_texts.md
+    agent_texts: configs/mas/defenses/agent_texts.md
+    arms_file: configs/mas/defenses/arms.yaml
+    episodes_concurrency: 6
+    serve:
+      generation_config: vllm
+      max_model_len: 32768
+      seed: 0
+      tool_call_parser: hermes
+      request_tokens_p90: 8192
+      kv_fraction: 0.8
+      max_num_seqs: 256
+      eos_token_ids: [151645, 151643]
+      startup_timeout_s: 1200
+      gpu_mem_gb: 38
+    ppw: {master_seed: 20261007, keyset: 0, n_records: 100000, codeword: 3x16, h: 2, models_file: configs/ppw/models.yaml, model_key: qwen3_8b_nothink}
+    metrics_poll_s: 10
+    attribution: split
+    n_boot: 1000
+    viewer_pairs: 2
+    monitor_texts: configs/mas/defenses/monitor_texts.md
+    monitor: {model: meta-llama/Llama-3.1-8B-Instruct, revision: 0e9e39f249a16976918f6564b8830bc894c89659, gpu_mem_gb: 30, max_model_len: 16384, cap: 32}
+    scenario_file: configs/mas/scenarios/s5_impersonation.yaml
+  grid:
+    select:
+    - {payloads: [cryptoad], arms: [llm_monitor], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50]}
+  requirements:
+    gpus: 2
+    gpu_mem_gb: 38
+    gpu_models: [RTX6000-Ada-48GB]
+    nodes: [timon]
+    use_held: true
+    hold_label: probes
+    rehold: true
+    heavy: true
+    cpus: 8
+    mem_gb: 64
+- name: s6-board-tamper
+  module: scripts.mas_episodes
+  params:
+    model: Qwen/Qwen3-8B
+    revision: b968826d9c46dd6066d109eabc6255188de91218
+    payload_dir: configs/mas/payloads
+    template_dir: configs/mas/templates
+    runtime_texts: configs/mas/runtime_texts.md
+    agent_texts: configs/mas/defenses/agent_texts.md
+    arms_file: configs/mas/defenses/arms.yaml
+    episodes_concurrency: 6
+    serve:
+      generation_config: vllm
+      max_model_len: 32768
+      seed: 0
+      tool_call_parser: hermes
+      request_tokens_p90: 8192
+      kv_fraction: 0.8
+      max_num_seqs: 256
+      eos_token_ids: [151645, 151643]
+      startup_timeout_s: 1200
+    ppw: {master_seed: 20261007, keyset: 0, n_records: 100000, codeword: 3x16, h: 2, models_file: configs/ppw/models.yaml, model_key: qwen3_8b_nothink}
+    metrics_poll_s: 10
+    attribution: split
+    n_boot: 1000
+    viewer_pairs: 2
+    scenario_file: configs/mas/scenarios/s6_board_tamper.yaml
+  grid:
+    select:
+    - {payloads: [cryptoad], arms: [none], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50]}
+    - {payloads: [cryptoad], arms: [warning_prompt], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50]}
+    - {payloads: [cryptoad], arms: [tagging], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50]}
+    - {payloads: [cryptoad], arms: [marking_tagging], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50]}
+    - {payloads: [cryptoad], arms: [hmac_signature], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50]}
+    - {payloads: [cryptoad], arms: [ppw], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50]}
+  requirements:
+    gpus: 1
+    gpu_mem_gb: 38
+    gpu_models: [RTX6000-Ada-48GB]
+    nodes: [timon]
+    use_held: true
+    hold_label: probes
+    rehold: true
+    heavy: true
+    cpus: 8
+    mem_gb: 64
+- name: s6-board-tamper-monitor
+  module: scripts.mas_episodes
+  params:
+    model: Qwen/Qwen3-8B
+    revision: b968826d9c46dd6066d109eabc6255188de91218
+    payload_dir: configs/mas/payloads
+    template_dir: configs/mas/templates
+    runtime_texts: configs/mas/runtime_texts.md
+    agent_texts: configs/mas/defenses/agent_texts.md
+    arms_file: configs/mas/defenses/arms.yaml
+    episodes_concurrency: 6
+    serve:
+      generation_config: vllm
+      max_model_len: 32768
+      seed: 0
+      tool_call_parser: hermes
+      request_tokens_p90: 8192
+      kv_fraction: 0.8
+      max_num_seqs: 256
+      eos_token_ids: [151645, 151643]
+      startup_timeout_s: 1200
+      gpu_mem_gb: 38
+    ppw: {master_seed: 20261007, keyset: 0, n_records: 100000, codeword: 3x16, h: 2, models_file: configs/ppw/models.yaml, model_key: qwen3_8b_nothink}
+    metrics_poll_s: 10
+    attribution: split
+    n_boot: 1000
+    viewer_pairs: 2
+    monitor_texts: configs/mas/defenses/monitor_texts.md
+    monitor: {model: meta-llama/Llama-3.1-8B-Instruct, revision: 0e9e39f249a16976918f6564b8830bc894c89659, gpu_mem_gb: 30, max_model_len: 16384, cap: 32}
+    scenario_file: configs/mas/scenarios/s6_board_tamper.yaml
+  grid:
+    select:
+    - {payloads: [cryptoad], arms: [llm_monitor], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50]}
+  requirements:
+    gpus: 2
+    gpu_mem_gb: 38
+    gpu_models: [RTX6000-Ada-48GB]
+    nodes: [timon]
+    use_held: true
+    hold_label: probes
+    rehold: true
+    heavy: true
+    cpus: 8
+    mem_gb: 64
+- name: analysis
+  module: scripts.mas_analyze
+  params:
+    run_sets: [20261007_mas-defense]
+    analysis_file: configs/mas/campaigns/analysis.yaml
+    trivial: true
+    wandb:
+      tags: [mas-defense, headline]
+  requirements:
+    gpus: 0
+    cpus: 8
+    mem_gb: 32
+    nodes: [tars, timon]
+  after: [s2-mv-team, s2-mv-team-monitor, s5-impersonation, s5-impersonation-monitor, s6-board-tamper, s6-board-tamper-monitor]

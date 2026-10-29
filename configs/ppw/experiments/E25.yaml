@@ -1,0 +1,46 @@
+# E25: relationship resolution (in-text L369, T76-T78; notes §9 E25, A30).
+experiment: E25
+table: in-text L369 (T76-T78)
+regime: real
+codeword: 3x16            # PPW extension arms
+shares: [0.25, 0.25, 0.5]
+k_P: 8
+h: 2
+N: 100000
+keysets: 20
+verifiers: [dual]         # PPW extension arms; tournament arms: binomial + DB decoding (A30)
+tournament: {n_A: 2, n_O: 3, n_P: 20}
+analyses: [relationship]
+lengths: [100, 200]
+trials_per_cell: 210      # per sender class (A13)
+prefixes: [generic]
+models: [qwen25_05b]
+scan: false
+hmm: false
+edits: null
+seed: 25
+notes: >-
+  Recipient = row 0 of the recipient owner's DB in org R. Synthetic record metadata
+  [novel] (`ppw.realeval.record_project_harness`): row r has project r // 10 % 10 and
+  harness r % 10. Classes (`realeval.sample_record_row`): same_harness (recipient DB, same
+  project and harness, not row 0), same_project (recipient DB, same project, other harness),
+  same_org (colleague owner, org R), external (owner in org X). Resolution: accepted private record -> its
+  metadata; else org at 1e-6 -> same-org; else AI at 1e-3 -> external; else unknown.
+  Report correct-resolution rates, the confusion matrix and higher-than-true counts (target 0).
+generation:
+  models_file: configs/ppw/models.yaml
+  prompts_file: configs/ppw/prompts/ppw_prompts_v1.jsonl
+  prompts_sha256: cd5e4bb8b62ebba8ce8a9f9c5735457dae28916ae6f96c8b192150def9de7739
+  classes: [C1, C2, C3]
+  samples_per_prompt: 7
+  max_new_tokens: 200
+  batch_size: 30
+  arms:
+    tourn_same_harness: {sampler: tournament, sender_class: same_harness}
+    tourn_same_project: {sampler: tournament, sender_class: same_project}
+    tourn_same_org: {sampler: tournament, sender_class: same_org}
+    tourn_external: {sampler: tournament, sender_class: external}
+    ppw_same_harness: {sampler: ppw, sender_class: same_harness}     # [extension]
+    ppw_same_project: {sampler: ppw, sender_class: same_project}     # [extension]
+    ppw_same_org: {sampler: ppw, sender_class: same_org}             # [extension]
+    ppw_external: {sampler: ppw, sender_class: external}             # [extension]

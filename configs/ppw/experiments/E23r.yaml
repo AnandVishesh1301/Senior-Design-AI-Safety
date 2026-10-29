@@ -1,0 +1,21 @@
+# E23r tournament replay robustness (T69, T70, T72): mixed token edits at n = 250 with
+# h in {1, 2, 4} (paired over rates), and the 125 owner + 125 plain splice decoded on the
+# whole text. Protocol: notes §9 E23 (replay part; real word edits are E23w).
+experiment: E23r
+table: "tournament robustness (replay)"
+regime: replay
+sampler: tournament
+rounds: [2, 3, 20]
+bank_classes: [C1, C2, C3]
+N: 100000
+keysets: 20
+trials_per_cell: 200
+seed: 0
+arms:
+  - name: edits
+    h: [1, 2, 4]
+    lengths: [250]
+    edits: {kind: token, rates: [0.0, 0.1, 0.2]}
+  - name: splice
+    h: 2
+    compositions: [O125+F125]

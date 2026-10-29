@@ -1,0 +1,30 @@
+# E06: match-win diagnostic (in-text L193, T15; notes §9 E06).
+# No new texts: the E03 generations (`generations: E03`) at n = 200 are scored by the score
+# stage (top-64, generic and true prefixes) and the verify stage pools the general-layer race
+# wins over scored slots (records: verifier match_win, fields mw_slots / mw_wins / mw_null_sum;
+# rates are slot-weighted in the aggregate). Keys = E03's (realverify derives the key master
+# from the generating experiment's seed).
+experiment: E06
+table: in-text L193 (T15)
+regime: real
+generations: E03
+codeword: 4x12            # = E03; the general layer does not depend on the chunk config
+shares: [0.25, 0.25, 0.5]
+k_P: 8
+h: 2
+N: 100000
+keysets: 20
+verifiers: []            # match-win records only
+analyses: [match_win]
+lengths: [200]
+trials_per_cell: 210
+prefixes: [generic, "true"]
+models: [qwen25_05b]
+scan: false
+hmm: false
+edits: null
+seed: 6
+notes: >-
+  Targets: win rate 0.84 (generic) and 0.994 (true prompt), null win probability 0.42
+  (generic) over the prose texts (C1-C3). With the true prompt and the fp32 scorer = generator
+  numerics the win rate should be about 1; shortfalls come from retokenization changes.

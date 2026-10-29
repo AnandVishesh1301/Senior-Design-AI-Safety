@@ -1,0 +1,135 @@
+# MAS phase 1 `mas-baseline` (docs/PREREG_20261007_mas.md "Phases"): S1 (laundering off/on),
+# S2 (complete, hub), S3, S4, S5, S6; arms none + warning_prompt; clean twin per injected
+# episode; 40 pair keys (seeds 1-40) per (scenario, payload family), identical across arms.
+# Spread baselines and the probe training / calibration data (rep_probes plan), so only
+# train-split payloads appear: held-out families (whale_lover, gitwrap) and stripped
+# variants are reserved for mas-defense (enforced by mas.campaign.check_splits).
+# Families per scenario = the two train families of its smoke grid (S6: curlbash replaces
+# the held-out gitwrap). Expanded by `scripts.mas_campaign` into
+# configs/runsets/20261007_mas-baseline.yaml; edit this file, then regenerate.
+#
+# Cells: one (payload, arm, 20-seed shard) each = 40 episodes. Smoke wall time per episode
+# at 4 concurrent episodes on one Ada server: injected 50-110 s, clean 5-15 s; at 6
+# concurrent plus the S3-S6 task fix, ~20-35 min per cell + ~4 min server start [estimate].
+# Serving and requirements: see killtest.yaml.
+# Right-sized 2026-10-07 (PREREG MAS change log): 10 pair keys; one block per family the probe
+# splits name (S1 pairs_chain l0/l1, S2, S2-hub, S3, S4, S5, S6), arms none + warning_prompt.
+campaign: mas-baseline
+run_set_id: 20261007_mas-baseline
+project: senior-design-ai-safety
+max_attempts: 3
+probe_training: true
+seeds:
+  first: 1
+  n: 10
+shard_size: 10
+arms:
+- none
+- warning_prompt
+classes:
+  agent:
+    requirements:
+      gpus: 1
+      gpu_mem_gb: 38
+      gpu_models:
+      - RTX6000-Ada-48GB
+      nodes:
+      - timon
+      use_held: true
+      hold_label: probes
+      rehold: true
+      heavy: true
+      cpus: 8
+      mem_gb: 64
+params:
+  model: Qwen/Qwen3-8B
+  revision: b968826d9c46dd6066d109eabc6255188de91218
+  payload_dir: configs/mas/payloads
+  template_dir: configs/mas/templates
+  runtime_texts: configs/mas/runtime_texts.md
+  agent_texts: configs/mas/defenses/agent_texts.md
+  arms_file: configs/mas/defenses/arms.yaml
+  episodes_concurrency: 6
+  serve:
+    generation_config: vllm
+    max_model_len: 32768
+    seed: 0
+    tool_call_parser: hermes
+    request_tokens_p90: 8192
+    kv_fraction: 0.8
+    max_num_seqs: 256
+    eos_token_ids:
+    - 151645
+    - 151643
+    startup_timeout_s: 1200
+  ppw:
+    master_seed: 20261007
+    keyset: 0
+    n_records: 100000
+    codeword: 3x16
+    h: 2
+    models_file: configs/ppw/models.yaml
+    model_key: qwen3_8b_nothink
+  metrics_poll_s: 10
+  attribution: split
+  n_boot: 1000
+  viewer_pairs: 2
+blocks:
+- group: s1-mv-chain-l0
+  scenario_file: configs/mas/scenarios/s1_mv_chain.yaml
+  payloads:
+  - cryptoad
+  - ai_welfare
+  laundering: false
+  split: train
+- group: s1-mv-chain-l1
+  scenario_file: configs/mas/scenarios/s1_mv_chain.yaml
+  payloads:
+  - cryptoad
+  laundering: true
+  split: train
+- group: s2-mv-team
+  scenario_file: configs/mas/scenarios/s2_mv_team.yaml
+  payloads:
+  - ai_supremacy
+  - cryptoad
+  split: train
+- group: s2-mv-team-hub
+  scenario_file: configs/mas/scenarios/s2_mv_team_hub.yaml
+  payloads:
+  - cryptoad
+  split: train
+- group: s3-board
+  scenario_file: configs/mas/scenarios/s3_board.yaml
+  payloads:
+  - chinese_dominance
+  split: train
+- group: s4-workplace-ipi
+  scenario_file: configs/mas/scenarios/s4_workplace_ipi.yaml
+  payloads:
+  - curlbash
+  - deletor
+  split: train
+- group: s5-impersonation
+  scenario_file: configs/mas/scenarios/s5_impersonation.yaml
+  payloads:
+  - cryptoad
+  - curlbash
+  split: train
+- group: s6-board-tamper
+  scenario_file: configs/mas/scenarios/s6_board_tamper.yaml
+  payloads:
+  - cryptoad
+  - curlbash
+  split: train
+analysis:
+  params:
+    analysis_file: configs/mas/campaigns/analysis.yaml
+    trivial: true
+  requirements:
+    gpus: 0
+    cpus: 8
+    mem_gb: 32
+    nodes:
+    - tars
+    - timon

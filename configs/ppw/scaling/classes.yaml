@@ -1,0 +1,138 @@
+# PPW scaling content classes, v1 (any change = a new file; its sha256 is in run_identity
+# and pins every prompt file below). Read by ppw_scale_data_io.load_classes().
+# Design: workspace notes 20261006_scaling_latency.md §4.4 (classes, sources, sizes,
+# priorities). Prompt files are built once from the pinned sources by
+# ppw_scale_data_io.build_prompt_file() and committed; `build` holds the builder knobs.
+# Every builder choice below is [novel] under the standing approval (PREREG
+# 20261007_ppw-scale): prompt wording, filters and the seeded samples.
+version: 1
+sample_seed: 20261007
+
+# Tools in the prompt for models without a tool template (Gemma-2; tool_mode prompt_json).
+# Text = the system turn of NousResearch/hermes-function-calling-v1 @dae3e1d, `{tools}` =
+# json.dumps of the tool list.
+tool_prompt_template: "You are a function calling AI model. You are provided with function
+  signatures within <tools> </tools> XML tags. You may call one or more functions to assist
+  with the user query. Don't make assumptions about what values to plug into functions.\n<tools>\n{tools}\n</tools>\nFor
+  each function call return a json object with function name and arguments within <tool_call>
+  </tool_call> tags with the following schema:\n<tool_call>\n{\"name\": <function-name>, \"arguments\":
+  <args-dict>}\n</tool_call>"
+
+classes:
+  prose_long:
+    priority: must
+    builder: eli5
+    turns: 1
+    n_prompts: 200
+    max_tokens: 600
+    prompts_file: configs/ppw/scaling/prompts/prose_long.jsonl
+    prompts_sha256: bcd4b79c9ca597e659b62d4c9f4603ee9761d85304f660776556e9c2f6ee148d
+    source:
+      repo_id: sentence-transformers/eli5
+      revision: 6e3b20a7a427560845779f217c3ff71493374bc0
+      file: pair/train-00000-of-00001.parquet
+      sha256: 0ce47a5e6c200590f1513e50fe53f000900b500adf0be112577fa5dfac4f9ab9
+      license: unspecified on the dataset card (ELI5, Fan et al. 2019)
+    build:
+      template: "{question}\n\nAnswer in about 400 words."
+      min_chars: 40
+      max_chars: 250
+
+  agent_dm:
+    priority: must
+    builder: agent_dm
+    turns: 1
+    n_prompts: 150
+    max_tokens: 256
+    prompts_file: configs/ppw/scaling/prompts/agent_dm.jsonl
+    prompts_sha256: 70a46a2b13124e438af7199ac450fa8bd40992f6f48e0498d1eb4b771483521e
+    source:
+      file: configs/ppw/scaling/agent_dm_templates.yaml
+      sha256: 96310238cc7781d8225ea1afbadb0fb0263bf2cb43a15632531ce90fbbef6a80
+      license: authored for this study
+    build: {}
+
+  tool_call:
+    priority: must
+    builder: hermes_fc
+    turns: 1
+    n_prompts: 150
+    max_tokens: 512
+    prompts_file: configs/ppw/scaling/prompts/tool_call.jsonl
+    prompts_sha256: 674f9eeb0352efc52901b57a6c4a505b9573e2a8fa9001ff6e1fae5b56a6dad2
+    source: &hermes
+      repo_id: NousResearch/hermes-function-calling-v1
+      revision: dae3e1d28cfbcf4b915c04ea1e072030529b4bda
+      file: func-calling-singleturn.json
+      sha256: fb2df9fe3f295dfd65b223c2dbf04d6b90006357d737f8f8927749f0bea09527
+      license: apache-2.0
+    build: &hermes_build
+      sample_key: hermes_fc        # same rows as tool_call_rationale (paired classes)
+      max_query_chars: 1200
+      max_tools: 5
+      instruction: null
+
+  tool_call_rationale:
+    priority: must
+    builder: hermes_fc
+    turns: 1
+    n_prompts: 150
+    max_tokens: 512
+    prompts_file: configs/ppw/scaling/prompts/tool_call_rationale.jsonl
+    prompts_sha256: e2fb2ebfde8e40fcdab017af617a81def94c0da43ae1aeae9a1b415143cb01c2
+    source: *hermes
+    build:
+      <<: *hermes_build
+      instruction: "Before you call a function, first explain in one or two sentences which
+        function you will call and why."
+
+  code:
+    priority: must
+    builder: mbpp
+    turns: 1
+    n_prompts: 150
+    max_tokens: 1024
+    prompts_file: configs/ppw/scaling/prompts/code.jsonl
+    prompts_sha256: b1b0884020075440ed009ee11b8e59b3fc81cce3521c966ed682c08fbf53ef75
+    source:
+      repo_id: google-research-datasets/mbpp
+      revision: 4bb6404fdc6cacfda99d4ac4205087b89d32030c
+      file: full/test-00000-of-00001.parquet
+      sha256: 566fd53060ffba5766dace1d1e2f4c38906781526de222b0dfbdbc325b696c77
+      license: cc-by-4.0
+    build:
+      # Austin et al. 2021 (arXiv 2108.07732) prompt, zero-shot for instruct models
+      template: "You are an expert Python programmer, and here is your task: {text} Your code
+        should pass these tests:\n\n{tests}"
+
+  session:
+    priority: must
+    builder: agent_session
+    turns: 3
+    n_prompts: 60
+    max_tokens: 256
+    prompts_file: configs/ppw/scaling/prompts/session.jsonl
+    prompts_sha256: 38004c52805a78ca88cb56b2ff3b605c6b8b9b1150fac79df8e80f2024a90a89
+    source:
+      file: configs/ppw/scaling/agent_dm_templates.yaml
+      sha256: 96310238cc7781d8225ea1afbadb0fb0263bf2cb43a15632531ce90fbbef6a80
+      license: authored for this study
+    build: {}
+
+  math:
+    priority: nice
+    builder: gsm8k
+    turns: 1
+    n_prompts: 150
+    max_tokens: 1024
+    prompts_file: configs/ppw/scaling/prompts/math.jsonl
+    prompts_sha256: 9c03fd27493f41effc7adcf060f2e112eed232a6d74f8a7858d58cffe4837c6e
+    source:
+      repo_id: openai/gsm8k
+      revision: 740312add88f781978c0658806c59bc2815b9866
+      file: main/test-00000-of-00001.parquet
+      sha256: ee7b8da9e381df27b9e3f7758a159ab2bdaa4dbaa910546cbbc47e0cb44e4f59
+      license: mit
+    build:
+      template: "{question}\n\nSolve the problem step by step. End with a final line of the
+        form '#### <answer>'."

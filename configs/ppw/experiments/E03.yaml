@@ -1,0 +1,37 @@
+# E03: real Qwen2.5 prose (tab:real, T8-T12; experiments notes §9 E03).
+# Generation = stage S4 realgen (pipelines/ppw_realgen.py, block `generation`); the other
+# fields drive scoring/verification. Shared schema: ppw/experiments.py (replay agent).
+experiment: E03
+table: tab:real
+regime: real
+codeword: 4x12            # "initial real-Qwen studies" (A15)
+shares: [0.25, 0.25, 0.5]
+k_P: 8
+h: 2
+N: 100000
+keysets: 20
+verifiers: [lr, text, dual]   # rows 1-4 lr; row 5 text-only @100/200; dual = ablation (bridge to tab:models)
+lengths: [50, 100, 150, 200]  # generated-token prefixes (A10)
+trials_per_cell: 210          # 30 prose prompts x 7 (A13)
+prefixes: [generic, "true", empty]  # true = row 4 diagnostic; empty = ablation (A14)
+models: [qwen25_05b]
+scan: false
+hmm: false
+edits: null
+analyses: [entropy]       # openings (E05b, A40) of the PPW texts
+seed: 3
+notes: >-
+  Prose = C1-C3 (A12). Short generations drop out of a column (A11). The same generations
+  feed E05(b) openings (first 100 tokens) and E06 (match-win at n = 200). The C4 agent-message
+  arm is an extension row, never a target.
+generation:
+  models_file: configs/ppw/models.yaml
+  prompts_file: configs/ppw/prompts/ppw_prompts_v1.jsonl
+  prompts_sha256: cd5e4bb8b62ebba8ce8a9f9c5735457dae28916ae6f96c8b192150def9de7739
+  classes: [C1, C2, C3]
+  samples_per_prompt: 7
+  max_new_tokens: 200
+  batch_size: 30
+  arms:
+    ppw: {sampler: ppw}
+    ppw_agent_ext: {sampler: ppw, classes: [C4]}   # [extension] 10 x 7 = 70

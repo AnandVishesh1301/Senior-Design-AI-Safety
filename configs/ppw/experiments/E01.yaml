@@ -1,0 +1,20 @@
+# E01 tab:replay (T1-T5): replay verifier comparison, whole-text verification.
+# Protocol: workspace notes 20261006_ppw_experiments.md §9 E01; main bank (A4), C3x16 (A15).
+# Common random numbers: each trial's text is verified by all four statistics.
+experiment: E01
+table: "tab:replay"
+regime: replay
+sampler: ppw
+codeword: 3x16
+shares: [0.25, 0.25, 0.5]
+k_P: 8
+h: 2
+N: 100000
+keysets: 20
+verifiers: [text, lr, match, dual]
+lengths: [50, 75, 100]
+trials_per_cell: 200
+scan: false
+hmm: false
+seed: 0
+notes: "AI 1e-3, shared-key org 1e-6 (E=1), private FA 1e-9 + confusion 1e-6; abstention = failure."

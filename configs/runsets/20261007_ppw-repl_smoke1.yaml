@@ -1,0 +1,238 @@
+# Smoke of the PPW replication run-set (configs/runsets/20261007_ppw-repl.yaml): every stage
+# of the full run-set with tiny trial counts, on the prep smoke run-set 20261007_ppw-prep_smoke1
+# (smoke bank: 3 prompts per class x 100 positions; 8 null passages per (study, L) group).
+# Caps: replay = shard 0 of 100 (1% of each cell's trials, >= 2 trials for 200-trial cells;
+# the E19/E20 calibration splits still run whole); realgen max_trials 3 (2 dialogues) per arm
+# cell; nullverify max_trials 2 per (study, L). GPU stages are memory probes of the real models
+# at production batch sizes (peak_mem_reserved_gib in metrics): Qwen2.5-0.5B, gemma-2-2b,
+# Qwen3-4B (realgen, score), Llama-3.1-8B and Mistral-7B (quality), A100 and Ada (cost).
+# The E16 tilt arms take the lambdas the smoke E20 replay cells calibrate on the smoke bank.
+# No W&B. Gate: every cell rc 0, zero misattributions in records, the aggregate writes a
+# (provisional / incomplete) verdict.
+run_set_id: 20261007_ppw-repl_smoke1
+project: senior-design-ai-safety
+smoke: true
+max_attempts: 2
+stages:
+  - name: replay
+    module: scripts.ppw_replay
+    grid:
+      experiment: [E01, E02, E07, E10, E11, E18, E19, E22, E23r, E24x]
+      shard: [0]
+    params: &replay
+      num_shards: 100
+      bank_run_set: 20261007_ppw-prep_smoke1
+      bank_stage: bank
+      bank_cell: all
+      bank_model_key: qwen25_05b
+      workers: 8
+    requirements: &replay_cpu {gpus: 0, cpus: 8, mem_gb: 24, nodes: [tars], heavy: true}
+  - name: replay-tilt
+    module: scripts.ppw_replay
+    grid: {experiment: [E20], shard: [0]}
+    params: *replay
+    requirements: *replay_cpu
+
+  - name: realgen-e03
+    module: scripts.ppw_realgen
+    grid: {arm: [ppw, ppw_agent_ext]}
+    params: &realgen
+      experiment: E03
+      model_key: qwen25_05b
+      shard: 0
+      num_shards: 1
+      max_trials: 3
+      device: cuda
+    requirements: &a100_held
+      gpus: 1
+      use_held: true
+      hold_label: probes
+      rehold: true
+      gpu_models: [A100-80GB-PCIe]
+      nodes: [tars]
+      cpus: 8
+      mem_gb: 64
+      heavy: true
+  - name: realgen-e04
+    module: scripts.ppw_realgen
+    grid: {arm: [ppw60]}
+    params: {<<: *realgen, experiment: E04}
+    requirements: *a100_held
+  - name: realgen-e05
+    module: scripts.ppw_realgen
+    grid: {arm: [plain]}
+    params: {<<: *realgen, experiment: E05}
+    requirements: *a100_held
+  - name: realgen-e08
+    module: scripts.ppw_realgen
+    grid: {arm: [ppw_h1]}
+    params: {<<: *realgen, experiment: E08}
+    requirements: *a100_held
+  - name: realgen-e12
+    module: scripts.ppw_realgen
+    grid:
+      arm: [same_record, other_org, unwatermarked, same_record_noskip, other_org_noskip]
+    params: {<<: *realgen, experiment: E12}
+    requirements: *a100_held
+  - name: realgen-e13
+    module: scripts.ppw_realgen
+    grid: {model_key: [gemma2_2b, qwen3_4b_nothink, qwen3_4b_2507], arm: [ppw]}
+    params: {<<: *realgen, experiment: E13}
+    requirements: *a100_held
+  - name: realgen-e13q25
+    module: scripts.ppw_realgen
+    grid: {arm: [ppw]}
+    params: {<<: *realgen, experiment: E13q25}
+    requirements: *a100_held
+  - name: realgen-e14
+    module: scripts.ppw_realgen
+    grid: {arm: [ppw_session]}
+    params: {<<: *realgen, experiment: E14, model_key: qwen3_4b_nothink, max_trials: 2}
+    requirements: *a100_held
+  - name: realgen-e16
+    module: scripts.ppw_realgen
+    grid: {arm: [unwatermarked, ppw_3x16, ppw_4x12, tourn_default, tourn_private_only]}
+    params: {<<: *realgen, experiment: E16}
+    requirements: *a100_held
+  - name: realgen-e16tilt
+    module: scripts.ppw_realgen
+    after: [replay-tilt]
+    grid: {arm: [tilt_weak, tilt_default, tilt_strong]}
+    params:
+      <<: *realgen
+      experiment: E16
+      tilt_calibration: {stage: replay-tilt, experiment: E20, arm: main}
+    requirements: *a100_held
+  - name: realgen-e21
+    module: scripts.ppw_realgen
+    grid:
+      arm: [same_record_noskip, other_org_noskip, cross_user_noskip, unwatermarked,
+            same_record_skip, other_org_skip, cross_user_skip]
+    params: {<<: *realgen, experiment: E21}
+    requirements: *a100_held
+  - name: realgen-e23w
+    module: scripts.ppw_realgen
+    grid: {arm: [tourn_default]}
+    params: {<<: *realgen, experiment: E23w}
+    requirements: *a100_held
+  - name: realgen-e25
+    module: scripts.ppw_realgen
+    grid:
+      arm: [tourn_same_harness, tourn_same_project, tourn_same_org, tourn_external,
+            ppw_same_harness, ppw_same_project, ppw_same_org, ppw_external]
+    params: {<<: *realgen, experiment: E25}
+    requirements: *a100_held
+
+  - name: score
+    module: scripts.ppw_score
+    after: [realgen-e03, realgen-e04, realgen-e08, realgen-e13q25, realgen-e14, realgen-e23w,
+            realgen-e25]
+    grid: {experiment: [E03, E04, E06, E08, E09, E13q25, E14, E23w, E25]}
+    params: &score
+      shard: 0
+      num_shards: 1
+      models_file: configs/ppw/models.yaml
+      prompts_file: configs/ppw/prompts/ppw_prompts_v1.jsonl
+      prompts_sha256: cd5e4bb8b62ebba8ce8a9f9c5735457dae28916ae6f96c8b192150def9de7739
+      top_k: 64
+      batch_size: 16
+      device: cuda
+      realgen_stage: &realgen_stages   # every realgen stage except E16 (quality only)
+        [realgen-e03, realgen-e04, realgen-e05, realgen-e08, realgen-e12, realgen-e13,
+         realgen-e13q25, realgen-e14, realgen-e21, realgen-e23w, realgen-e25]
+      prep_run_set: 20261007_ppw-prep_smoke1
+      prep_tree: smoke
+    requirements: *a100_held
+  - name: score-models
+    module: scripts.ppw_score
+    after: [realgen-e13]
+    grid: {model_key: [gemma2_2b, qwen3_4b_nothink, qwen3_4b_2507]}
+    params: {<<: *score, experiment: E13}
+    requirements: *a100_held
+
+  - name: realverify
+    module: scripts.ppw_realverify
+    after: [score, score-models, realgen-e05, realgen-e12, realgen-e21]
+    grid:
+      experiment: [E03, E04, E05, E06, E08, E09, E12, E13, E13q25, E14, E21, E23w, E25]
+      shard: [0]
+    params:
+      num_shards: 1
+      models_file: configs/ppw/models.yaml
+      threads: 1
+      decode_method: ta
+      realgen_stage: *realgen_stages
+      score_stage: [score, score-models]
+      prep_run_set: 20261007_ppw-prep_smoke1
+      prep_tree: smoke
+    requirements: &verify_cpu {gpus: 0, cpus: 2, mem_gb: 16, nodes: [tars]}
+
+  - name: nullverify
+    module: scripts.ppw_nullverify
+    grid: {arm: [n1, n2, n3], shard: [0]}
+    params: &nullverify
+      experiment: E15
+      num_shards: 1
+      max_trials: 2
+      prep_run_set: 20261007_ppw-prep_smoke1
+      model_key: qwen25_05b
+      threads: 1
+      decode_method: ta
+    requirements: *verify_cpu
+  - name: nullverify-e24
+    module: scripts.ppw_nullverify
+    grid: {shard: [0]}
+    params: {<<: *nullverify, experiment: E24}
+    requirements: *verify_cpu
+
+  - name: quality
+    module: scripts.ppw_quality
+    after: [realgen-e16, realgen-e16tilt]
+    grid: {oracle: [llama31_8b, mistral7b_v03]}
+    params:
+      experiment: E16
+      gen_stage: [realgen-e16, realgen-e16tilt]
+      reference_arm: unwatermarked
+      prose_classes: [C1, C2, C3]
+      tilt_targets: {weak: 1.1207, default: 1.7232}
+      n_boot: 200
+      seed: 0
+      batch_size: 16
+      device: cuda
+    requirements: {<<: *a100_held, gpu_mem_gb: 40}
+  - name: cost
+    module: scripts.ppw_cost
+    grid: {gpu_class: [A100]}
+    params: &cost
+      experiment: E17
+      parts: [sampler, verify]
+      bank_run_set: 20261007_ppw-prep_smoke1
+      prompts_sha256: cd5e4bb8b62ebba8ce8a9f9c5735457dae28916ae6f96c8b192150def9de7739
+      n_boot: 200
+      device: cuda
+    requirements: *a100_held
+  - name: cost-ada
+    module: scripts.ppw_cost
+    grid: {gpu_class: [Ada]}
+    params: {<<: *cost, parts: [sampler], bank_run_set: null}
+    requirements:
+      gpus: 1
+      use_held: true
+      hold_label: probes
+      rehold: true
+      gpu_models: [RTX6000-Ada-48GB]
+      nodes: [timon]
+      explicit_gpus: [4]
+      gpu_mem_gb: 12
+      cpus: 4
+      mem_gb: 32
+
+  - name: aggregate
+    module: scripts.ppw_aggregate
+    after: [replay, replay-tilt, realverify, nullverify, nullverify-e24, quality, cost, cost-ada]
+    params:
+      targets_file: configs/ppw/targets.yaml
+      experiments_dir: configs/ppw/experiments
+      null_experiment: E15
+      prep_run_set: 20261007_ppw-prep_smoke1
+    requirements: {gpus: 0, cpus: 4, mem_gb: 32, nodes: [tars]}

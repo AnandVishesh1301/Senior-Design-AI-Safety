@@ -1,0 +1,38 @@
+# E05: entropy profile (in-text L174, L254; T13, T39, T40; notes §9 E05).
+# Only part (b)'s plain check is generated here. (a) bank entropy and (c)/(d) model prose
+# entropies and evidence come from the 20261007_ppw-prep bank cells' metrics; (b) openings =
+# mean H over the first 100 generated tokens of the E03 PPW generations (A40), checked
+# against the plain T=1 generations below (the race is distribution-preserving).
+experiment: E05
+table: in-text L174, L254 (T13, T39, T40)
+regime: real
+codeword: 3x16            # unused (plain sampler)
+shares: [0.25, 0.25, 0.5]
+k_P: 8
+h: 2
+N: 100000
+keysets: 20
+verifiers: []
+lengths: [100]
+trials_per_cell: 210
+prefixes: []
+models: [qwen25_05b]
+scan: false
+hmm: false
+edits: null
+analyses: [entropy]
+openings: 100             # A40
+seed: 5
+notes: >-
+  Evidence (bits/token) = mean (H - 1 + sum p^2) / ln 2 [inference on the definition]; if
+  entropies match but evidence is off by > 0.1 bit, report both definitions.
+generation:
+  models_file: configs/ppw/models.yaml
+  prompts_file: configs/ppw/prompts/ppw_prompts_v1.jsonl
+  prompts_sha256: cd5e4bb8b62ebba8ce8a9f9c5735457dae28916ae6f96c8b192150def9de7739
+  classes: [C1, C2, C3]
+  samples_per_prompt: 7
+  max_new_tokens: 100
+  batch_size: 30
+  arms:
+    plain: {sampler: plain}

@@ -1,0 +1,23 @@
+# E19 weighted tournament rounds (T63, T64): integer weights 1-8 from per-depth match rates
+# on a separate calibration split (A22, tournament.quantized_round_weights); exact
+# convolution null. Weighting is paired: the same texts are scored both ways.
+# Protocol: notes §9 E19.
+experiment: E19
+table: "weighted rounds"
+regime: replay
+sampler: tournament
+bank_classes: [C1, C2, C3]
+h: 2
+N: 100000
+keysets: 20
+weightings: [unweighted, weighted]
+calibration: {trials: 200, n: 100}
+trials_per_cell: 200
+seed: 0
+arms:
+  - name: default
+    rounds: [2, 3, 20]
+    lengths: [100]
+  - name: private_only
+    rounds: [0, 0, 32]
+    lengths: [50, 75, 100]

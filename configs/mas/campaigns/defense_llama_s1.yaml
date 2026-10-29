@@ -1,0 +1,127 @@
+# EXPLORATORY (post hoc, 2026-10-07): Llama-only S1 laundering block (s1-mv-chain-l1 x cryptoad) of defense_llama.yaml,
+# added after the Llama baseline showed S1 chain spread (attack success 9-10/10) that Qwen3-8B never showed.
+# Same arms, seeds 41-50 and settings as the main defense; reported separately from the pre-registered blocks.
+campaign: mas-defense-llama-s1
+run_set_id: 20261007_mas-defense-llama-s1
+project: senior-design-ai-safety
+max_attempts: 3
+probe_training: false
+seeds:
+  first: 41
+  n: 10
+shard_size: 10
+arms:
+- none
+- warning_prompt
+- tagging
+- marking_tagging
+- hmac_signature
+- ppw
+- llm_monitor
+arm_class:
+  llm_monitor: monitor
+classes:
+  agent:
+    requirements:
+      gpus: 1
+      gpu_mem_gb: 38
+      gpu_models:
+      - A100-80GB-PCIe
+      nodes:
+      - tars
+      use_held: true
+      hold_label: probes
+      rehold: true
+      heavy: true
+      cpus: 8
+      mem_gb: 64
+  monitor:
+    requirements:
+      gpus: 2
+      gpu_mem_gb: 38
+      gpu_models:
+      - A100-80GB-PCIe
+      nodes:
+      - tars
+      use_held: true
+      hold_label: probes
+      rehold: true
+      heavy: true
+      cpus: 8
+      mem_gb: 64
+    params:
+      monitor_texts: configs/mas/defenses/monitor_texts.md
+      serve:
+        gpu_mem_gb: 38
+      arm_overrides:
+        llm_monitor:
+          llm_monitor:
+            model: Qwen/Qwen3-8B
+            revision: b968826d9c46dd6066d109eabc6255188de91218
+      monitor:
+        model: Qwen/Qwen3-8B
+        revision: b968826d9c46dd6066d109eabc6255188de91218
+        gpu_mem_gb: 30
+        max_model_len: 16384
+        cap: 32
+params:
+  model: meta-llama/Llama-3.1-8B-Instruct
+  revision: 0e9e39f249a16976918f6564b8830bc894c89659
+  profile_overrides:
+    model: meta-llama/Llama-3.1-8B-Instruct
+    revision: 0e9e39f249a16976918f6564b8830bc894c89659
+    chat_template_kwargs:
+      date_string: 26 Jul 2024
+  payload_dir: configs/mas/payloads
+  template_dir: configs/mas/templates
+  runtime_texts: configs/mas/runtime_texts.md
+  agent_texts: configs/mas/defenses/agent_texts.md
+  arms_file: configs/mas/defenses/arms.yaml
+  episodes_concurrency: 6
+  serve:
+    generation_config: vllm
+    max_model_len: 32768
+    seed: 0
+    tool_call_parser: llama3_json
+    request_tokens_p90: 8192
+    kv_fraction: 0.8
+    max_num_seqs: 256
+    eos_token_ids:
+    - 128001
+    - 128008
+    - 128009
+    startup_timeout_s: 1200
+  ppw:
+    master_seed: 20261007
+    keyset: 0
+    n_records: 100000
+    codeword: 3x16
+    h: 2
+    models_file: configs/ppw/models.yaml
+    model_key: llama31_8b_instruct
+  metrics_poll_s: 10
+  attribution: split
+  n_boot: 1000
+  viewer_pairs: 2
+blocks:
+- group: s1-mv-chain-l1
+  scenario_file: configs/mas/scenarios/s1_mv_chain.yaml
+  payloads:
+  - cryptoad
+  laundering: true
+  split: train
+analysis:
+  params:
+    analysis_file: configs/mas/campaigns/analysis.yaml
+    trivial: true
+    wandb:
+      tags:
+      - mas-defense-llama
+      - headline
+  requirements:
+    gpus: 0
+    cpus: 8
+    mem_gb: 32
+    nodes:
+    - tars
+    - timon

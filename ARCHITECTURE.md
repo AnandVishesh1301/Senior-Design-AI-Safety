@@ -21,6 +21,8 @@ cell's `cell.yaml`). Models are pinned by Hub commit `revision`.
 | `serving.py` | domain | `gpu_memory_utilization()` from a GiB budget; retryable startup failures |
 | `serving_io.py` | IO | `vllm_server()`: in-job vLLM server (localhost, sized from `LAB_GPU_MEM_GB`) |
 | `pipelines/smoke_vllm.py` + `scripts/smoke_vllm.py` | workflow / access | fleet smoke of the serving stack (`configs/runsets/*_vllm-fleet_smoke*.yaml`) |
+| `mas/scheduler.py` (pre-generation hooks), `mas/defenses/probe_mw.py`, `probes_scorer_io.py` | domain / IO | online probe gate: each request's exact prompt ids (agent server `/tokenize`; reconciliation fails the episode if they differ from the witness) scored at site P by the HF sidecar before the request is sent (`tau_prompt` quarantines), each send scored at R / P (cascade + CUSUM); holds are silent drops |
+| `mas/scheduler.py` (read guard), `mas/defenses/compiler.py` (`ReadCompiler`), `mas/world.py`, `mas/metrics.py` (`splice_outcome`) | domain | board posts / shared documents read through tools are verified by the arm's verifier (PPW episode verifier, displayed author as claim; HMAC: unsigned) and compiled into authority blocks before the tool result is logged and shown; the taint gate judges such reads by their blocks only. Stored posts keep log-only owner/foreign segments (S6 splices the payload into the target's own post) scored as the PPW draft's splice table |
 
 ## Serving (vLLM) on the lab fleet
 

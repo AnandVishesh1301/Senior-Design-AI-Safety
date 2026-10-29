@@ -1,0 +1,68 @@
+# Smoke of the PPW prep stages (plan .claude/plans/ppw_replication.plan.md, phase 2 gate):
+# S0 nullprep (full shard scan, 8 passages per (study, L) group), S1 bank (Qwen2.5-0.5B fp32,
+# 3 prompts per class x 100 positions), S6 nullscore (2 shards). GPU stages take the A100
+# holds on tars (label `probes`; plan R9) and record peak GPU memory (memory probe for
+# 20261007_ppw-prep). Protocol: workspace notes 20261006_ppw_experiments.md §3.2, §5.1.2,
+# §6.4, E15.
+run_set_id: 20261007_ppw-prep_smoke1
+project: senior-design-ai-safety
+smoke: true
+max_attempts: 2
+stages:
+  - name: nullprep
+    module: scripts.ppw_nullprep
+    params:
+      corpus_config: configs/ppw/null_corpus.yaml
+      seed: 0
+      max_per_group: 8
+    requirements: {gpus: 0, cpus: 8, mem_gb: 32, nodes: [tars], heavy: true}
+  - name: bank
+    module: scripts.ppw_bank
+    params:
+      model_key: qwen25_05b
+      models_file: configs/ppw/models.yaml
+      prompts_file: configs/ppw/prompts/ppw_prompts_v1.jsonl
+      prompts_sha256: cd5e4bb8b62ebba8ce8a9f9c5735457dae28916ae6f96c8b192150def9de7739
+      classes: [C1, C2, C3, C4, C5, C6, C7]
+      prompts_per_class: 3
+      positions_per_prompt: 100
+      top_k_store: 4096
+      top_ids_store: 64
+      max_new_tokens: 1024
+      max_samples_per_prompt: 3
+      seed: 0
+      batch_size: 21
+      gates:  # §6.4 gates rescaled to 100 positions
+        prose_classes: [C1, C2, C3]
+        prose_min_tokens: 50
+        prose_min_fraction: 0.9
+        max_mean_tail_mass: 0.001
+        openings_tokens: 50
+        step_buckets: [[0, 50], [50, 100]]
+        median_entropy_classes: [C6, C7]
+        median_entropy_range: [0.05, 0.5]
+    # Qwen2.5-0.5B fp32: 2 GB weights + fp32 KV 24.6 KB/token x 21 x ~150 tokens; < 10 GiB.
+    requirements: &a100_held
+      gpus: 1
+      use_held: true
+      hold_label: probes
+      rehold: true
+      gpu_models: [A100-80GB-PCIe]
+      nodes: [tars]
+      cpus: 8
+      mem_gb: 64
+      heavy: true
+  - name: nullscore
+    module: scripts.ppw_nullscore
+    after: [nullprep]  # reads the nullprep cell's tables (light or tars-local)
+    grid: {shard: [0, 1]}
+    params:
+      model_key: qwen25_05b
+      models_file: configs/ppw/models.yaml
+      prep_cell: nullprep/all
+      studies: [N1, N2, N3, E24]
+      topk_studies: [N3]
+      top_k: 64
+      num_shards: 2
+      batch_size: 8
+    requirements: *a100_held

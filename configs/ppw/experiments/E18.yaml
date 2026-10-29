@@ -1,0 +1,31 @@
+# E18 tab:ablations tournament rows (T54-T59, T62): replay prose bank (L293, A4), shared
+# rounds AI -> org -> private; private round l carries address byte (l - n_A - n_O) mod 4
+# (critic A3); DB-constrained and blind decoding (verifier paired on the same texts).
+# Protocol: notes §9 E18 (A20, A21).
+experiment: E18
+table: "tab:ablations (tournament)"
+regime: replay
+sampler: tournament
+bank_classes: [C1, C2, C3]
+h: 2
+N: 100000
+keysets: 20
+trials_per_cell: 200
+seed: 0
+arms:
+  - name: default
+    rounds: [2, 3, 20]
+    lengths: [50, 100, 150, 250]
+    verifiers: [binomial_db, binomial_blind]
+  - name: private_only
+    rounds: [0, 0, 32]
+    lengths: [100]
+  - name: ai_only
+    rounds: [8, 0, 0]
+    lengths: [50]
+  - name: a4_o3_p20
+    rounds: [4, 3, 20]
+    lengths: [100]
+  - name: a4_o4_p12
+    rounds: [4, 4, 12]
+    lengths: [100]
