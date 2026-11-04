@@ -1,0 +1,119 @@
+<!doctype html>
+<!-- D2 Figure 1 source. Render with render_figures_d2.sh -->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { margin: 0; background: #fff; font-family: Helvetica, Arial, sans-serif; color: #333; }
+  #canvas { position: relative; width: 1520px; height: 790px; }
+  .abs { position: absolute; }
+  .title { left: 30px; top: 16px; font-size: 28px; font-weight: bold; color: #222; }
+  .proj { left: 30px; top: 58px; font-size: 19px; font-weight: bold; color: #444; }
+  .goal { left: 30px; top: 88px; width: 1460px; font-size: 16px; font-style: italic; color: #555; }
+  .st { height: 96px; box-sizing: border-box; border-radius: 16px; display: flex;
+        flex-direction: column; justify-content: center; align-items: center; text-align: center;
+        font-size: 18px; font-weight: bold; padding: 0 12px; background: #fff; border: 2px solid #333; }
+  .st span { font-size: 14px; font-weight: normal; margin-top: 4px; line-height: 1.3; }
+  .deg { background: #ffe6cc; border: 2px solid #d79b00; }
+  .err { background: #f8cecc; border: 2px solid #b85450; }
+  .dot { width: 24px; height: 24px; border-radius: 50%; background: #222; }
+  .tl { font-size: 14px; line-height: 1.3; color: #222; }
+  .tl.o { color: #8a5a00; }
+  .tl.r { color: #8f3a36; }
+  .c { text-align: center; }
+  .note { background: #fff2cc; border: 1px solid #d6b656; border-radius: 4px; font-size: 14px;
+          line-height: 1.35; padding: 7px 10px; box-sizing: border-box; }
+  .legend { left: 30px; top: 640px; width: 1460px; height: 124px; box-sizing: border-box;
+            background: #fafafa; border: 1px solid #aaa; padding: 14px 18px; font-size: 15px; }
+  .key { display: flex; gap: 26px; align-items: center; flex-wrap: wrap; }
+  .sw { display: inline-block; width: 40px; height: 22px; box-sizing: border-box;
+        border-radius: 6px; vertical-align: middle; margin-right: 8px; }
+  .ln { display: inline-block; width: 44px; height: 0; vertical-align: middle; margin-right: 8px; }
+  .legend p { margin: 12px 0 0; line-height: 1.45; }
+</style>
+</head>
+<body>
+<div id="canvas">
+  <div class="abs title">Figure 1. Life of an agent run, with its failure transitions</div>
+  <div class="abs proj">Agent-to-Agent Authentication via Private Provenance Watermarking</div>
+  <div class="abs goal">Goal: let an AI agent decide how much to trust a piece of text based on a hidden, verifiable signal of who wrote it, rather than on what the text claims about itself.</div>
+
+  <!-- states, row 1 -->
+  <div class="abs dot" style="left:38px; top:286px"></div>
+  <div class="abs st" style="left:90px;  top:250px; width:220px">Starting<span>no hidden run ID yet</span></div>
+  <div class="abs st" style="left:490px; top:250px; width:220px">Registered<span>has a hidden run ID</span></div>
+  <div class="abs st" style="left:890px; top:250px; width:220px">Active<span>writing with all three parts</span></div>
+  <div class="abs st" style="left:1290px; top:250px; width:200px">Revoked<span>text still matches</span></div>
+
+  <!-- row 2 -->
+  <div class="abs st err" style="left:40px;  top:500px; width:220px">Run not started<span>INVALID_ARGUMENT</span></div>
+  <div class="abs st deg" style="left:490px; top:500px; width:400px">Writing without the private part<span>the Sampler logs why</span></div>
+
+  <svg class="abs" style="left:0;top:0" width="1520" height="790">
+    <defs>
+      <marker id="k" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="10" markerHeight="10"
+              orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#333"/>
+      </marker>
+      <marker id="o" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="10" markerHeight="10"
+              orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#d79b00"/>
+      </marker>
+      <marker id="r" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="10" markerHeight="10"
+              orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#b85450"/>
+      </marker>
+    </defs>
+    <g stroke="#333" stroke-width="1.8" fill="none">
+      <line x1="62" y1="298" x2="88" y2="298" marker-end="url(#k)"/>
+      <line x1="310" y1="298" x2="488" y2="298" marker-end="url(#k)"/>
+      <line x1="710" y1="298" x2="888" y2="298" marker-end="url(#k)"/>
+      <line x1="1110" y1="298" x2="1288" y2="298" marker-end="url(#k)"/>
+      <!-- self loops -->
+      <polyline points="960,250 960,206 1040,206 1040,248" marker-end="url(#k)"/>
+      <polyline points="1350,250 1350,206 1430,206 1430,248" marker-end="url(#k)"/>
+    </g>
+    <g stroke="#d79b00" stroke-width="1.8" fill="none" stroke-dasharray="8 6">
+      <polyline points="280,346 280,548 488,548" marker-end="url(#o)"/>
+      <line x1="600" y1="346" x2="600" y2="498" marker-end="url(#o)"/>
+    </g>
+    <g stroke="#b85450" stroke-width="1.8" fill="none" stroke-dasharray="8 6">
+      <line x1="140" y1="346" x2="140" y2="498" marker-end="url(#r)"/>
+    </g>
+  </svg>
+
+  <!-- transition labels -->
+  <div class="abs tl c" style="left:318px; top:232px; width:164px">registered (I3)</div>
+  <div class="abs tl c" style="left:716px; top:232px; width:166px">pieces stored (I3)</div>
+  <div class="abs tl c" style="left:1116px; top:232px; width:166px">revoked (I12)</div>
+  <div class="abs tl c" style="left:820px; top:162px; width:360px">each message gets an unused nonce</div>
+  <div class="abs tl c" style="left:1250px; top:162px; width:260px">revoked again, no change</div>
+
+  <div class="abs tl r" style="left:150px; top:384px; width:120px">run details<br>missing (E5)</div>
+  <div class="abs tl o" style="left:292px; top:470px; width:190px">Registry down or<br>no private key<br>(E6, E1)</div>
+  <div class="abs tl o" style="left:612px; top:384px; width:250px">storing the pieces<br>fails (E6)</div>
+
+  <!-- notes: what a reader's label becomes -->
+  <div class="abs note" style="left:890px; top:372px; width:290px">When the watermark is found,<br>teammates see Current Harness<br>and others see Historical Agent</div>
+  <div class="abs note" style="left:1270px; top:372px; width:220px">Readers see Revoked<br>(AC4)</div>
+  <div class="abs note" style="left:920px; top:516px; width:330px">Readers see Same Organization at most</div>
+
+  <div class="abs legend">
+    <div class="key">
+      <b>Key</b>
+      <span><span class="sw" style="background:#fff;border:2px solid #333"></span>State of one agent run</span>
+      <span><span class="sw" style="background:#ffe6cc;border:2px solid #d79b00"></span>Degraded state</span>
+      <span><span class="sw" style="background:#f8cecc;border:2px solid #b85450"></span>Error returned to the harness</span>
+      <span><span class="sw" style="background:#fff2cc;border:1px solid #d6b656"></span>Label a reader gives the text</span>
+    </div>
+    <div class="key" style="margin-top:10px">
+      <span><span class="ln" style="border-top:2px solid #333"></span>Normal transition</span>
+      <span><span class="ln" style="border-top:2px dashed #d79b00"></span>Failure that degrades</span>
+      <span><span class="ln" style="border-top:2px dashed #b85450"></span>Failure returned as an error</span>
+      <span><span class="dot" style="display:inline-block;width:16px;height:16px;vertical-align:middle;margin-right:8px"></span>Run starts</span>
+    </div>
+    <p>There is no end state, since a run's record stays after the run ends. E numbers are rows of the edge-case table (section 3).</p>
+  </div>
+</div>
+</body>
+</html>

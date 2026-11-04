@@ -1,0 +1,103 @@
+<!doctype html>
+<!-- D1 Figure 2 source. Render with render_figures.sh -->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { margin: 0; background: #fff; font-family: Helvetica, Arial, sans-serif; color: #333; }
+  #canvas { position: relative; width: 1520px; height: 920px; }
+  #canvas > :not(.title) { margin-top: -60px; }
+  .abs { position: absolute; }
+  .title { left: 30px; top: 16px; font-size: 28px; font-weight: bold; color: #222; }
+  .sub { left: 30px; top: 58px; font-size: 19px; color: #444; }
+  .box { height: 80px; box-sizing: border-box; border-radius: 10px; display: flex;
+         flex-direction: column; justify-content: center; align-items: center; text-align: center;
+         font-size: 18px; font-weight: bold; transform: translateX(-50%); }
+  .box span { font-size: 14px; font-weight: normal; margin-top: 3px; }
+  .ours { background: #dae8fc; border: 1.5px solid #6c8ebf; }
+  .ext { background: #f5f5f5; border: 1.5px dashed #666; }
+  .n { width: 28px; height: 28px; border-radius: 50%; background: #333; color: #fff;
+       font-size: 15px; font-weight: bold; display: flex; align-items: center;
+       justify-content: center; transform: translate(-50%, -50%); }
+  .steps { left: 30px; top: 700px; width: 1460px; height: 250px; box-sizing: border-box;
+           background: #fafafa; border: 1px solid #aaa; padding: 16px 20px; font-size: 16px; }
+  .steps .cols { display: flex; gap: 40px; margin-top: 10px; }
+  .steps ol { margin: 0; padding-left: 22px; flex: 1; line-height: 1.5; }
+  .steps li { margin-bottom: 6px; }
+  .key { display: flex; gap: 28px; align-items: center; font-size: 15px; }
+  .sw { display: inline-block; width: 40px; height: 22px; box-sizing: border-box;
+        border-radius: 5px; vertical-align: middle; margin-right: 8px; }
+</style>
+</head>
+<body>
+<div id="canvas">
+  <div class="abs title">Figure 2. How incoming text gets a trust label</div>
+
+  <!-- helpers the Verifier calls -->
+  <div class="abs box ours" style="left:560px;  top:130px; width:240px">Key Manager</div>
+  <div class="abs box ext"  style="left:820px;  top:130px; width:240px">Scoring Language Model</div>
+  <div class="abs box ours" style="left:1080px; top:130px; width:240px">Provenance Registry</div>
+
+  <!-- main path -->
+  <div class="abs box ext"  style="left:150px;  top:330px; width:220px">Shared Channels<span>other agents, files, web pages</span></div>
+  <div class="abs box ours" style="left:470px;  top:330px; width:240px">Context Gate</div>
+  <div class="abs box ours" style="left:820px;  top:330px; width:240px">Verifier</div>
+  <div class="abs box ours" style="left:1250px; top:330px; width:240px">Trust Policy Engine</div>
+  <div class="abs box ext"  style="left:420px;  top:580px; width:240px">Reading AI Agent</div>
+
+  <svg class="abs" style="left:0;top:0" width="1520" height="980">
+    <defs>
+      <marker id="a" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="10" markerHeight="10"
+              orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#333"/>
+      </marker>
+    </defs>
+    <g stroke="#333" stroke-width="1.8" fill="none">
+      <!-- 1 channels -> gate, 2 gate -> verifier, 6 verifier -> policy -->
+      <line x1="260" y1="370" x2="348" y2="370" marker-end="url(#a)"/>
+      <line x1="590" y1="370" x2="698" y2="370" marker-end="url(#a)"/>
+      <line x1="940" y1="370" x2="1128" y2="370" marker-end="url(#a)"/>
+      <!-- 3, 4, 5: verifier asks each helper and gets an answer back -->
+      <polyline points="560,212 560,270 770,270 770,328" marker-start="url(#a)" marker-end="url(#a)"/>
+      <line x1="820" y1="212" x2="820" y2="328" marker-start="url(#a)" marker-end="url(#a)"/>
+      <polyline points="1080,212 1080,270 870,270 870,328" marker-start="url(#a)" marker-end="url(#a)"/>
+      <!-- 7 policy -> gate, 8 gate -> reader -->
+      <polyline points="1250,410 1250,500 530,500 530,412" marker-end="url(#a)"/>
+      <line x1="420" y1="410" x2="420" y2="578" marker-end="url(#a)"/>
+    </g>
+  </svg>
+
+  <div class="abs n" style="left:304px;  top:370px">1</div>
+  <div class="abs n" style="left:644px;  top:370px">2</div>
+  <div class="abs n" style="left:665px;  top:270px">3</div>
+  <div class="abs n" style="left:820px;  top:270px">4</div>
+  <div class="abs n" style="left:975px;  top:270px">5</div>
+  <div class="abs n" style="left:1034px; top:370px">6</div>
+  <div class="abs n" style="left:890px;  top:500px">7</div>
+  <div class="abs n" style="left:420px;  top:500px">8</div>
+
+  <div class="abs steps">
+    <div class="key">
+      <b>Key</b>
+      <span><span class="sw ours"></span>Component we build</span>
+      <span><span class="sw ext"></span>External system</span>
+      <span>Numbers show the order. A two-headed arrow is a request and its reply. I4 to I11 are the D0 interface IDs.</span>
+    </div>
+    <div class="cols">
+      <ol>
+        <li>Text arrives from a shared channel (I4).</li>
+        <li>Before the reading agent sees it, the Context Gate sends it to the Verifier (I5).</li>
+        <li>The Verifier gets the private key from the Key Manager (I6).</li>
+        <li>The scoring model gives the probability of each token (I7), and the Verifier uses them to find the best-matching run (section 3).</li>
+      </ol>
+      <ol start="5">
+        <li>The Verifier looks up that run in the Registry to see whose it is and whether it was revoked (I8).</li>
+        <li>The Verifier tells the Trust Policy Engine which parts of the text match which run (I9).</li>
+        <li>The Trust Policy Engine gives each part a label, like CURRENT_HARNESS or UNKNOWN, and sends the labels back to the Context Gate (I10).</li>
+        <li>The Context Gate passes the text and its labels to the reading agent (I11).</li>
+      </ol>
+    </div>
+  </div>
+</div>
+</body>
+</html>

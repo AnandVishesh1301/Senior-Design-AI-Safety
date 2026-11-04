@@ -1,0 +1,137 @@
+<!doctype html>
+<!-- D2 Figure 2 source. Render with render_figures_d2.sh -->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { margin: 0; background: #fff; font-family: Helvetica, Arial, sans-serif; color: #333; }
+  #canvas { position: relative; width: 1060px; height: 1250px; }
+  .abs { position: absolute; }
+  .title { left: 30px; top: 16px; font-size: 28px; font-weight: bold; color: #222; }
+  .proj { left: 30px; top: 58px; font-size: 19px; font-weight: bold; color: #444; }
+  .goal { left: 30px; top: 88px; width: 1000px; font-size: 16px; font-style: italic; color: #555; }
+  .box { box-sizing: border-box; border-radius: 10px; display: flex; flex-direction: column;
+         justify-content: center; align-items: center; text-align: center;
+         font-size: 18px; font-weight: bold; padding: 0 12px; }
+  .box span { font-size: 14px; font-weight: normal; margin-top: 3px; line-height: 1.3; }
+  .ours { background: #dae8fc; border: 1.5px solid #6c8ebf; }
+  .ext { background: #f5f5f5; border: 1.5px dashed #666; }
+  .f { box-sizing: border-box; border-radius: 8px; height: 52px; width: 530px; left: 470px;
+       display: flex; align-items: center; padding: 0 14px; font-size: 15px; line-height: 1.3; }
+  .deg { background: #ffe6cc; border: 1.5px solid #d79b00; }
+  .err { background: #f8cecc; border: 1.5px solid #b85450; }
+  .n { width: 28px; height: 28px; border-radius: 50%; background: #333; color: #fff;
+       font-size: 15px; font-weight: bold; display: flex; align-items: center;
+       justify-content: center; transform: translate(-50%, -50%); }
+  .note { background: #fff2cc; border: 1px solid #d6b656; border-radius: 4px; font-size: 15px;
+          line-height: 1.4; padding: 10px 14px; box-sizing: border-box; }
+  .rules { background: #dae8fc; border: 1.5px solid #6c8ebf; border-radius: 10px; font-size: 15px;
+           line-height: 1.4; padding: 12px 16px; box-sizing: border-box; }
+  .rules ol { margin: 8px 0 0; padding-left: 22px; }
+  .rules li { margin-bottom: 4px; }
+  .legend { left: 30px; top: 1116px; width: 1000px; box-sizing: border-box;
+            background: #fafafa; border: 1px solid #aaa; padding: 14px 18px; font-size: 15px; }
+  .key { display: flex; gap: 24px; align-items: center; flex-wrap: wrap; }
+  .sw { display: inline-block; width: 40px; height: 22px; box-sizing: border-box;
+        border-radius: 6px; vertical-align: middle; margin-right: 8px; }
+  .ln { display: inline-block; width: 44px; height: 0; vertical-align: middle; margin-right: 8px; }
+  .legend p { margin: 12px 0 0; line-height: 1.45; }
+</style>
+</head>
+<body>
+<div id="canvas">
+  <div class="abs title">Figure 2. Reading flow with its error paths</div>
+  <div class="abs proj">Agent-to-Agent Authentication via Private Provenance Watermarking</div>
+  <div class="abs goal">Goal: let an AI agent decide how much to trust a piece of text based on a hidden, verifiable signal of who wrote it, rather than on what the text claims about itself.</div>
+
+  <!-- main path -->
+  <div class="abs box ext"  style="left:60px; top:140px; width:340px; height:60px">Shared Channels<span>files, messages, web pages</span></div>
+  <div class="abs box ours" style="left:60px; top:240px; width:340px; height:80px">Context Gate<span>checks the text and<br>removes fake markers (I4)</span></div>
+  <div class="abs box ours" style="left:60px; top:370px; width:340px; height:80px">Verifier<span>scores the tokens (I7)</span></div>
+  <div class="abs box ours" style="left:60px; top:500px; width:340px; height:80px">Verifier<span>finds the run (I6)</span></div>
+  <div class="abs box ours" style="left:60px; top:630px; width:340px; height:80px">Verifier<span>looks up the run (I8)</span></div>
+  <div class="abs box ours" style="left:60px; top:760px; width:340px; height:80px">Trust Policy Engine<span>labels each part (I9, I10)</span></div>
+  <div class="abs box ours" style="left:60px; top:890px; width:340px; height:80px">Context Gate<span>adds trust markers (I11)</span></div>
+  <div class="abs box ext"  style="left:60px; top:1020px; width:340px; height:60px">Reading AI Agent</div>
+
+  <!-- failure outcomes -->
+  <div class="abs f err" style="top:254px"><div>Empty or unreadable text <span style="white-space:nowrap">(E3)</span></div></div>
+  <div class="abs f deg" style="top:354px"><div>Scoring model down, so use the text-only test <span style="white-space:nowrap">(E7)</span></div></div>
+  <div class="abs f err" style="top:414px"><div>Verifier fails or is too slow <span style="white-space:nowrap">(E7)</span></div></div>
+  <div class="abs f deg" style="top:484px"><div>Key missing or Registry down, so skip that check <span style="white-space:nowrap">(E1, E6)</span></div></div>
+  <div class="abs f deg" style="top:544px"><div>No run passes the limits, so no match <span style="white-space:nowrap">(E3)</span></div></div>
+  <div class="abs f deg" style="top:644px"><div>No record, so Same Organization at most <span style="white-space:nowrap">(E6)</span></div></div>
+  <div class="abs f deg" style="top:774px"><div>Broken part, so that part is Unknown <span style="white-space:nowrap">(E5)</span></div></div>
+  <div class="abs f err" style="top:904px"><div>Parts do not line up with the text <span style="white-space:nowrap">(E7)</span></div></div>
+  <div class="abs box err" style="left:470px; top:1012px; width:530px; height:76px">Whole text labeled Unknown<span>the agent never gets unlabeled text (I11)</span></div>
+
+  <svg class="abs" style="left:0;top:0" width="1060" height="1250">
+    <defs>
+      <marker id="k" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="10" markerHeight="10"
+              orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#333"/>
+      </marker>
+      <marker id="o" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="10" markerHeight="10"
+              orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#d79b00"/>
+      </marker>
+      <marker id="r" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="10" markerHeight="10"
+              orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#b85450"/>
+      </marker>
+    </defs>
+    <!-- normal flow -->
+    <g stroke="#333" stroke-width="1.8" fill="none">
+      <line x1="230" y1="200" x2="230" y2="238" marker-end="url(#k)"/>
+      <line x1="230" y1="320" x2="230" y2="368" marker-end="url(#k)"/>
+      <line x1="230" y1="450" x2="230" y2="498" marker-end="url(#k)"/>
+      <line x1="230" y1="580" x2="230" y2="628" marker-end="url(#k)"/>
+      <line x1="230" y1="710" x2="230" y2="758" marker-end="url(#k)"/>
+      <line x1="230" y1="840" x2="230" y2="888" marker-end="url(#k)"/>
+      <line x1="230" y1="970" x2="230" y2="1018" marker-end="url(#k)"/>
+    </g>
+    <!-- failures that degrade -->
+    <g stroke="#d79b00" stroke-width="1.8" fill="none" stroke-dasharray="8 6">
+      <polyline points="400,395 435,395 435,380 468,380" marker-end="url(#o)"/>
+      <polyline points="400,525 435,525 435,510 468,510" marker-end="url(#o)"/>
+      <polyline points="400,555 435,555 435,570 468,570" marker-end="url(#o)"/>
+      <line x1="400" y1="670" x2="468" y2="670" marker-end="url(#o)"/>
+      <line x1="400" y1="800" x2="468" y2="800" marker-end="url(#o)"/>
+    </g>
+    <!-- failures that stop -->
+    <g stroke="#b85450" stroke-width="1.8" fill="none" stroke-dasharray="8 6">
+      <line x1="400" y1="280" x2="468" y2="280" marker-end="url(#r)"/>
+      <polyline points="400,425 450,425 450,440 468,440" marker-end="url(#r)"/>
+      <line x1="400" y1="930" x2="468" y2="930" marker-end="url(#r)"/>
+      <polyline points="1000,280 1036,280 1036,1050 1002,1050" marker-end="url(#r)"/>
+      <line x1="1000" y1="440" x2="1036" y2="440"/>
+      <line x1="1000" y1="930" x2="1036" y2="930"/>
+      <line x1="470" y1="1050" x2="402" y2="1050" marker-end="url(#r)"/>
+    </g>
+  </svg>
+
+  <div class="abs n" style="left:60px; top:280px">1</div>
+  <div class="abs n" style="left:60px; top:410px">2</div>
+  <div class="abs n" style="left:60px; top:540px">3</div>
+  <div class="abs n" style="left:60px; top:670px">4</div>
+  <div class="abs n" style="left:60px; top:800px">5</div>
+  <div class="abs n" style="left:60px; top:930px">6</div>
+
+  <div class="abs legend">
+    <div class="key">
+      <b>Key</b>
+      <span><span class="sw" style="background:#dae8fc;border:1.5px solid #6c8ebf"></span>Our component</span>
+      <span><span class="sw" style="background:#f5f5f5;border:1.5px dashed #666"></span>Outside system</span>
+      <span><span class="sw" style="background:#ffe6cc;border:1.5px solid #d79b00"></span>Continues with a lower label</span>
+      <span><span class="sw" style="background:#f8cecc;border:1.5px solid #b85450"></span>Stops the flow</span>
+    </div>
+    <div class="key" style="margin-top:10px">
+      <span><span class="ln" style="border-top:2px solid #333"></span>Normal flow</span>
+      <span><span class="ln" style="border-top:2px dashed #d79b00"></span>Error path that degrades</span>
+      <span><span class="ln" style="border-top:2px dashed #b85450"></span>Error path that stops</span>
+      <span>Numbers give the order. E numbers are rows of the edge-case table (section 3).</span>
+    </div>
+  </div>
+</div>
+</body>
+</html>

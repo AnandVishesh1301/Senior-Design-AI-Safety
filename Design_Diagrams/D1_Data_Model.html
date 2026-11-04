@@ -1,0 +1,98 @@
+<!doctype html>
+<!-- D1 Figure 1 source. Render: see render_figures.sh -->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { margin: 0; background: #fff; font-family: Helvetica, Arial, sans-serif; color: #333; }
+  #canvas { position: relative; width: 1520px; height: 470px; }
+  #canvas > :not(.title) { margin-top: -90px; }
+  .abs { position: absolute; }
+  .title { left: 30px; top: 16px; font-size: 28px; font-weight: bold; color: #222; }
+  .sub { left: 30px; top: 58px; font-size: 19px; color: #444; }
+  .goal { left: 30px; top: 92px; font-size: 17px; font-style: italic; color: #222; }
+  .tbl { background: #dae8fc; border: 1.5px solid #6c8ebf; border-radius: 10px; width: 300px; top: 170px; }
+  .tbl h3 { margin: 0; padding: 12px 0 10px; text-align: center; font-size: 19px;
+            border-bottom: 1.5px solid #6c8ebf; }
+  .rows { padding: 8px 14px 10px; }
+  .row { display: flex; font-size: 15px; line-height: 27px; }
+  .row .n { flex: 0 0 118px; color: #222; }
+  .row .t { flex: 1; color: #666; }
+  .row .k { font-weight: bold; color: #3d5a80; }
+  .card { font-size: 16px; font-weight: bold; background: #fff; padding: 0 3px; top: 212px; }
+  .legend { left: 30px; top: 420px; width: 1460px; height: 104px; background: #fafafa;
+            border: 1px solid #aaa; font-size: 16px; }
+  .legend .lt { position: absolute; left: 16px; top: 18px; font-weight: bold; }
+  .legend .it { position: absolute; display: flex; align-items: center; gap: 12px; }
+  .sw { width: 64px; height: 34px; background: #dae8fc; border: 1.5px solid #6c8ebf;
+        border-radius: 7px; }
+  .k2 { font-weight: bold; color: #3d5a80; }
+</style>
+</head>
+<body>
+<div id="canvas">
+  <div class="abs title">Figure 1. Provenance Registry data model</div>
+
+  <svg class="abs" style="left:0;top:0" width="1520" height="560">
+    <g stroke="#333" stroke-width="1.5" fill="none">
+      <line x1="330" y1="240" x2="420" y2="240"/>   <!-- Harness - Session -->
+      <line x1="720" y1="240" x2="810" y2="240"/>   <!-- Session - AgentRun -->
+      <line x1="1110" y1="240" x2="1200" y2="240"/> <!-- AgentRun - Chunk -->
+    </g>
+  </svg>
+
+  <div class="abs tbl" style="left:30px">
+    <h3>Harness</h3>
+    <div class="rows">
+      <div class="row"><span class="n">harness_id</span><span class="t">text</span><span class="k">PK</span></div>
+      <div class="row"><span class="n">project_id</span><span class="t">text</span></div>
+    </div>
+  </div>
+
+  <div class="abs tbl" style="left:420px">
+    <h3>Session</h3>
+    <div class="rows">
+      <div class="row"><span class="n">session_id</span><span class="t">text</span><span class="k">PK</span></div>
+      <div class="row"><span class="n">harness_id</span><span class="t">text</span><span class="k">FK</span></div>
+    </div>
+  </div>
+
+  <div class="abs tbl" style="left:810px">
+    <h3>AgentRun</h3>
+    <div class="rows">
+      <div class="row"><span class="n">hidden_run_id</span><span class="t">32-bit integer</span><span class="k">PK</span></div>
+      <div class="row"><span class="n">session_id</span><span class="t">text</span><span class="k">FK</span></div>
+      <div class="row"><span class="n">agent_id</span><span class="t">text</span></div>
+      <div class="row"><span class="n">revoked</span><span class="t">true or false</span></div>
+    </div>
+  </div>
+
+  <div class="abs tbl" style="left:1200px">
+    <h3>CodewordChunk</h3>
+    <div class="rows">
+      <div class="row"><span class="n">hidden_run_id</span><span class="t">32-bit integer</span><span class="k">PK, FK</span></div>
+      <div class="row"><span class="n">chunk_pos</span><span class="t">0, 1 or 2</span><span class="k">PK, IX</span></div>
+      <div class="row"><span class="n">chunk_value</span><span class="t">16-bit integer</span><span class="k">IX</span></div>
+    </div>
+  </div>
+
+  <!-- cardinality labels -->
+  <div class="abs card" style="left:336px">1</div>
+  <div class="abs card" style="left:378px">0..*</div>
+  <div class="abs card" style="left:726px">1</div>
+  <div class="abs card" style="left:768px">0..*</div>
+  <div class="abs card" style="left:1116px">1</div>
+  <div class="abs card" style="left:1182px">3</div>
+
+  <div class="abs legend">
+    <div class="lt">Legend</div>
+    <div class="it" style="left:160px; top:14px"><div class="sw"></div>One database table</div>
+    <div class="it" style="left:520px; top:20px"><span class="k2">PK</span> primary key</div>
+    <div class="it" style="left:720px; top:20px"><span class="k2">FK</span> foreign key</div>
+    <div class="it" style="left:920px; top:20px"><span class="k2">IX</span> indexed together (chunk_pos with chunk_value)</div>
+    <div class="it" style="left:160px; top:66px"><b>1</b> exactly one &nbsp;&nbsp;&nbsp; <b>0..*</b> zero or more &nbsp;&nbsp;&nbsp; <b>3</b> exactly three</div>
+    <div class="it" style="left:720px; top:66px">The number at each end of a line is how many records link. All links are one-to-many.</div>
+  </div>
+</div>
+</body>
+</html>

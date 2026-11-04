@@ -14,7 +14,7 @@ All dates come from UC's 2026 to 2027 academic calendar. We call the 14 teaching
 
 ## 1. Task List (official Assignment #5)
 
-Each task is one or two weeks of work for its owner, and each of us owns five or six of them. In the tables, task 1 is T1, task 2 is T2 and so on. Two of the tasks go a little past D2. Task 3 designs key sharing, which D2 lists as not designed yet, and task 10 is research on a backup check for text that the Verifier labels Unknown.
+Each task is one or two weeks of work for its owner, and each of us owns five or six of them. In the tables, task 1 is T1, task 2 is T2 and so on. Two of the tasks go a little past D2. Task 3 designs key sharing, which D2 lists as not designed yet, and task 10 is research on a backup check for text that the Context Gate labels Unknown.
 
 1. Develop the Configuration and Logging components, so every setting is checked at startup (load_config) and each event is written as one log line (log_event). Owner: Vishesh.
 2. Develop the Key Manager, which loads the key file, refuses unsafe key files and gives keys only to the Sampler and the Verifier (load, keys_for, codeword_pieces). Owner: Aniruddhan.

@@ -2,11 +2,23 @@
 
 Research code (CincyNLP lab). Python 3.12 + uv.
 
+## 1. Setup
+
 ```bash
 uv sync                                   # create the environment
 uv run pytest tests/unit -q               # unit tests
 ```
 
+## 2. Layout
+
 Layout: pure domain modules and `*_io.py` in `src/senior_design_ai_safety/`, one `run(cfg)` per file in
 `pipelines/`, thin CLIs in `scripts/`, configs in `configs/`, tests in `tests/`.
 Outputs never go in the repo — see `docs/DATA_LAYOUT.md`.
+
+## 3. Course documents
+
+- [User_Stories.md](User_Stories.md), Assignment 4 user stories, use case and acceptance criteria
+- [Design_Diagrams/](Design_Diagrams/), D0, D1 and D2 design documents and figures
+- [Tasklist.md](Tasklist.md) and [Planning/Assignment8_Plan.md](Planning/Assignment8_Plan.md), Assignment 8 task list, milestones, timeline and effort matrix
+- [Requirements_Document.md](Requirements_Document.md), Assignment 9 requirements document
+- [Technical_Specification.md](Technical_Specification.md), Assignment 9 technical specification
