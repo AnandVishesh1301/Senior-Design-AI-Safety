@@ -1,0 +1,78 @@
+Agent-to-Agent Authentication via Private Provenance Watermarking
+Copyright (c) 2026 Daniel Vennemeyer, Vishesh Anand, Aniruddhan Ramesh
+Licensed under the MIT License (see LICENSE).
+
+This repository includes or adapts the following third-party work. Every
+package our uv.lock files install is listed with its license in
+THIRD_PARTY_LICENSES.md, and Ethics_Statement.md sections 3 and 4 explain
+what each license asks of us.
+
+Adapted code and text
+- Payloads (configs/mas/payloads/), agent templates
+  (configs/mas/templates/soul_default.md, warning_v2.md) and the judge rubric
+  (configs/probes/judge_rubric.md) on feat/ppw-sandbox-probes:
+  github.com/frotaur/mindvirus-viruschain at commit 20651e0bff01.
+  MIT License, Copyright (c) 2026 Vassilis
+  (configs/mas/payloads/LICENSE-mindvirus-viruschain.txt).
+- Monitor prompts (configs/mas/defenses/monitor_texts.md) on
+  feat/ppw-sandbox-probes: ported from ORBIT, github.com/wlanderson0/orbit at
+  commit 588b3035f92450ec4f0496bb8b629daa205e84c7, and arXiv 2609.33102
+  appendix H. ORBIT - Multi-Agent Security Benchmarking Framework.
+  Copyright 2026 The Orbit Authors. Licensed under the Apache License,
+  Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0).
+  "This product includes software developed by The Orbit Authors and
+  contributors."
+- Datamarking rule (configs/mas/defenses/agent_texts.md): Hines et al. 2024,
+  section 3.3. Agent name tag: Prompt Infection, arXiv 2410.07283.
+- Human-text control setup: KGW, arXiv 2301.10226, section 6.
+- .claude/rules files and config.py: our lab's internal labkit templates.
+
+Datasets (downloaded from the Hugging Face Hub at pinned revisions)
+- C4, allenai/c4 (realnewslike), revision 1588ec4. Common Crawl web text
+  filtered by Google and published by AllenAI. ODC-By-1.0, and Common
+  Crawl's terms of use.
+- ELI5, sentence-transformers/eli5, revision 6e3b20a. Fan et al. 2019,
+  questions and answers from Reddit's r/explainlikeimfive. No license is
+  stated on the dataset card.
+- MBPP, google-research-datasets/mbpp, revision 4bb6404. Crowd-sourced
+  Python problems from Google Research. CC-BY-4.0.
+- GSM8K, openai/gsm8k, revision 740312a. Grade-school math problems written
+  by human problem writers for OpenAI. MIT.
+- Hermes function calling v1, NousResearch/hermes-function-calling-v1,
+  revision dae3e1d. Synthetic function-calling data from Nous Research and
+  collaborators. Apache-2.0.
+
+Models (downloaded from the Hugging Face Hub, not redistributed)
+- Qwen2.5 and Qwen3 models: Apache-2.0, except Qwen2.5-3B-Instruct, which is
+  under the Qwen Research License.
+- Llama-3.1-8B, Llama-3.1-8B-Instruct: Llama 3.1 Community License. Built
+  with Llama. Llama-Prompt-Guard-2-86M: Llama 4 Community License.
+- gemma-2-2b-it, gemma-2-9b-it, gemma-2-27b-it: Gemma Terms of Use.
+- Mistral-7B-v0.3 and Mistral-7B-Instruct-v0.3: Apache-2.0.
+  Ministral-8B-Instruct-2410: Mistral Research License.
+- Phi-3.5-mini-instruct: MIT.
+
+Libraries (main ones; the full list is in THIRD_PARTY_LICENSES.md)
+- vLLM https://github.com/vllm-project/vllm (Apache-2.0)
+- PyTorch, torchvision, torchaudio, torchcodec https://github.com/pytorch/pytorch (BSD-3-Clause and others)
+- Transformers, Datasets, huggingface_hub, safetensors https://github.com/huggingface (Apache-2.0)
+- FlashInfer https://github.com/flashinfer-ai/flashinfer (Apache-2.0)
+- NumPy https://github.com/numpy/numpy, SciPy https://github.com/scipy/scipy,
+  scikit-learn https://github.com/scikit-learn/scikit-learn,
+  NetworkX https://github.com/networkx/networkx (BSD-3-Clause)
+- PyArrow https://github.com/apache/arrow (Apache-2.0)
+- HTTPX https://github.com/encode/httpx (BSD-3-Clause)
+- OpenAI Python client https://github.com/openai/openai-python (Apache-2.0)
+- Weights & Biases https://github.com/wandb/wandb (MIT)
+- rbcl https://github.com/nthparty/rbcl (MIT)
+- loguru https://github.com/Delgan/loguru (MIT)
+- PyYAML https://github.com/yaml/pyyaml (MIT)
+- psutil https://github.com/giampaolo/psutil (BSD-3-Clause)
+- pytest, pytest-mock https://github.com/pytest-dev (MIT)
+- ruff https://github.com/astral-sh/ruff (MIT), uv https://github.com/astral-sh/uv (MIT OR Apache-2.0)
+
+Document tooling and assets
+- Typst 0.15.1 (Apache-2.0) and the cmarker package (MIT) build our PDFs,
+  which embed the Libertinus Serif font (OFL-1.1).
+- Every figure in Design_Diagrams/ is our own work. We use no outside icons
+  or images.

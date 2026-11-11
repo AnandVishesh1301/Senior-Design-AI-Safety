@@ -22,3 +22,11 @@ Outputs never go in the repo — see `docs/DATA_LAYOUT.md`.
 - [Tasklist.md](Tasklist.md) and [Planning/Assignment8_Plan.md](Planning/Assignment8_Plan.md), Assignment 8 task list, milestones, timeline and effort matrix
 - [Requirements_Document.md](Requirements_Document.md), Assignment 9 requirements document
 - [Technical_Specification.md](Technical_Specification.md), Assignment 9 technical specification
+- [Ethics_Statement.md](Ethics_Statement.md), Assignment 11 ethics and responsible-use statement
+
+## 5. Ethics, licensing and attribution
+
+- [Ethics_Statement.md](Ethics_Statement.md), our privacy, security, licensing, attribution and AI-use statement
+- [LICENSE](LICENSE), MIT
+- [NOTICE](NOTICE), attribution for adapted code and text, datasets, models and libraries
+- [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md), every package in our uv.lock files with its license
