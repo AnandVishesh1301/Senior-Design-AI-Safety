@@ -3,19 +3,20 @@
 Project: Agent-to-Agent Authentication via Private Provenance Watermarking  
 Team: Daniel Vennemeyer, Vishesh Anand, Aniruddhan Ramesh  
 Advisor: Dr. Tianyu Jiang  
-Version: 1.0, Nov 4, 2026
+Version: 1.1, Nov 11, 2026
 
 ## 1. Version and change log
 
 | Version | Date | Change | Author |
 |---|---|---|---|
 | 1.0 | Nov 4, 2026 | First version. It collects the user stories (User_Stories.md), D0, D1, D2 and the Assignment 8 plan into one list of requirements with stable IDs. D2's FR1 and FR2 are now REQ-06 and REQ-07, D2's NFR1 is split into NFR-01 for writing and NFR-02 for reading, NFR2 is now NFR-08 and NFR3 is now NFR-03. NFR-07 is new, and so are REQ-08 to REQ-14, which come from D2's components and edge cases. | Aniruddhan Ramesh |
+| 1.1 | Nov 11, 2026 | Added what came out of our advisor meetings, which the Technical Specification's Section 7 records. Q4 is closed: a teammate is an agent in the same harness. Q8 is answered, and Q10 is new. | Vishesh Anand |
 
 IDs are never reused. If we drop a requirement, we mark it Withdrawn in its table and log the change here, and we don't renumber the others.
 
 ## 2. Purpose and scope
 
-This document says what our system must do and for whom. The Technical Specification (Technical_Specification.md) says how we will build it, and it traces to version 1.0 of this document.
+This document says what our system must do and for whom. The Technical Specification (Technical_Specification.md) says how we will build it, and it traces to version 1.1 of this document.
 
 AI agents tend to help and follow other agents whether or not they should, so an attacker can get an agent to act just by pretending to be one of its teammates. Our system lets an agent decide how much to trust a piece of text from a hidden, verifiable signal of who wrote it, rather than from what the text says about itself. When one of our agents writes, the system hides a signal in its token choices. When an agent is about to read text, the system checks for that signal and gives each part of the text one of five trust labels.
 
@@ -158,9 +159,10 @@ We could not find the text of our Week 3 constraints essay while writing this ve
 | Q1 | How long should the Context Gate wait for the Verifier before it labels a text Unknown? We set it from the measured reading time. | Daniel | Mar 5, 2027 (T13) |
 | Q2 | Is the direct search fast enough at 100,000 stored runs, or do we need D1's threshold search? | Daniel | Mar 5, 2027 (T13) |
 | Q3 | How do users receive the organization key, and how do we replace a key that leaks? | Aniruddhan | Jan 29, 2027 (T3) |
-| Q4 | Is a teammate an agent in the same harness, as D2 says, or in the same session, as D1 says? | Vishesh | Feb 12, 2027 (T8) |
+| Q4 | Is a teammate an agent in the same harness, as D2 says, or in the same session, as D1 says? Closed: the same harness, after we discussed it with Dr. Jiang. | Vishesh | Closed Oct 14, 2026 |
 | Q5 | How do we get added-text trust below the 28 percent in REQ-06? | Daniel | Apr 2, 2027 (P2, RK3) |
 | Q6 | How many times does the Registry retry a locked file before it returns REGISTRY_UNAVAILABLE (E6)? | Vishesh | Jan 29, 2027 (T4) |
 | Q7 | Does the verification result give part positions in tokens, as D1 does, or in characters, as D2's revised I9 does? | Aniruddhan | Feb 12, 2027 (T9) |
-| Q8 | We have not had the advisor review of this document yet. What does Dr. Jiang change? | Aniruddhan | Nov 18, 2026 |
+| Q8 | What does the advisor review change? Answered: the Technical Specification's Section 7 records our meetings with Dr. Jiang and what they changed. | Aniruddhan | Nov 11, 2026 |
 | Q9 | Do CON-01 to CON-05 match our Week 3 constraints essay? | Aniruddhan | Nov 18, 2026 |
+| Q10 | Does the watermark do better than simpler options, such as signing messages or keeping a log of what our agents wrote? Dr. Jiang raised this on Oct 21, 2026. | Aniruddhan | Dec 2, 2026 |
