@@ -5,11 +5,11 @@ Team: Daniel Vennemeyer, Vishesh Anand, Aniruddhan Ramesh
 Advisor: Dr. Tianyu Jiang  
 Version: 1.0, Nov 11, 2026, tracing to Requirements Document 1.0 and Technical Specification 1.0
 
-This plan says how we will show that the system in our Week 9 documents works. The test case IDs are the ones in the Technical Specification section 6 traceability matrix, so no ID changed. Every case is Not Run, because the build starts in CS 5002 (Assignment 8 plan).
+This plan says how we will show that the system in our Week 9 documents works. The test case IDs come from the traceability matrix in Technical Specification section 6, and every case is Not Run because we start building in CS 5002 (Assignment 8 plan).
 
 ## 1. Scope
 
-In scope this cycle are all 27 rows of the Technical Specification section 6 matrix, which are REQ-01 to REQ-14, NFR-01 to NFR-08 and CON-01 to CON-05, tested on the build that section 3 of the spec describes.
+This cycle tests all 27 rows of the Spec section 6 matrix, which are REQ-01 to REQ-14, NFR-01 to NFR-08 and CON-01 to CON-05, against the design in Spec section 3. Each component's owner runs its cases.
 
 | Component | Requirement IDs | Owner |
 |---|---|---|
@@ -41,11 +41,11 @@ In scope this cycle are all 27 rows of the Technical Specification section 6 mat
 
 ### Verification
 
-Verification checks the build against the Technical Specification, and the team does it. Each requirement uses the methods in its Verification column. REQ-01 to REQ-12 and NFR-01 to NFR-05 and NFR-07 are checked by Test, which means pytest cases with a pass or fail result. REQ-01, REQ-05, REQ-06 and REQ-14 use Analysis, where we compute a rate from measured runs. REQ-09, REQ-12, REQ-13, NFR-03 and NFR-08 use Inspection of the code, the Registry file, the log and the trust markers. REQ-04, NFR-06 and NFR-08 use Demonstration, a run watched by a checker who is not the owner. The constraints have no Verification column, so we check CON-01 to CON-05 by Inspection.
+We verify the build against the Technical Specification ourselves, using the methods in each requirement's Verification column. REQ-01 to REQ-12 and NFR-01 to NFR-05 and NFR-07 are checked by Test, which means pytest cases with a pass or fail result. REQ-01, REQ-05, REQ-06 and REQ-14 use Analysis, where we compute a rate from measured runs. REQ-09, REQ-12, REQ-13, NFR-03 and NFR-08 use Inspection of the code, the Registry file, the log and the trust markers. REQ-04, NFR-06 and NFR-08 use Demonstration, a run watched by a checker who is not the owner. The constraints have no Verification column, so we check CON-01 to CON-05 by Inspection.
 
 ### Validation
 
-Validation checks that the system does what our stakeholders need. Dr. Jiang validates it at the M4 walkthrough, at M7 by reading the test report and watching a live run, and at the M9 rehearsal. In T16 Daniel runs US-01 to US-05 end to end on the staging node against their acceptance criteria in User_Stories.md, and Vishesh checks the results row by row at M8.
+Validation asks whether the system does what our stakeholders need, and Dr. Jiang judges that at the M4 walkthrough, at M7 by reading the test report and watching a live run, and at the M9 rehearsal. In T16 Daniel runs US-01 to US-05 end to end on the staging node against their acceptance criteria in User_Stories.md, and Vishesh checks the results row by row at M8.
 
 ### Test pyramid
 
@@ -54,10 +54,10 @@ Validation checks that the system does what our stakeholders need. Dr. Jiang val
 | Unit | 22 | One component with mocked models and a temporary SQLite file. |
 | Integration | 15 | Components called together through ContextGate.receive and WatermarkingSampler.start_run. |
 | System | 17 | Full stack with Qwen2.5-7B on the lab GPU node. Accuracy and timing, REQ-01, REQ-05, REQ-06, NFR-01, NFR-02. |
-| Acceptance | 11 | Watched runs and inspection on the lab machine, plus the US-01 to US-05 runs in T16. |
+| Acceptance | 11 | Watched runs and inspection on the lab machine, and the US-01 to US-05 runs in T16. |
 | Total | 65 | 8 Must x 3, 11 Should x 3, 3 Could x 1, 5 CON x 1. |
 
-The statistical tests are REQ-01, REQ-05, REQ-06, NFR-01 and NFR-02. All of them use Qwen2.5-7B on a Cincy NLP lab GPU node with a fixed seed saved next to each run, and section 3 gives each one's variables, metric, tolerance and number of trials.
+REQ-01, REQ-05, REQ-06, NFR-01 and NFR-02 are statistical tests. They all use Qwen2.5-7B on a Cincy NLP lab GPU node with a fixed seed saved next to each run, and section 3 gives each one's variables, metric, tolerance and number of trials.
 
 ## 3. Success criteria
 
@@ -160,21 +160,21 @@ Python 3.12 pinned in pyproject.toml, uv with uv.lock, vLLM 0.30.0, PyTorch 2.13
 
 ### Test data
 
-Each run uses a fixed test key file with owner-only permissions, never a real key. NFR-02 and REQ-05 use a Registry seeded with 100,000 runs. The writing tests use a fixed list of 500 prompts saved in the repository. The REQ-05 human test set is 10,000 texts from C4 realnewslike (allenai/c4 at revision 1588ec4), which is already pinned in our sandbox.
+Each run uses a fixed test key file with owner-only permissions, never a real key. NFR-02 and REQ-05 use a Registry seeded with 100,000 runs. The writing tests use a fixed list of 500 prompts saved in the repository. The REQ-05 human test set is 10,000 texts from C4 realnewslike (allenai/c4 at revision 1588ec4), which our sandbox experiments already pin.
 
 ### Network and configuration
 
-The tests need no network (CON-01). The model weights and the C4 texts are on the lab machine before a run starts, so the run itself makes no network call. Each run saves the settings it used next to its output, along with its seed and the OS version.
+The tests need no network (CON-01). We download the model weights and the C4 texts to the lab machine before a run starts, so the run itself makes no network call. Each run saves the settings it used next to its output, along with its seed and the OS version.
 
 ## 6. Pass and fail criteria
 
 ### Per test
 
-Each case ends as pass, fail or blocked. A case passes when its expected result meets the threshold in its requirement, which is the same target as its row in section 3, and fails otherwise. A case is blocked when a component it needs is not built yet or the lab GPU node is not available. We log a blocked case with its reason and rerun it once the cause clears, and a blocked case does not count as passed.
+A case passes when its expected result meets the threshold in its requirement, which is the same target as its row in section 3, and fails otherwise. If a component it needs is not built yet or the lab GPU node is not available, the case is Blocked. We log the reason and rerun it once the cause clears, and until then it does not count as passed.
 
-For the statistical cases we divide the successes by the trials in section 3 and compare that value with the threshold. REQ-01 passes at 445 or more of 500 texts, REQ-05 only at 0 of 10,000 human texts, REQ-06 at 140 or fewer of 500 trials, NFR-01 when the mean writing time is at most 2 percent above plain sampling, and NFR-02 when every text is at most 40 ms per checked token. We report a 95 percent Wilson interval with each rate, but pass or fail uses the measured value. A case with a 100 percent target fails on one miss.
+For the statistical cases we divide the successes by the trials in section 3 and compare that value with the threshold. REQ-01 passes at 445 or more of 500 texts, REQ-05 only at 0 of 10,000 human texts, REQ-06 at 140 or fewer of 500 trials, NFR-01 when the mean writing time is at most 2 percent above plain sampling, and NFR-02 when every text is at most 40 ms per checked token. We report a 95 percent Wilson interval with each rate so the team can see how close it is, and pass or fail still uses the measured value. A case with a 100 percent target fails on a single miss.
 
-TC-141 is reported as a research result and does not block the plan, since REQ-14 is out of scope as a feature.
+Since REQ-14 is out of scope as a feature, TC-141 is reported as a research result and cannot fail the plan.
 
 ### Plan as a whole
 
@@ -182,7 +182,7 @@ The plan passes when every Must case passes, every Should case passes or has an 
 
 ## 7. Test schedule
 
-Within each sprint we run the data integrity cases (NFR-05, REQ-09, NFR-03) and the fail-closed cases (REQ-07, REQ-08) first, because a failure there breaks the core flows.
+Within each sprint we run the data integrity cases (NFR-05, REQ-09, NFR-03) and the fail-closed cases (REQ-07, REQ-08) first, because a bug there breaks both flows.
 
 | Milestone | Test activity | Owner | Checked by | Evidence |
 |---|---|---|---|---|
@@ -202,7 +202,7 @@ Within each sprint we run the data integrity cases (NFR-05, REQ-09, NFR-03) and 
 ### Feature level
 
 - [ ] Its unit tests pass
-- [ ] Its TC cases pass
+- [ ] Its test cases pass
 - [ ] Its code is reviewed by a teammate who is not the owner
 - [ ] Its docs are updated
 - [ ] No Must defect is open against it
