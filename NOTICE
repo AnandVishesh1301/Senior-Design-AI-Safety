@@ -73,6 +73,6 @@ Libraries (main ones; the full list is in THIRD_PARTY_LICENSES.md)
 
 Document tooling and assets
 - Typst 0.15.1 (Apache-2.0) and the cmarker package (MIT) build our PDFs,
-  which embed the Libertinus Serif font (OFL-1.1).
+  which embed the Libertinus Serif font by the Libertinus Project authors (OFL-1.1).
 - Every figure in Design_Diagrams/ is our own work. We use no outside icons
   or images.
