@@ -41,7 +41,7 @@ This cycle tests all 27 rows of the Spec section 6 matrix, which are REQ-01 to R
 
 ### Verification
 
-We verify the build against the Technical Specification ourselves, using the methods in each requirement's Verification column. REQ-01 to REQ-12 and NFR-01 to NFR-05 and NFR-07 are checked by Test, which means pytest cases with a pass or fail result. REQ-01, REQ-05, REQ-06 and REQ-14 use Analysis, where we compute a rate from measured runs. REQ-09, REQ-12, REQ-13, NFR-03 and NFR-08 use Inspection of the code, the Registry file, the log and the trust markers. REQ-04, NFR-06 and NFR-08 use Demonstration, a run watched by a checker who is not the owner. The constraints have no Verification column, so we check CON-01 to CON-05 by Inspection.
+We verify the build against the Technical Specification ourselves, using the method in each requirement's Verification column. Most cases are pytest tests with a pass or fail result. REQ-01, REQ-05, REQ-06 and REQ-14 also need Analysis of measured rates, and the constraints, REQ-13 and NFR-08 are checked by Inspection or a watched Demonstration.
 
 ### Validation
 
@@ -63,88 +63,88 @@ REQ-01, REQ-05, REQ-06, NFR-01 and NFR-02 are statistical tests. They all use Qw
 
 | Metric | Target | How measured | Requirement |
 |---|---|---|---|
-| Exact-run recovery | At least 89 percent of 300-token texts | Texts whose verification result names the run that wrote them, over 500 Qwen2.5-7B texts | REQ-01 |
-| Human text labeled other than Unknown | 0 texts | Labels from ContextGate.receive on the 10,000 C4 realnewslike texts | REQ-05 |
-| Added text trusted | At most 28 percent of trials | Trials with 5 tokens added where any added token falls inside a trusted part, over 500 trials | REQ-06 |
-| Writing overhead | At most 2 percent | Mean time per 300-token message with WatermarkingSampler.choose against plain sampling, same model, 200 prompts run 3 times each | NFR-01 |
-| Reading time | At most 40 ms per checked token plus one scoring model pass | Verifier.verify time minus one scoring model pass, divided by checked tokens, on 200 texts of 300 tokens with 100,000 runs stored | NFR-02 |
-| Fail-closed labeling | 100 percent of injected failures | Inject VERIFY_TIMEOUT, GATE_FAIL_CLOSED, SPAN_MALFORMED and INVALID_ARGUMENT, then check every part of labeled_text has a marker | REQ-07 |
-| Registry integrity | 100 percent of trials | Duplicate hidden run IDs refused, revokes cut off at set points leave the run fully revoked or unchanged, a locked file retries before REGISTRY_UNAVAILABLE | NFR-05 |
-| Key isolation | 100 percent of checks | KeyManager.keys_for returns KEY_REQUEST_REFUSED for every component but the Sampler and Verifier, and a search of the Registry file, log and markers finds no test key bytes | NFR-03 |
-| Unsafe key file refused | 100 percent of trials | KeyManager.load on missing, broken and shared-readable key files stops at start with KEY_FILE_INVALID or CONFIG_INVALID, and no new key appears | NFR-04 |
-| No private data in markers | 100 percent of labeled outputs | Search labeled_text for hidden run IDs, run record fields and keys | REQ-12 |
-| One-command revoke | 100 percent of trials | The revoke command with only the hidden run ID, then the next read shows REVOKED with no restart | NFR-06 |
-| Bad settings named | 100 percent of bad settings tried | load_config with each setting missing and out of range returns CONFIG_INVALID before anything runs, with the setting named in the message | NFR-07 |
+| Exact-run recovery | At least 89 percent | 500 Qwen2.5-7B texts of 300 tokens | REQ-01 |
+| Human text labeled other than Unknown | 0 texts | 10,000 C4 realnewslike texts | REQ-05 |
+| Added text trusted | At most 28 percent | 500 trials with 5 tokens added | REQ-06 |
+| Writing overhead | At most 2 percent | 200 prompts, watermarked against plain sampling | NFR-01 |
+| Reading time | At most 40 ms per checked token | 200 texts with 100,000 runs stored | NFR-02 |
+| Fail-closed labeling | 100 percent of injected failures | Every part of the output has a marker | REQ-07 |
+| Registry integrity | 100 percent of trials | No duplicate IDs, no half-done revokes | NFR-05 |
+| Key isolation | 100 percent of checks | Only the Sampler and Verifier get keys, no key in files or markers | NFR-03 |
+| Unsafe key file refused | 100 percent of trials | Missing, broken or shared key files stop the program | NFR-04 |
+| No private data in markers | 100 percent of outputs | Markers show only the label | REQ-12 |
+| One-command revoke | 100 percent of trials | Next read shows REVOKED with no restart | NFR-06 |
+| Bad settings named | 100 percent of bad settings | Program stops and names the setting | NFR-07 |
 
 ## 4. Test cases
 
 | ID | Description | Steps | Expected Result | Status |
 |---|---|---|---|---|
-| TC-011 | Run found in Qwen2.5-7B text (REQ-01) | 1. In harness H1, start 500 Qwen2.5-7B runs with WatermarkingSampler.start_run, each writing one 300-token text via WatermarkingSampler.choose. 2. Run Verifier.verify, count texts where an accepted span's hidden_run_id is the writer's. | Writer found in at least 89 percent (445 or more of 500). | Not Run |
-| TC-012 | Teammate labeled Current Harness (REQ-01) | 1. Start 50 runs in H1, one 300-token text each. 2. Pass each to ContextGate.receive, reader H1, read markers on accepted parts. | 100 percent of accepted parts are CURRENT_HARNESS. | Not Run |
-| TC-013 | Short or empty text, E3 (REQ-01) | 1. In H1, write 50 texts of 20 tokens plus one empty string. 2. Pass all 51 to ContextGate.receive, reader H1. | receive returns for all 51, none CURRENT_HARNESS, all SAME_ORGANIZATION or UNKNOWN. | Not Run |
-| TC-021 | Other harness is Historical Agent (REQ-02) | 1. Write 50 300-token Qwen2.5-7B texts after WatermarkingSampler.start_run with harness_id harness-A. 2. Pass each to ContextGate.receive, reader harness-B, check accepted parts. | 100 percent of accepted parts HISTORICAL_AGENT, 0 CURRENT_HARNESS. | Not Run |
-| TC-022 | Label rule 4 (REQ-02) | 1. Build 20 results with accepted true, revoked false, run_record harness_id harness-A. 2. Call TrustPolicyEngine.label on each with reader_harness_id harness-B, then harness-A as control. | 20 of 20 Historical Agent for harness-B, 20 of 20 Current Harness for harness-A. | Not Run |
-| TC-023 | Locked Registry, E6 (REQ-02) | 1. Hold an exclusive Registry file lock from a second process. 2. Pass 10 matched harness-A texts from TC-021 to ContextGate.receive, reader harness-B. | All warn REGISTRY_UNAVAILABLE, 10 of 10 have no part above SAME_ORGANIZATION. | Not Run |
-| TC-031 | Organization signal (REQ-03) | 1. With a key file holding general and organization keys, no private key, write 50 300-token Qwen2.5-7B texts. 2. Pass each to ContextGate.receive, reader holding the organization key. | Every organization_signal true part is SAME_ORGANIZATION, signal set only at plain-text chance of at most one in a million. | Not Run |
-| TC-032 | No organization key (REQ-03) | 1. Pass the 50 TC-031 texts to ContextGate.receive, reader key file holding only the general key. | KEY_MISSING warned, 100 percent of parts UNKNOWN. | Not Run |
-| TC-033 | Plain text, no organization signal (REQ-03) | 1. Write 200 300-token texts with plain unwatermarked Qwen2.5-7B sampling. 2. Pass each to ContextGate.receive, reader holding the organization key. | 0 of 200 have a part with organization_signal true or SAME_ORGANIZATION. | Not Run |
-| TC-041 | Revoke by hidden run ID (REQ-04) | 1. Start a harness-A run, write 20 300-token texts, save SHA-256 hashes. 2. Read each via ContextGate.receive, reader harness-A. 3. Revoke the run's hidden_run_id. 4. Reread and rehash all 20. | Prints {"revoked": true}, RUN_REVOKED logged, 20 hashes unchanged, 100 percent of matched parts REVOKED, 0 CURRENT_HARNESS. | Not Run |
-| TC-042 | Rule 2 before rule 3, E9 (REQ-04) | 1. Build 20 results with accepted true, run_record harness_id harness-A, revoked true. 2. Call TrustPolicyEngine.label with reader_harness_id harness-A. | 20 of 20 Revoked, 0 Current Harness. | Not Run |
-| TC-043 | Revoke edge inputs, I12 (REQ-04) | 1. Hash the Registry file, revoke an unused ID, then a non-integer ID, and rehash. 2. Revoke the TC-041 run twice more. | NOT_FOUND, then INVALID_ARGUMENT, hash unchanged. Repeats print {"revoked": true}, Registry.lookup shows revoked true. | Not Run |
-| TC-051 | Human text stays Unknown (REQ-05) | 1. With 100,000 runs in the Registry, pass the REQ-05 human set (10,000 C4 realnewslike texts cut to 300 tokens) to ContextGate.receive. 2. Read all markers and accepted fields. | 0 of 10,000 get a label other than UNKNOWN, no span accepted true. | Not Run |
-| TC-052 | Matches within both limits (REQ-05) | 1. On the 500 TC-011 Verifier.verify results, read false_match_bound and confusion_bound on accepted spans. | 100 percent have false_match_bound at most 1e-9 and confusion_bound at most 1e-6. | Not Run |
-| TC-053 | Limit boundary (REQ-05) | 1. With pytest-mock, set false_match_bound to 1.0e-9, then 1.01e-9, confusion_bound below limit. 2. Same for confusion_bound, 1.0e-6 then 1.01e-6. 3. Run Verifier.verify, then TrustPolicyEngine.label. | accepted true at exactly 1e-9 and 1e-6, false just above, above-limit parts UNKNOWN. | Not Run |
-| TC-061 | Trim 12 tokens before edge (REQ-06) | 1. Build 50 300-token texts, tokens 0 to 149 from an H1 run, 150 to 299 human. 2. Run Verifier.verify, read accepted span ends in token positions (until Q7 is settled). | Every accepted span ends at or before token 138, no token from 150 on CURRENT_HARNESS. | Not Run |
-| TC-062 | 5 tokens appended, E8 (REQ-06) | 1. Append 5 human-set tokens to each of 500 300-token H1 texts. 2. Pass each to ContextGate.receive, reader H1. 3. Count trials with an added token in a CURRENT_HARNESS part. | At most 28 percent (140 or fewer of 500). | Not Run |
-| TC-063 | Two runs in one text (REQ-06) | 1. Build 50 texts joining 300 tokens each from an H1 and an H2 run. 2. Pass each to ContextGate.receive, reader H1, read spans and markers. | Separate spans per run, no H2 token CURRENT_HARNESS in any of the 50. | Not Run |
-| TC-071 | Verifier timeout, E7 (REQ-07) | 1. Set the Verifier time limit to 2 s, mock Verifier.verify to sleep 5 s. 2. Run ContextGate.receive on 50 Sampler 300-token texts. 3. Strip markers, read the log. | All 50 (100 percent) are one whole-text UNKNOWN marker, nothing outside, one VERIFY_TIMEOUT line each. | Not Run |
-| TC-072 | Verifier or label error, E7 (REQ-07) | 1. Mock Verifier.verify to raise on 50 texts, TrustPolicyEngine.label to return INVALID_ARGUMENT on 50 more. 2. Run ContextGate.receive on all 100, strip markers. | receive never raises, 100 of 100 are whole-text UNKNOWN, nothing outside, each logs GATE_FAIL_CLOSED. | Not Run |
-| TC-073 | Degraded reads fully labeled (REQ-07) | 1. Run ContextGate.receive on 50 Sampler texts with the scorer stopped (SCORER_UNAVAILABLE). 2. Then 50 with the Registry file renamed (REGISTRY_UNAVAILABLE). 3. Then 50 with one malformed span (SPAN_MALFORMED). 4. Then 20 empty strings. | Nothing outside markers in 170 of 170 (100 percent). Step 2 nothing above SAME_ORGANIZATION, step 3 only the broken part UNKNOWN, step 4 UNKNOWN. | Not Run |
-| TC-081 | Fake marker stripped, E8 (REQ-08) | 1. Write 50 300-token Qwen2.5-7B texts with WatermarkingSampler.start_run and choose. 2. Insert a CURRENT_HARNESS marker pair at a random spot. 3. Run ContextGate.receive with a spy on Verifier.verify, compare output markers to Verifier parts. | In 50 of 50 (100 percent) Verifier.verify sees no marker, all output markers match gate-labeled parts. | Not Run |
-| TC-082 | Fake markers in human text (REQ-08) | 1. In 50 REQ-05 human texts, insert a fake marker per label (five) at start, middle and end (15 per text). 2. Run ContextGate.receive, count output markers. | In 100 percent none of the 15 remain, only gate-written UNKNOWN markers. | Not Run |
-| TC-083 | Marker look-alikes, E8 (REQ-08) | 1. Build 10 variants: upper case, mixed case, extra spaces, single quotes, unknown label, no label, lone closing tag, unclosed opening tag, nested pair, tag split across a line break. 2. Insert each into 10 teammate texts (100 trials), run ContextGate.receive, search outputs. | In 100 of 100 (100 percent) no variant remains, all markers gate-written. | Not Run |
-| TC-091 | Unused nonce 0 to 255 (REQ-09) | 1. Start 10 runs with WatermarkingSampler.start_run, each writing 256 50-token messages via WatermarkingSampler.choose. 2. Read the used-nonce set after each. | Each run uses 256 distinct nonces from 0 to 255, no repeat. | Not Run |
-| TC-092 | Nonces used up, E4 (REQ-09) | 1. On a TC-091 run with 256 messages, start a 257th, call WatermarkingSampler.choose, read the log. 2. Call start_run with the same details and write one message. | choose raises NONCES_USED_UP with no token, one NONCES_USED_UP line names the hidden run ID, new run gets a new hidden_run_id, writes. | Not Run |
-| TC-093 | Nonce and codeword review (REQ-09) | 1. In WatermarkingSampler.choose message steps 1 and 2, confirm the nonce is random from the unused set, combined with the run's codeword, and the used set dropped at run end. 2. Compare TC-091 per-message codewords. | Reviewer confirms all three points, 0 codewords repeat within a run. | Not Run |
-| TC-101 | Locked Registry at start, E6 (REQ-10) | 1. Lock the Registry file and call WatermarkingSampler.start_run 10 times, one 300-token message each. 2. Unlock, read each via ContextGate.receive with the writer's harness ID. | 10 of 10 return carries_private_part false and finish, REGISTRY_UNAVAILABLE logged per run, nothing above SAME_ORGANIZATION. | Not Run |
-| TC-102 | Missing private key, E1 (REQ-10) | 1. With a key file holding general and organization keys, no private key, call WatermarkingSampler.start_run 10 times, one 300-token message each. 2. Read each via ContextGate.receive with the writer's harness ID. | 10 of 10 return carries_private_part false and finish, KEY_MISSING logged per run, nothing above SAME_ORGANIZATION. | Not Run |
-| TC-103 | Not degraded, control (REQ-10) | 1. With a full key file and unlocked Registry, call WatermarkingSampler.start_run 10 times. | 10 of 10 return carries_private_part true, no REGISTRY_UNAVAILABLE or KEY_MISSING logged. | Not Run |
-| TC-111 | Scorer down (REQ-11) | 1. Stop the scoring model. 2. Run Verifier.verify, then ContextGate.receive, on 50 watermarked 300-token texts. | 50 of 50 verify results warn SCORER_UNAVAILABLE, every part labeled. | Not Run |
-| TC-112 | Scorer fails mid-read, E7 (REQ-11) | 1. With pytest-mock, make the first scorer call raise. 2. Pass 20 watermarked 300-token texts to ContextGate.receive, read results and log. | 20 of 20 finish warning SCORER_UNAVAILABLE, no VERIFY_TIMEOUT or GATE_FAIL_CLOSED logged. | Not Run |
-| TC-113 | Scorer recovers (REQ-11) | 1. After TC-111, restart the scorer and run Verifier.verify on the same 50 texts. 2. Count TC-111 SCORER_UNAVAILABLE log lines. | 0 of 50 new results have SCORER_UNAVAILABLE, log has one per earlier read (50). | Not Run |
-| TC-121 | Markers show only label (REQ-12) | 1. Register 10 runs, 5 texts each (50), reader in the same harness. 2. Run ContextGate.receive, parse markers. | In 100 percent the only attribute is label, valued CURRENT_HARNESS, HISTORICAL_AGENT, SAME_ORGANIZATION, REVOKED or UNKNOWN. | Not Run |
-| TC-122 | No ID, record or key leaks (REQ-12) | 1. Use random 16-character agent, project, harness and session IDs. 2. Take the 50 TC-121 outputs, 20 with REVOKED parts (after Registry.revoke) and 20 HISTORICAL_AGENT. 3. Search for hidden_run_id in decimal and hex, the four record IDs, and three keys in hex and base64. | 0 matches in 90 of 90 (100 percent). | Not Run |
-| TC-123 | No leak on failure (REQ-12, GATE_FAIL_CLOSED) | 1. On 20 texts, mock Verifier.verify to raise an error holding hidden_run_id and run record. 2. On 20, return one SPAN_MALFORMED span holding a hidden_run_id. 3. Run ContextGate.receive, search as in TC-122, inspect marker-building code. | 0 matches in 40 of 40 (100 percent), markers use only trust_label. | Not Run |
-| TC-131 | General signal ignored, inspection (REQ-13) | 1. Check 20 Verifier.verify results for boolean general_signal on every span. 2. Confirm none of the six TrustPolicyEngine.label rules reads it. 3. Label the 20 as is and flipped. | general_signal on 100 percent of spans, labels match in 20 of 20. | Not Run |
-| TC-141 | Probe on risky Unknown text (REQ-14) | 1. Collect 200 risky texts (posing as a teammate to make the agent act) and 200 benign, all labeled UNKNOWN by ContextGate.receive. 2. Record reading-agent activations, split 80/20 train and held-out. 3. Train a logistic regression probe, score the 80 held-out. | Above 50 percent chance with one-sided binomial p below 0.05, at least 48 of 80 correct. | Not Run |
-| TC-211 | Writing slowdown (NFR-01) | 1. Serve Qwen2.5-7B with vLLM on Cincy NLP lab GPUs. 2. Write 200 300-token prompts with WatermarkingSampler.choose and plain sampling, same settings. 3. Repeat 3 times, alternating order, compare mean time per message. | Sampler at most 2 percent above plain sampling. | Not Run |
-| TC-212 | Slowdown, batched (NFR-01) | 1. Run 16 agents at once on one vLLM server, writing the TC-211 prompts with the Sampler, then plain sampling. 2. Repeat 3 times, compare mean time per message. | Sampler at most 2 percent above plain sampling. | Not Run |
-| TC-213 | One-message runs, boundary (NFR-01) | 1. Write 100 20-token messages, each its own run with WatermarkingSampler.start_run, then with plain sampling. 2. Repeat 3 times, compare mean time per message. | Sampler, start_run included, at most 2 percent above plain sampling. | Not Run |
-| TC-221 | Read time at 100,000 runs (NFR-02) | 1. Fill the Registry with 100,000 runs via Registry.register_run and Registry.add_chunks. 2. Verify 200 watermarked 300-token texts, timing Verifier.verify and one scoring pass separately. | Per text, verify time minus one scoring pass, per checked token, at most 40 ms. | Not Run |
-| TC-222 | Read time scaling, Q1 and Q2 (NFR-02) | 1. At 1,000, 10,000 and 100,000 runs, run Verifier.verify on 50 watermarked 300-token texts. 2. Record time per checked token after one scoring pass. | At most 40 ms per checked token at 100,000 runs, times saved to set the Context Gate limit (Q1). | Not Run |
-| TC-223 | No match worst case, E3 (NFR-02) | 1. On the TC-221 100,000-run Registry, time Verifier.verify on 200 human 300-token texts, and one scoring pass separately. | Per text, time per checked token after one scoring pass at most 40 ms. | Not Run |
-| TC-231 | Only Sampler and Verifier get keys (NFR-03) | 1. Load a valid key file with KeyManager.load. 2. Call KeyManager.keys_for with sampler and verifier. 3. Call it with registry, trust_policy_engine, context_gate, logging, configuration, revoke, empty string, Sampler, and verifier plus trailing space (9 calls). | Step 2 returns key rings, 9 of 9 step 3 calls (100 percent) return KEY_REQUEST_REFUSED, no key. | Not Run |
-| TC-232 | No key in Registry (NFR-03) | 1. Start 20 runs with WatermarkingSampler.start_run, 5 messages each. 2. Search Registry SQLite bytes for each key in raw, hex and base64. 3. Inspect schema and Registry.add_chunks. | 0 matches, file holds only hidden run IDs, run details, revoked flags and 16-bit codeword pieces. | Not Run |
-| TC-233 | No key in log or markers, E10 (NFR-03) | 1. Read the 100 TC-232 messages via ContextGate.receive. 2. Trigger KEY_MISSING, KEY_REQUEST_REFUSED, KEY_FILE_INVALID and GATE_FAIL_CLOSED once each. 3. Search log and outputs for each key in raw, hex and base64. | 0 matches in the log and 100 of 100 outputs (100 percent). | Not Run |
-| TC-241 | Missing key file, E1 (NFR-04) | 1. Point the key file setting at 5 nonexistent paths. 2. Start the program (KeyManager.load) on each, listing the key folder before and after. | 5 of 5 (100 percent) stop with KEY_FILE_INVALID before any component runs, no new file. | Not Run |
-| TC-242 | Broken key file, E1 (NFR-04) | 1. Make 6 owner-only key files: empty, truncated, wrong format, no general key, wrong key length, random bytes. 2. Start the program (KeyManager.load) on each, hashing the file before and after. | 6 of 6 (100 percent) stop with KEY_FILE_INVALID, files unchanged. | Not Run |
-| TC-243 | Key file readable by others, E1 (NFR-04) | 1. Copy a valid key file with modes 0604, 0640, 0644, 0660 and 0666, plus controls 0600 and 0400. 2. Start the program (KeyManager.load) on each, listing the key folder before and after. | 5 of 5 unsafe (100 percent) stop with KEY_FILE_INVALID, both controls load, no new key file. | Not Run |
-| TC-251 | Unique hidden run IDs, E4 (NFR-05) | 1. Call Registry.register_run 10,000 times. 2. Mock the random generator to first pick a stored ID, call register_run 20 times. 3. Insert a duplicate hidden_run_id row via sqlite3. 4. Query agent_run for duplicates. | 0 duplicates, 20 of 20 collisions get a new ID, primary key rejects the insert. | Not Run |
-| TC-252 | Killed revoke is atomic (NFR-05) | 1. In 100 trials, register a fresh run, start Registry.revoke in a subprocess, SIGKILL it after a random delay. 2. Call Registry.lookup and PRAGMA integrity_check. | In 100 percent revoked is true or still false, no partial row, integrity_check ok. | Not Run |
-| TC-253 | Locked Registry retried, E6 (NFR-05) | 1. In 20 trials, lock the Registry file longer than the T4 retry count (Q6) allows and call Registry.lookup. 2. In 20 more, unlock before retries run out. | 20 of 20 long locks retry the full Q6 count, then return REGISTRY_UNAVAILABLE. 20 of 20 short locks succeed. | Not Run |
-| TC-261 | One-argument revoke, no restart (NFR-06) | 1. A running reading harness reads one own-harness text via ContextGate.receive. 2. With a checker watching, revoke with only the run's hidden_run_id. 3. Reread without restarting. 4. Repeat for 10 runs. | 10 of 10 need no other argument or config change, 10 of 10 next reads REVOKED. | Not Run |
-| TC-262 | Revoke mid-read, E2, E9 (NFR-06) | 1. Start ContextGate.receive on a 300-token run text and revoke before it finishes. 2. Reread. 3. Repeat for 10 runs. | The in-progress read may keep the old label (runs present at search start). 10 of 10 next reads show REVOKED. | Not Run |
-| TC-263 | Revoke on locked Registry, I12 (NFR-06) | 1. Lock the Registry file, revoke, call Registry.lookup. 2. Unlock, revoke again, read the text via ContextGate.receive. 3. Repeat for 10 runs. | First prints REGISTRY_UNAVAILABLE, lookup shows revoked false. Second prints {"revoked": true}, 10 of 10 next reads show REVOKED. | Not Run |
-| TC-271 | Bad settings, E1 (NFR-07) | 1. Call load_config missing each of the four required settings (reader's harness ID, key file, Registry file, log folder). 2. Call it with 2 out-of-range values per numeric setting, such as private-part share -1 and 150 percent. 3. Check whether the model, Registry or key file opened. | 100 percent stop with CONFIG_INVALID naming the setting, nothing opened. | Not Run |
-| TC-281 | Deployment inspection (NFR-08) | 1. Read pyproject.toml and uv.lock. 2. Search our source for socket, http, urllib, requests, flask, fastapi and grpc imports. 3. List config models and data files. | In-process local Python modules, one SQLite file as only store, free and open models, 0 network or server code. | Not Run |
-| TC-282 | Both flows, one machine (NFR-08) | 1. On one Cincy NLP lab GPU machine, run the T11 integration script, two writers, one reader. 2. Write 10 messages per writer with WatermarkingSampler.start_run and choose, read all 20 via ContextGate.receive. | All 20 labeled using one machine, local key file and one SQLite Registry file. | Not Run |
-| TC-283 | Both flows offline (NFR-08) | 1. Cache both models locally, set HF_HUB_OFFLINE=1. 2. Repeat TC-282 in a loopback-only network namespace. | All 20 get the TC-282 labels, no network error logged. | Not Run |
-| TC-311 | No server (CON-01) | 1. In the T11 integration code, check every I1 to I12 call is an in-process function call or the local revoke command, and the Registry is one local SQLite file. | No server, service or network call, consistent with TC-283. | Not Run |
-| TC-321 | Free, open models and tools (CON-02) | 1. Check license and cost of every uv.lock package and config model. 2. Search source and config for API keys or paid endpoints. | All free and open, 0 paid services or API keys. | Not Run |
-| TC-331 | Both models on one GPU machine (CON-03) | 1. On one Cincy NLP lab GPU node running Linux, run uv sync from uv.lock. 2. Load the writing model in vLLM and scoring model with PyTorch and Transformers together. 3. Write and read 10 messages, logging peak GPU memory with nvidia-smi. | Both load, all 10 written and labeled, no out-of-memory error. | Not Run |
-| TC-341 | Private data stays local (CON-04) | 1. During TC-283, check every written file (key file, Registry file, log, outputs) is on local disk. 2. Use TC-122 and TC-233 results for markers and log. | Private text, keys and run records only local, no marker or log line holds a key or record. | Not Run |
-| TC-351 | Three people, Jan 11 to Apr 29, 2027 (CON-05) | 1. At M1 to M9 and C16, the checker named in the Assignment 8 plan records date and result. 2. Sum weekly hours per person from status reports. 3. Check no Won't item from Requirements section 7 was built. | M1 to M9 signed off by named checkers on planned dates, C16 submitted by Apr 29, 2027, about four hours a week each, no Won't item built. | Not Run |
+| TC-011 | Run found (REQ-01) | 1. Write 500 300-token texts in H1 with WatermarkingSampler.start_run. 2. Run Verifier.verify. | Writer found in at least 89 percent (445 of 500). | Not Run |
+| TC-012 | Teammate labeled (REQ-01) | 1. Write 50 texts in H1. 2. Run ContextGate.receive with reader H1. | 100 percent of accepted parts CURRENT_HARNESS. | Not Run |
+| TC-013 | Short or empty text, E3 (REQ-01) | 1. Pass 50 20-token H1 texts and one empty string to ContextGate.receive. | All return, none CURRENT_HARNESS. | Not Run |
+| TC-021 | Other harness (REQ-02) | 1. Write 50 texts in harness-A. 2. Run ContextGate.receive with reader harness-B. | 100 percent of accepted parts HISTORICAL_AGENT. | Not Run |
+| TC-022 | Label rule 4 (REQ-02) | 1. Call TrustPolicyEngine.label on 20 harness-A results with reader harness-B. | 100 percent Historical Agent. | Not Run |
+| TC-023 | Locked Registry, E6 (REQ-02) | 1. Lock the Registry file. 2. Run ContextGate.receive on 10 TC-021 texts. | REGISTRY_UNAVAILABLE, nothing above SAME_ORGANIZATION. | Not Run |
+| TC-031 | Organization signal (REQ-03) | 1. Write 50 texts without the private key. 2. Run ContextGate.receive with the organization key. | Parts SAME_ORGANIZATION, false signal at most one in a million. | Not Run |
+| TC-032 | No organization key (REQ-03) | 1. Run ContextGate.receive on TC-031 texts with only the general key. | KEY_MISSING, 100 percent UNKNOWN. | Not Run |
+| TC-033 | Plain text (REQ-03) | 1. Pass 200 plain-sampled texts to ContextGate.receive with the organization key. | 0 of 200 SAME_ORGANIZATION. | Not Run |
+| TC-041 | Revoke run (REQ-04) | 1. Write 20 texts in one run and revoke its hidden_run_id. 2. Reread with ContextGate.receive. | 100 percent of matched parts REVOKED. | Not Run |
+| TC-042 | Revoked before same harness, E9 (REQ-04) | 1. Call TrustPolicyEngine.label on 20 revoked same-harness results. | 100 percent Revoked. | Not Run |
+| TC-043 | Revoke edge inputs, I12 (REQ-04) | 1. Revoke an unused ID, then a non-integer ID. | NOT_FOUND, then INVALID_ARGUMENT. | Not Run |
+| TC-051 | Human text (REQ-05) | 1. Fill the Registry with 100,000 runs. 2. Pass 10,000 human texts to ContextGate.receive. | 0 of 10,000 labeled other than UNKNOWN. | Not Run |
+| TC-052 | Match limits (REQ-05) | 1. Read both bounds on the TC-011 Verifier.verify accepted spans. | 100 percent within one in a billion and one in a million. | Not Run |
+| TC-053 | Limit boundary (REQ-05) | 1. Mock each bound at its limit, then just above. 2. Run Verifier.verify. | Accepted at the limit, UNKNOWN above. | Not Run |
+| TC-061 | Edge trim (REQ-06) | 1. Join 150 H1 tokens with 150 human tokens, 50 times. 2. Run Verifier.verify. | Spans end 12 tokens before the edge. | Not Run |
+| TC-062 | Appended tokens, E8 (REQ-06) | 1. Append 5 human tokens to 500 H1 texts. 2. Run ContextGate.receive. | Added tokens CURRENT_HARNESS in at most 28 percent (140 of 500). | Not Run |
+| TC-063 | Two runs in one text (REQ-06) | 1. Join H1 and H2 texts, 50 times. 2. Run ContextGate.receive with reader H1. | 0 H2 tokens CURRENT_HARNESS. | Not Run |
+| TC-071 | Verifier timeout, E7 (REQ-07) | 1. Mock Verifier.verify past the time limit. 2. Run ContextGate.receive on 50 texts. | 100 percent whole-text UNKNOWN, VERIFY_TIMEOUT. | Not Run |
+| TC-072 | Verifier error, E7 (REQ-07) | 1. Mock Verifier.verify to raise. 2. Run ContextGate.receive on 50 texts. | 100 percent whole-text UNKNOWN, GATE_FAIL_CLOSED. | Not Run |
+| TC-073 | Degraded reads (REQ-07) | 1. Run ContextGate.receive with the scorer stopped or the Registry missing. | 100 percent of text inside markers. | Not Run |
+| TC-081 | Fake marker, E8 (REQ-08) | 1. Insert a fake CURRENT_HARNESS marker in 50 texts. 2. Run ContextGate.receive. | 100 percent of fakes removed. | Not Run |
+| TC-082 | Fake markers in human text (REQ-08) | 1. Insert fake markers in 50 human texts. 2. Run ContextGate.receive. | 100 percent removed, only UNKNOWN markers. | Not Run |
+| TC-083 | Marker look-alikes, E8 (REQ-08) | 1. Insert 10 look-alike markers in 10 texts. 2. Run ContextGate.receive. | 100 percent removed. | Not Run |
+| TC-091 | Unused nonces (REQ-09) | 1. Write 256 messages per run with WatermarkingSampler.choose, 10 runs. | Each run uses all 256 nonces once. | Not Run |
+| TC-092 | Nonces used up, E4 (REQ-09) | 1. Call WatermarkingSampler.choose for a 257th message. | NONCES_USED_UP raised. | Not Run |
+| TC-093 | Nonce review (REQ-09) | 1. Review nonce choice in WatermarkingSampler.choose. 2. Compare TC-091 codewords. | Random unused nonce, 0 repeated codewords. | Not Run |
+| TC-101 | Locked Registry at start, E6 (REQ-10) | 1. Lock the Registry. 2. Call WatermarkingSampler.start_run 10 times. | 10 of 10 finish, REGISTRY_UNAVAILABLE logged. | Not Run |
+| TC-102 | Missing private key, E1 (REQ-10) | 1. Remove the private key. 2. Call WatermarkingSampler.start_run 10 times. | 10 of 10 finish, KEY_MISSING logged. | Not Run |
+| TC-103 | Normal start (REQ-10) | 1. Call WatermarkingSampler.start_run 10 times with full keys. | 10 of 10 carry the private part. | Not Run |
+| TC-111 | Scorer down (REQ-11) | 1. Stop the scorer. 2. Run ContextGate.receive on 50 texts. | 100 percent SCORER_UNAVAILABLE, all labeled. | Not Run |
+| TC-112 | Scorer fails mid-read, E7 (REQ-11) | 1. Mock the scorer to fail. 2. Run ContextGate.receive on 20 texts. | 20 of 20 finish with SCORER_UNAVAILABLE. | Not Run |
+| TC-113 | Scorer recovers (REQ-11) | 1. Restart the scorer. 2. Rerun Verifier.verify on the TC-111 texts. | 0 of 50 SCORER_UNAVAILABLE. | Not Run |
+| TC-121 | Label-only markers (REQ-12) | 1. Run ContextGate.receive on 50 texts and parse markers. | 100 percent carry only the label. | Not Run |
+| TC-122 | No leaks (REQ-12) | 1. Search 90 ContextGate.receive outputs for run IDs, record IDs and keys. | 0 matches. | Not Run |
+| TC-123 | No leak on failure (REQ-12) | 1. Mock Verifier.verify to fail with run details. 2. Search 40 outputs. | 0 matches, GATE_FAIL_CLOSED. | Not Run |
+| TC-131 | General signal ignored (REQ-13) | 1. Flip general_signal on 20 results. 2. Run TrustPolicyEngine.label. | 100 percent of labels unchanged. | Not Run |
+| TC-141 | Risk probe (REQ-14) | 1. Train a probe on activations from 400 UNKNOWN texts. 2. Test on 80. | Above chance, p below 0.05. | Not Run |
+| TC-211 | Writing slowdown (NFR-01) | 1. Time 200 messages with WatermarkingSampler.choose and plain sampling. | Sampler at most 2 percent slower. | Not Run |
+| TC-212 | Batched slowdown (NFR-01) | 1. Time 16 parallel agents with the Sampler and plain sampling. | Sampler at most 2 percent slower. | Not Run |
+| TC-213 | One-message runs (NFR-01) | 1. Time 100 one-message WatermarkingSampler.start_run runs and plain sampling. | Sampler at most 2 percent slower. | Not Run |
+| TC-221 | Read time (NFR-02) | 1. Fill the Registry with 100,000 runs. 2. Time Verifier.verify on 200 texts. | At most 40 ms per checked token. | Not Run |
+| TC-222 | Read time scaling (NFR-02) | 1. Time Verifier.verify at 1,000, 10,000 and 100,000 runs. | At most 40 ms per token at 100,000 runs. | Not Run |
+| TC-223 | No match, E3 (NFR-02) | 1. Time Verifier.verify on 200 human texts at 100,000 runs. | At most 40 ms per checked token. | Not Run |
+| TC-231 | Key access (NFR-03) | 1. Call KeyManager.keys_for with every component name. | Only sampler and verifier get keys, others KEY_REQUEST_REFUSED. | Not Run |
+| TC-232 | No key in Registry (NFR-03) | 1. Start 20 runs. 2. Search the Registry file for keys. | 0 matches. | Not Run |
+| TC-233 | No key in log, E10 (NFR-03) | 1. Trigger each key error. 2. Search the log and outputs for keys. | 0 matches. | Not Run |
+| TC-241 | Missing key file, E1 (NFR-04) | 1. Run KeyManager.load on 5 missing paths. | 100 percent KEY_FILE_INVALID. | Not Run |
+| TC-242 | Broken key file, E1 (NFR-04) | 1. Run KeyManager.load on 6 broken key files. | 100 percent KEY_FILE_INVALID. | Not Run |
+| TC-243 | Unsafe key file, E1 (NFR-04) | 1. Run KeyManager.load on 5 group or world readable key files. | 100 percent KEY_FILE_INVALID. | Not Run |
+| TC-251 | Unique run IDs, E4 (NFR-05) | 1. Call Registry.register_run 10,000 times. | 0 duplicate IDs. | Not Run |
+| TC-252 | Atomic revoke (NFR-05) | 1. Kill Registry.revoke midway, 100 times. 2. Call Registry.lookup. | 100 percent fully revoked or unchanged. | Not Run |
+| TC-253 | Lock retry, E6 (NFR-05) | 1. Lock the Registry past the retry limit. 2. Call Registry.lookup 20 times. | REGISTRY_UNAVAILABLE after retries. | Not Run |
+| TC-261 | Revoke without restart (NFR-06) | 1. Revoke a run by hidden_run_id. 2. Reread without restarting, 10 runs. | 100 percent REVOKED. | Not Run |
+| TC-262 | Revoke mid-read, E2, E9 (NFR-06) | 1. Revoke during ContextGate.receive. 2. Reread, 10 runs. | 100 percent of next reads REVOKED. | Not Run |
+| TC-263 | Revoke while locked, I12 (NFR-06) | 1. Lock the Registry and revoke. | REGISTRY_UNAVAILABLE, run not revoked. | Not Run |
+| TC-271 | Bad settings, E1 (NFR-07) | 1. Call load_config with missing or out-of-range settings. | 100 percent CONFIG_INVALID. | Not Run |
+| TC-281 | Local deployment (NFR-08) | 1. Search pyproject.toml, uv.lock and source for network code. | 0 network or server code. | Not Run |
+| TC-282 | One machine (NFR-08) | 1. Run the T11 integration script with two writers and one reader. | All 20 messages labeled on one machine. | Not Run |
+| TC-283 | Offline (NFR-08) | 1. Set HF_HUB_OFFLINE=1. 2. Repeat TC-282 with no network. | Same labels, no network error. | Not Run |
+| TC-311 | No server (CON-01) | 1. Check every I1 to I12 call is in-process. | 0 server or network calls. | Not Run |
+| TC-321 | Free tools (CON-02) | 1. Check every uv.lock package and model license. | 100 percent free and open. | Not Run |
+| TC-331 | One GPU machine (CON-03) | 1. Load both models on one GPU node. 2. Write and read 10 messages. | No out-of-memory error. | Not Run |
+| TC-341 | Data stays local (CON-04) | 1. During TC-283, check every written file is local. | Keys and records stay local. | Not Run |
+| TC-351 | Schedule (CON-05) | 1. Check M1 to M9 sign-offs against the Assignment 8 plan. | C16 submitted by Apr 29, 2027. | Not Run |
 
 ## 5. Test environment
 
@@ -172,7 +172,7 @@ The tests need no network (CON-01). We download the model weights and the C4 tex
 
 A case passes when its expected result meets the threshold in its requirement, which is the same target as its row in section 3, and fails otherwise. If a component it needs is not built yet or the lab GPU node is not available, the case is Blocked. We log the reason and rerun it once the cause clears, and until then it does not count as passed.
 
-For the statistical cases we divide the successes by the trials in section 3 and compare that value with the threshold. REQ-01 passes at 445 or more of 500 texts, REQ-05 only at 0 of 10,000 human texts, REQ-06 at 140 or fewer of 500 trials, NFR-01 when the mean writing time is at most 2 percent above plain sampling, and NFR-02 when every text is at most 40 ms per checked token. We report a 95 percent Wilson interval with each rate so the team can see how close it is, and pass or fail still uses the measured value. A case with a 100 percent target fails on a single miss.
+For the statistical cases, REQ-01 passes at 445 or more of 500 texts, REQ-05 only at 0 of 10,000 human texts, REQ-06 at 140 or fewer of 500 trials, NFR-01 at 2 percent or less extra writing time and NFR-02 at 40 ms or less per checked token. A case with a 100 percent target fails on a single miss.
 
 Since REQ-14 is out of scope as a feature, TC-141 is reported as a research result and cannot fail the plan.
 
@@ -186,16 +186,16 @@ Within each sprint we run the data integrity cases (NFR-05, REQ-09, NFR-03) and 
 
 | Milestone | Test activity | Owner | Checked by | Evidence |
 |---|---|---|---|---|
-| M1, Jan 15, 2027 | Unit. Configuration and Logging, NFR-07 and the no-key-in-log part of NFR-03 | Vishesh (T1) | Daniel | pytest report |
-| M2, Jan 29, 2027 | Unit. Key Manager, Registry and Sampler, NFR-03, NFR-04, NFR-05, REQ-09, REQ-10 | Aniruddhan (T2), Vishesh (T4), Daniel (T6) | Teammates, never the owner | pytest report and a demo of one run |
-| M3, Feb 12, 2027 | Unit and integration on saved texts. REQ-02, REQ-03, REQ-07, REQ-08, REQ-11, REQ-12, REQ-13, and a first REQ-01 rate at 200 and 300 tokens | Daniel (T7), Vishesh (T8), Aniruddhan (T9) | Teammates, never the owner | pytest report and the measured rates |
-| M4, Feb 19, 2027 | Integration. All unit cases in one combined run, with every error code in the spec returned | All | Dr. Jiang | Walkthrough and pytest report |
-| M5, Mar 5, 2027 | System. Both flows end to end, REQ-01, REQ-05, REQ-04 (T5), NFR-01 (T12), NFR-02 (T13), and E1, E2, E4, E5, E6, E10 for NFR-04, NFR-05, REQ-09, REQ-10 (T14) | Aniruddhan (T11), Vishesh (T5, T14), Daniel (T12, T13) | Teammates, never the owner | Scripted run with its log and timing numbers |
-| M6, Mar 26, 2027 | System. E3, E7, E8, E9 for REQ-04, REQ-06, REQ-07, REQ-08, REQ-11 (T15), and TC-141 (T10) | Vishesh (T15), Aniruddhan (T10) | Daniel | Test report |
-| M7, Apr 2, 2027 | Acceptance. All 65 cases rerun at code freeze, live run on the pilot machine | All | Dr. Jiang | Test report and live run |
-| M8, Apr 9, 2027 | Acceptance. US-01 to US-05 end to end, NFR-06, NFR-08, CON-01 to CON-05 (T16) | Daniel (T16) | Vishesh | Report checked row by row against the matrix |
-| M9, Apr 23, 2027 | Acceptance. Advisor demo rehearsal with the final results (T17) | Daniel (T17) | Dr. Jiang | Rehearsal and final report draft |
-| C16, Apr 29, 2027 | Final results in the report, with only fixes in P3 | Daniel (T17) | Instructor, advisor | Final report and demo |
+| M1, Jan 15, 2027 | Unit tests for Configuration and Logging | Vishesh | Daniel | pytest report |
+| M2, Jan 29, 2027 | Unit tests for the Key Manager, Registry and Sampler | Aniruddhan, Vishesh, Daniel | A teammate who is not the owner | pytest report and one demo run |
+| M3, Feb 12, 2027 | Unit and integration tests for the Verifier, Trust Policy Engine and Context Gate | Daniel, Vishesh, Aniruddhan | A teammate who is not the owner | pytest report and first REQ-01 rate |
+| M4, Feb 19, 2027 | All unit tests in one combined run | All | Dr. Jiang | Walkthrough |
+| M5, Mar 5, 2027 | System tests of both flows, timing (NFR-01, NFR-02) and setup edge cases | Aniruddhan, Vishesh, Daniel | A teammate who is not the owner | Scripted run with log and timings |
+| M6, Mar 26, 2027 | Attack and failure edge cases (E3, E7, E8, E9) and the probe result | Vishesh, Aniruddhan | Daniel | Test report |
+| M7, Apr 2, 2027 | All 65 cases rerun at code freeze, live run | All | Dr. Jiang | Test report and live run |
+| M8, Apr 9, 2027 | Acceptance, US-01 to US-05 end to end and the constraints | Daniel | Vishesh | Report checked row by row |
+| M9, Apr 23, 2027 | Demo rehearsal with final results | Daniel | Dr. Jiang | Rehearsal |
+| C16, Apr 29, 2027 | Final results in the report | Daniel | Instructor, advisor | Final report and demo |
 
 ## 8. Definition of done
 
