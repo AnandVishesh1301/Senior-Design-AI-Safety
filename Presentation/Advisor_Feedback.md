@@ -12,7 +12,7 @@ Advisor: Dr. Tianyu Jiang
 | Duration | [from Vishesh] |
 | Attendees | Dr. Tianyu Jiang, Vishesh Anand |
 | Format | [in person or Zoom] |
-| Deck version reviewed | Draft 1, commit e8a6aca, Presentation/Fall_Design_Presentation_Draft.pptx |
+| Deck version reviewed | Draft 1, commit 1acd175, Presentation/Fall_Design_Presentation_Draft.pptx |
 
 ## 2. Feedback log
 
