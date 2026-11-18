@@ -34,5 +34,5 @@ Advisor: Dr. Tianyu Jiang
 |---|---|---|
 | Test recording in Zoom to check audio and length | Aniruddhan | Nov 22, 2026 |
 | Final deck, video, and links posted to the team spreadsheet | Aniruddhan | Week 13 |
-| Expo demo steps on slide 10 confirmed | Daniel | Week 13 |
-| Watermark compared with signing and logging (slide 8) | Aniruddhan | Dec 2, 2026 |
+| Expo demo steps on slide 11 confirmed | Daniel | Week 13 |
+| Watermark compared with signing and logging (slide 9) | Aniruddhan | Dec 2, 2026 |
