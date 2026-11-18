@@ -23,3 +23,4 @@ Outputs never go in the repo — see `docs/DATA_LAYOUT.md`.
 - [Requirements_Document.md](Requirements_Document.md), Assignment 9 requirements document
 - [Technical_Specification.md](Technical_Specification.md), Assignment 9 technical specification
 - [Presentation/](Presentation/), Assignment 12 presentation draft (PPTX and PDF) and advisor feedback
+- [Presentation/Team_AI_Safety_Presentation_Final.pptx](Presentation/Team_AI_Safety_Presentation_Final.pptx) and [Presentation/Run_Sheet.md](Presentation/Run_Sheet.md), Assignment 13 final deck and run sheet
