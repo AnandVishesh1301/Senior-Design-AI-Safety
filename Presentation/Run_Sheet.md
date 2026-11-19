@@ -55,5 +55,5 @@ We log every full-group timed rehearsal here. Per-section time is each speaker's
 
 | Date | Attendees | Total time | Aniruddhan (slides 1 to 3, 10) | Vishesh (slides 4, 7, 9, 11) | Daniel (slides 5, 6, 8) | What we changed |
 |---|---|---|---|---|---|---|
-| | | | | | | |
-| | | | | | | |
+| Nov 18, 2026 | Daniel, Vishesh, Aniruddhan | 13:00 | not timed | not timed | not timed | First full run, which went 3 minutes over the limit. |
+| Nov 18, 2026 | Daniel, Vishesh, Aniruddhan | 10:00 | 3:00 | 3:00 | 4:00 | We cut down what we said on each slide and used the planned hand-off lines. |
