@@ -159,7 +159,7 @@ This matrix is rebuilt from [Technical Specification section 6](Technical_Specif
 | CON-04 | Private data stays on the machine | None, inherited | Provenance layer (D0), Context Gate marker shows only the label (D2) | TC-341 |
 | CON-05 | Three people, Jan 11 to Apr 29, 2027, about four hours a week each | None, inherited | Assignment 8 plan, Tables 1 and 2 | TC-351 |
 
-We checked the matrix in both directions with a script on Dec 2. Every one of the 27 IDs names a design element and at least one test case, every test case in Test Plan section 4 names exactly one REQ, NFR or CON ID, and the Spec matrix and the Test Plan hold the same 65 test cases mapped to the same IDs, so there is no orphan in either direction at the level of IDs. Going from the design back to the requirements, D2's own reverse check found that every design element traces to a requirement except two. The general signal check changes no label, so D2 keeps it only for auditing, and REQ-13 now covers it. register_run can take a chosen ID, which D2 keeps only for tests. At the level of single clauses the check is less clean, and we left these gaps for the team to fix in CS 5002. No test case covers REQ-07's single broken part (SPAN_MALFORMED, E5), and no test case cites E5. The REQ-07 row in the Spec matrix also does not list Trust Policy Engine rule 1 or E5, which handle that broken part. Some test cases also cite a D2 edge case or interface that their requirement's matrix row does not list. These are E3 in TC-013 (REQ-01) and TC-223 (NFR-02), E6 in TC-023 (REQ-02), I12 in TC-043 (REQ-04) and TC-263 (NFR-06), E1 in TC-102 (REQ-10), E10 in TC-233 (NFR-03), and E2 and E9 in TC-262 (NFR-06). TC-241 to TC-243 do not check NFR-04's "never make up a key". TC-131 checks that the general signal never changes a label but not that it is reported. The Requirements Document verifies REQ-13 by Inspection and NFR-06 by Demonstration, while their test cases are automated tests. TC-023, a locked Registry case, may belong under NFR-05 rather than REQ-02. The Requirements 1.0 change log says NFR-07 and REQ-08 to REQ-14 are new but does not say where NFR-04 to NFR-06 came from. [ASK: were NFR-04 to NFR-06 new in Requirements 1.0 like NFR-07, so the change log can say so?]
+We checked the matrix in both directions with a script on Dec 2. Every one of the 27 IDs names a design element and at least one test case, every test case in Test Plan section 4 names exactly one REQ, NFR or CON ID, and the Spec matrix and the Test Plan hold the same 65 test cases mapped to the same IDs, so there is no orphan in either direction at the level of IDs. Going from the design back to the requirements, D2's own reverse check found that every design element traces to a requirement except two. The general signal check changes no label, so D2 keeps it only for auditing, and REQ-13 now covers it. register_run can take a chosen ID, which D2 keeps only for tests. At the level of single clauses the check is less clean, and we left these gaps for the team to fix in CS 5002. No test case covers REQ-07's single broken part (SPAN_MALFORMED, E5), and no test case cites E5. The REQ-07 row in the Spec matrix also does not list Trust Policy Engine rule 1 or E5, which handle that broken part. Some test cases also cite a D2 edge case or interface that their requirement's matrix row does not list. These are E3 in TC-013 (REQ-01) and TC-223 (NFR-02), E6 in TC-023 (REQ-02), I12 in TC-043 (REQ-04) and TC-263 (NFR-06), E1 in TC-102 (REQ-10), E10 in TC-233 (NFR-03), and E2 and E9 in TC-262 (NFR-06). TC-241 to TC-243 do not check NFR-04's "never make up a key". TC-131 checks that the general signal never changes a label but not that it is reported. The Requirements Document verifies REQ-13 by Inspection and NFR-06 by Demonstration, while their test cases are automated tests. TC-023, a locked Registry case, may belong under NFR-05 rather than REQ-02. The Requirements 1.0 change log says NFR-07 and REQ-08 to REQ-14 are new but does not say where NFR-04 to NFR-06 came from.
 
 ## 4. Project Tasks and Timeline
 
@@ -252,9 +252,9 @@ Aniruddhan has about 3 hours more than the others because he owns T10 and T11. T
 
 ### Readiness for CS 5002
 
-Requirements Q10 asks whether the watermark does better than simpler options such as signing each message or keeping a log of what our agents wrote. Dr. Jiang raised it with Vishesh on Oct 21, 2026, Aniruddhan owns it, and it is open item F1 in [Advisor_Feedback.md](Presentation/Advisor_Feedback.md), which was expected to close today, Dec 2. On Dec 2 we found no write-up of the comparison in the repository. [ASK: confirm the team agrees Q10 is the least certain design element, and the reason for ranking it above RK1 and RK3. Candidate text: "We think Q10 is the least certain part of the design. We rank it above the 53 percent exact-run recovery at 200 tokens (RK1) and the 28 percent added-text trust (Q5, RK3), because those two are measured in D2 and already have tasks and risks in the plan (T7 and RK1, T15 and RK3), while Q10 decides whether the watermark is needed at all and is not measured yet."] The roadblock review in our Oct 22 prototype snapshot (commit b8c2eff on [aniruddh/ppw-harness](https://github.com/AnandVishesh1301/Senior-Design-AI-Safety/tree/aniruddh/ppw-harness)) also found that nothing so far shows the watermark beating a sender allowlist, signatures or an owner-side log.
+Requirements Q10 asks whether the watermark does better than simpler options such as signing each message or keeping a log of what our agents wrote. Dr. Jiang raised it with Vishesh on Oct 21, 2026, Aniruddhan owns it, and it is open item F1 in [Advisor_Feedback.md](Presentation/Advisor_Feedback.md), which was expected to close today, Dec 2. On Dec 2 we found no write-up of the comparison in the repository. We think Q10 is the least certain part of the design. We rank it above the 53 percent exact-run recovery at 200 tokens (RK1) and the 28 percent added-text trust (Q5, RK3), because those two are measured in D2 and already have tasks and risks in the plan (T7 and RK1, T15 and RK3), while Q10 decides whether the watermark is needed at all and is not measured yet. The roadblock review in our Oct 22 prototype snapshot (commit b8c2eff on [aniruddh/ppw-harness](https://github.com/AnandVishesh1301/Senior-Design-AI-Safety/tree/aniruddh/ppw-harness)) also found that nothing so far shows the watermark beating a sender allowlist, signatures or an owner-side log.
 
-The plan to resolve it uses the metadata-loss benchmark in that snapshot (scripts/hop_bench.py). It strips the sender from watermarked and plain texts, passes them through hops such as excerpts, word edits and paraphrase, and compares the watermark with a MAC over each message, a MAC over each sentence and a keyed log of word 8-grams. So far it has had only a smoke run with 8 texts on Qwen2.5-0.5B, which its log says is far too few to conclude anything. Aniruddhan runs it at full size on Qwen2.5-7B and reads it by the rule the log wrote down on Oct 22 before any real run. The watermark counts as better only on a hop where it attributes the text to the right run and both the sentence MAC and the n-gram log do not, with intervals that do not overlap. If there is no such hop, we narrow the claim to storage and to the false-match guarantee and report it that way. Then we go over the result and the watermarking implementation with Dr. Jiang to close F1, and record the outcome in Q10 and the Requirements change log. The date for this is [ASK: the new date for the Q10 comparison and the F1 meeting with Dr. Jiang, and whether any of it has already been done].
+The plan to resolve it uses the metadata-loss benchmark in that snapshot (scripts/hop_bench.py). It strips the sender from watermarked and plain texts, passes them through hops such as excerpts, word edits and paraphrase, and compares the watermark with a MAC over each message, a MAC over each sentence and a keyed log of word 8-grams. So far it has had only a smoke run with 8 texts on Qwen2.5-0.5B, which its log says is far too few to conclude anything. Aniruddhan runs it at full size on Qwen2.5-7B and reads it by the rule the log wrote down on Oct 22 before any real run. The watermark counts as better only on a hop where it attributes the text to the right run and both the sentence MAC and the n-gram log do not, with intervals that do not overlap. If there is no such hop, we narrow the claim to storage and to the false-match guarantee and report it that way. Then we go over the result and the watermarking implementation with Dr. Jiang to close F1, and record the outcome in Q10 and the Requirements change log. It does not have a new date yet.
 
 The other open questions the build depends on have owners and dates in [Requirements section 9](Requirements_Document.md#9-assumptions-and-open-questions).
 
@@ -266,18 +266,18 @@ The other open questions the build depends on have owners and dates in [Requirem
 | Q5 | How to get added-text trust below 28 percent | Daniel | Apr 2, 2027 (P2, RK3) |
 | Q6 | How many times the Registry retries a locked file | Vishesh | Jan 29, 2027 (T4) |
 | Q7 | Part positions in tokens (D1) or characters (D2) | Aniruddhan | Feb 12, 2027 (T9) |
-| Q10 | Watermark against signing and logging | Aniruddhan | [ASK] |
-| Q11 | Whether the Context Gate was removed from the design or only from slide 5 | Aniruddhan | [ASK] |
-| Q12 | Which version of CON-02 is true, given the essay's personal API credits | Aniruddhan | [ASK] |
-| Q13 | Whether the essay's Legal and Social constraints become CON IDs | Aniruddhan | [ASK] |
-| Q14 | Whether slide 6's authority attribute is part of the design | Aniruddhan | [ASK] |
-| Q15 | Whether D0's 11 percent writing overhead was measured | Aniruddhan | [ASK] |
-| Q16 | Whether the Nov 11 walkthrough with Dr. Jiang happened and what it changed | Aniruddhan | [ASK] |
-| Q17 | Where the Week 7 peer review notes are | Aniruddhan | [ASK] |
-| Q18 | Which of C8 to C13 we submitted and when | Aniruddhan | [ASK] |
-| Q19 | Whether AC-01.3 belongs to US-03, as REQ-12 cites it, or to US-05, as D2 and User_Stories.md have it | Aniruddhan | [ASK] |
+| Q10 | Watermark against signing and logging | Aniruddhan | |
+| Q11 | Whether the Context Gate was removed from the design or only from slide 5 | Aniruddhan | |
+| Q12 | Which version of CON-02 is true, given the essay's personal API credits | Aniruddhan | |
+| Q13 | Whether the essay's Legal and Social constraints become CON IDs | Aniruddhan | |
+| Q14 | Whether slide 6's authority attribute is part of the design | Aniruddhan | |
+| Q15 | Whether D0's 11 percent writing overhead was measured | Aniruddhan | |
+| Q16 | Whether the Nov 11 walkthrough with Dr. Jiang happened and what it changed | Aniruddhan | |
+| Q17 | Where the Week 7 peer review notes are | Aniruddhan | |
+| Q18 | Which of C8 to C13 we submitted and when | Aniruddhan | |
+| Q19 | Whether AC-01.3 belongs to US-03, as REQ-12 cites it, or to US-05, as D2 and User_Stories.md have it | Aniruddhan | |
 
-Q11 bears on the build because T9 builds the Context Gate from Feb 1, and REQ-07, REQ-08 and REQ-12 depend on it. [ASK: confirm whether Q11 matters most for the build after Q10. Candidate text: "After Q10, Q11 matters most for the build."]
+Q11 bears on the build because T9 builds the Context Gate from Feb 1, and REQ-07, REQ-08 and REQ-12 depend on it. After Q10, Q11 matters most for the build.
 
 ## 5. ABET Concerns Essay
 
@@ -299,11 +299,11 @@ The course policy says generative AI tools may be used for drafting and code ass
 
 The statement says we made every design decision ourselves. The work log in the Oct 22 prototype snapshot records one place where that is not exact. For four details D1 left open, Aniruddhan told the agent to pick whatever was best, and it picked a 32-bit hidden run ID, codeword pieces computed by the Key Manager and only stored by the Provenance Registry, an 8-bit nonce per message, and it kept D1's reading of a session as one stretch of work inside a harness. We then kept these in the Technical Specification. The same log records that on Oct 21 Aniruddhan started an AI workflow to draft Assignment 7 (D2) on a local branch.
 
-We also used Claude Code to assemble this report on Dec 2, 2026. It read our course documents, the git history and the dates of our files, brought the requirement IDs, component names and test case IDs into agreement across the Requirements Document, D2, the Technical Specification and the Test Plan, and drafted this README from them. Where a fact was missing it left an [ASK] placeholder for us to fill in rather than writing one.
+We also used Claude Code to assemble this report on Dec 2, 2026. It read our course documents, the git history and the dates of our files, brought the requirement IDs, component names and test case IDs into agreement across the Requirements Document, D2, the Technical Specification and the Test Plan, and drafted this README from them. Where a fact was missing it did not write one, and we left out what we could not confirm.
 
 ## 6. PPT Slideshow
 
-The final deck is [Team_AI_Safety_Presentation_Final.pptx](Presentation/Team_AI_Safety_Presentation_Final.pptx) ([PDF](Presentation/Team_AI_Safety_Presentation_Final.pdf)), our Assignment 13 presentation. The Assignment 12 draft is [Fall_Design_Presentation_Draft.pptx](Presentation/Fall_Design_Presentation_Draft.pptx) ([PDF](Presentation/Fall_Design_Presentation_Draft.pdf)), and Dr. Jiang's review of it and our changes are in [Advisor_Feedback.md](Presentation/Advisor_Feedback.md) ([PDF](Presentation/Advisor_Feedback.pdf)). The speakers, hand-off lines, anticipated questions and rehearsal log are in [Run_Sheet.md](Presentation/Run_Sheet.md). The recorded video is at [ASK: recorded video URL].
+The final deck is [Team_AI_Safety_Presentation_Final.pptx](Presentation/Team_AI_Safety_Presentation_Final.pptx) ([PDF](Presentation/Team_AI_Safety_Presentation_Final.pdf)), our Assignment 13 presentation. The Assignment 12 draft is [Fall_Design_Presentation_Draft.pptx](Presentation/Fall_Design_Presentation_Draft.pptx) ([PDF](Presentation/Fall_Design_Presentation_Draft.pdf)), and Dr. Jiang's review of it and our changes are in [Advisor_Feedback.md](Presentation/Advisor_Feedback.md) ([PDF](Presentation/Advisor_Feedback.pdf)). The speakers, hand-off lines, anticipated questions and rehearsal log are in [Run_Sheet.md](Presentation/Run_Sheet.md).
 
 Daniel presented slides 1 to 4 (title, team and advisor, abstract, user stories), Aniruddhan presented slides 5 to 7 (the D0 system design, an example with a poisoned SOUL.md file, and the major constraints), and Vishesh presented slides 8 to 11 (progress, what we expect by the end of term, division of work, and the demo we expect at Expo). We rehearsed twice on Nov 18, 2026. The first full run took 13:00, 3 minutes over the limit, so we cut down what we said on each slide, and the second run was the recorded video at 10:24, with Daniel at 4:14, Aniruddhan at 3:39 and Vishesh at 2:31. We recorded with OBS, and the link is on SharePoint.
 
@@ -313,9 +313,9 @@ Dr. Jiang reviewed draft 1 by email on Nov 18 and replied "Presentation looks fi
 
 [Essays/Self_Assessment_Ramesh.md](Essays/Self_Assessment_Ramesh.md) is Aniruddhan's essay. It describes his part of the design (the Key Manager and the Context Gate), his dated work from the Oct 22 prototype through the Nov 18 and 19 presentation commits, what the prototype log shows about which choices the agent made, and his five CS 5002 tasks, and it still has placeholders for his own judgment of his share and what he learned.
 
-[Essays/Self_Assessment_Vennemeyer.md](Essays/Self_Assessment_Vennemeyer.md) is Daniel's essay, which is still a placeholder. [ASK: Daniel's self-assessment essay]
+[Essays/Self_Assessment_Vennemeyer.md](Essays/Self_Assessment_Vennemeyer.md) is Daniel's essay, which is still a placeholder.
 
-[Essays/Self_Assessment_Anand.md](Essays/Self_Assessment_Anand.md) is Vishesh's essay, which is still a placeholder. [ASK: Vishesh's self-assessment essay]
+[Essays/Self_Assessment_Anand.md](Essays/Self_Assessment_Anand.md) is Vishesh's essay, which is still a placeholder.
 
 ## 8. Professional Biographies
 
@@ -323,7 +323,7 @@ Dr. Jiang reviewed draft 1 by email on Nov 18 and replied "Presentation looks fi
 
 [Bios/Vennemeyer.md](Bios/Vennemeyer.md). Daniel Vennemeyer is a Computer Science and Mathematics student whose research is in AI safety, including work on LLM sycophancy as a research assistant with the Cincinnati NLP Group, and who was a MATS research fellow in summer 2026.
 
-[Bios/Anand.md](Bios/Anand.md). Vishesh Anand's biography is still a placeholder in the repository. [ASK: Vishesh's Assignment 1 professional biography]
+[Bios/Anand.md](Bios/Anand.md). Vishesh Anand's biography is still a placeholder in the repository.
 
 ## 9. Budget
 
@@ -331,7 +331,7 @@ We have had no expenses to date.
 
 | Donated item | Source | Value |
 |---|---|---|
-| GPU time on the Cincy NLP lab's GPU nodes, which run the writing model and the scoring model for our prototype and experiments (CON-03) | Cincy NLP lab GPU nodes | [ASK: dollar value and how it was estimated] |
+| GPU time on the Cincy NLP lab's GPU nodes, which run the writing model and the scoring model for our prototype and experiments (CON-03) | Cincy NLP lab GPU nodes | Not priced, since the lab does not bill us for it |
 
 Every model and tool in our design is free and open, as CON-02 requires (Technical Specification section 4), so the design itself needs no paid service. Requirements Q12 records that our Assignment 3 constraints essay (due Sep 18, Week 4) planned personal API credits for frontier-model validation, and we have not spent any.
 
@@ -339,7 +339,7 @@ Every model and tool in our design is free and open, as CON-02 requires (Technic
 
 ### References
 
-These are the papers and sources that our [Ethics Statement attribution list](Ethics_Statement.md#4-attribution-list) and [NOTICE](NOTICE) name. Our [papers/INDEX.md](papers/INDEX.md) has no entries yet. [ASK: the private provenance watermarking paper we build on, which papers/INDEX.md does not list yet]
+These are the papers and sources that our [Ethics Statement attribution list](Ethics_Statement.md#4-attribution-list) and [NOTICE](NOTICE) name. Our [papers/INDEX.md](papers/INDEX.md) has no entries yet.
 
 1. Prompt Infection, arXiv 2410.07283. Our agent name tag follows it.
 2. KGW watermark, arXiv 2301.10226. Our human-text control follows it.
@@ -376,16 +376,16 @@ This table has every meeting we have a record of. Only the Oct 14 and Oct 21 one
 | Date | Who | What happened | Source |
 |---|---|---|---|
 | Wednesdays, Aug 26 to Dec 2, 2026, 5 to 7 pm | Senior Design class | A recurring class block in Arts and Sciences Hall on Aniruddhan's Google Calendar, read on Dec 2, 2026. It shows when class was scheduled, not who attended. | Aniruddhan's Google Calendar |
-| [ASK: date] (the plan says Week 7) | Our team and a peer team | In-class peer review of D2 (C7). D2 says the notes are in Peer_Review_Notes.md, which is not in the repository (Q17). | [Assignment 8 plan, C7 row](Planning/Assignment8_Plan.md#2-milestones-list-official-assignment-6) |
-| Regular Wednesdays, other dates not recorded | Vishesh and Dr. Jiang | One-on-one progress and design updates. [ASK: dates of the other one-on-ones] | [Spec section 7](Technical_Specification.md#7-advisor-review-record) |
-| Oct 14, 2026 | Vishesh and Dr. Jiang | Whether a teammate means the same session or the same harness, and his concern that short messages carry little signal. A teammate now means the same harness and Q4 is closed. D2 gave the private part 80 percent of positions, which raised exact-run recovery at 200 tokens from 14 to 53 percent, and REQ-01 is measured on 300-token texts. The prototype's LOG.md dates the 80 percent measurement to Oct 21. [ASK: whether the 80 percent change came out of the Oct 14 meeting, as Spec section 7 says] | [Spec section 7](Technical_Specification.md#7-advisor-review-record) |
+| Week 7 in the plan, date not recorded | Our team and a peer team | In-class peer review of D2 (C7). D2 says the notes are in Peer_Review_Notes.md, which is not in the repository (Q17). | [Assignment 8 plan, C7 row](Planning/Assignment8_Plan.md#2-milestones-list-official-assignment-6) |
+| Regular Wednesdays, other dates not recorded | Vishesh and Dr. Jiang | One-on-one progress and design updates. | [Spec section 7](Technical_Specification.md#7-advisor-review-record) |
+| Oct 14, 2026 | Vishesh and Dr. Jiang | Whether a teammate means the same session or the same harness, and his concern that short messages carry little signal. A teammate now means the same harness and Q4 is closed. D2 gave the private part 80 percent of positions, which raised exact-run recovery at 200 tokens from 14 to 53 percent, and REQ-01 is measured on 300-token texts. The prototype's LOG.md dates the 80 percent measurement to Oct 21. | [Spec section 7](Technical_Specification.md#7-advisor-review-record) |
 | Oct 21, 2026 | Vishesh and Dr. Jiang | Whether the watermark does better than signing messages or keeping a log. This added Q10, and the prototype tests now compare against those options. | [Spec section 7](Technical_Specification.md#7-advisor-review-record) |
 | Oct 22, 2026 | Aniruddhan with a ten-agent AI review workflow, not a human meeting | Roadblock review of the prototype harness | [docs/roadblocks-2026-10-22.md on aniruddh/ppw-harness](https://github.com/AnandVishesh1301/Senior-Design-AI-Safety/blob/aniruddh/ppw-harness/docs/roadblocks-2026-10-22.md) |
 | Nov 11, 2026, listed as scheduled | Our team and Dr. Jiang | A planned walkthrough of the Requirements Document, Technical Specification and traceability matrix. No record shows that it took place (Q16). | [Spec section 7](Technical_Specification.md#7-advisor-review-record) |
 | Nov 18, 2026 | Dr. Jiang and Vishesh, by email | Review of presentation draft 1. Reply: "Presentation looks fine. Lets talk about the watermarking implementation again later." | [Advisor_Feedback.md](Presentation/Advisor_Feedback.md) |
 | Nov 18, 2026 | Daniel, Vishesh, Aniruddhan | Rehearsal 1, the first full run, 13:00 | [Run_Sheet.md section 4](Presentation/Run_Sheet.md#4-rehearsal-log) |
 | Nov 18, 2026 | Daniel, Vishesh, Aniruddhan | Rehearsal 2 and the recorded video, 10:24 | [Run_Sheet.md section 4](Presentation/Run_Sheet.md#4-rehearsal-log) |
-| Dec 2, 2026, expected | Our team (owner Aniruddhan) and Dr. Jiang | Go over the watermarking implementation and the comparison with signing and logging (F1). [ASK: whether this has happened] | [Advisor_Feedback.md section 4](Presentation/Advisor_Feedback.md#4-open-items) |
+| Dec 2, 2026, expected | Our team (owner Aniruddhan) and Dr. Jiang | Go over the watermarking implementation and the comparison with signing and logging (F1). | [Advisor_Feedback.md section 4](Presentation/Advisor_Feedback.md#4-open-items) |
 
 ### Effort evidence
 
@@ -453,7 +453,7 @@ Daniel Vennemeyer
 | 14 | Nov 23 to Nov 29 | 10, estimated | Nothing dated in this week |
 | Total | | 140, estimated | |
 
-The course asks for evidence of 45 hours of effort per member. Our estimate of about 10 hours a week over 14 weeks gives each of us 140 hours, which meets 45, and since it is an estimate and not an hour log, the commits and meeting records are what back the dated work. Aniruddhan's team-repository commits back up dated work only in Weeks 9 to 13, plus two Sep 9 commits in his earlier repository (Week 3). Vishesh's 26 commits on Oct 6 and 7 added the scaffold, serving stack, watermark core and pipelines in the team repository, and together with the Oct 14 and Oct 21 meetings, the version 1.1 documents and the presentation they are dated evidence of his work. Daniel has the largest gap. He has no commits in the team repository on any branch, and his dated evidence is two commits in his own repository on Sep 9 and 10, both rehearsals and his 4:14 of the recorded video on Nov 18, and the five anticipated questions he owns in the run sheet (2, 3, 4, 5 and 7). D0 and D2 name him owner of the Watermarking Sampler and Verifier and the Ethics Statement's AI-use table has rows for him, but no source shows which document sections he wrote or where his experiment code lives. [ASK: Daniel to point to his D0, D1 and D2 sections and any experiment code or notebooks outside the team repository]
+The course asks for evidence of 45 hours of effort per member. Our estimate of about 10 hours a week over 14 weeks gives each of us 140 hours, which meets 45, and since it is an estimate and not an hour log, the commits and meeting records are what back the dated work. Aniruddhan's team-repository commits back up dated work only in Weeks 9 to 13, plus two Sep 9 commits in his earlier repository (Week 3). Vishesh's 26 commits on Oct 6 and 7 added the scaffold, serving stack, watermark core and pipelines in the team repository, and together with the Oct 14 and Oct 21 meetings, the version 1.1 documents and the presentation they are dated evidence of his work. Daniel has the largest gap. He has no commits in the team repository on any branch, and his dated evidence is two commits in his own repository on Sep 9 and 10, both rehearsals and his 4:14 of the recorded video on Nov 18, and the five anticipated questions he owns in the run sheet (2, 3, 4, 5 and 7). D0 and D2 name him owner of the Watermarking Sampler and Verifier and the Ethics Statement's AI-use table has rows for him, but no source shows which document sections he wrote or where his experiment code lives.
 
 ### Code
 
