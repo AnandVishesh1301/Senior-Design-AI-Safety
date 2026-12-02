@@ -3,13 +3,14 @@
 Project: Agent-to-Agent Authentication via Private Provenance Watermarking  
 Team: Daniel Vennemeyer, Vishesh Anand, Aniruddhan Ramesh  
 Advisor: Dr. Tianyu Jiang  
-Version: 1.0, Nov 4, 2026, tracing to Requirements Document version 1.0
+Version: 1.1, Nov 11, 2026, tracing to Requirements Document version 1.1
 
 ## 1. Version and change log
 
 | Version | Date | Change | Author |
 |---|---|---|---|
 | 1.0 | Nov 4, 2026 | First version, tracing to Requirements Document 1.0. It collects D0's interfaces with D2's revisions, D1's data model and API, and our technology stack. Three things changed since the Week 7 review of D2. D1 named Python 3.11, but the team repository's pyproject.toml pins Python 3.12, so the stack now says 3.12. D2 gives no name to the error when a run uses all 256 nonces, so we named it NONCES_USED_UP. The test case IDs in Section 6 are new, and our Week 10 test plan will use them. | Aniruddhan Ramesh |
+| 1.1 | Nov 11, 2026 | Traces to Requirements Document 1.1. Section 7 now records our advisor meetings with Dr. Jiang and the changes they produced. | Vishesh Anand |
 
 ## 2. Architecture summary
 
@@ -217,4 +218,10 @@ Every requirement and constraint names a design element, so no row is ORPHANED. 
 
 ## 7. Advisor review record
 
-We have not held the advisor review yet. We will send both documents and this matrix to Dr. Jiang and go through the matrix together at a meeting before Nov 18, 2026. We will record the date, what we discussed and which changes it produced here as version 1.1, and we will log the same changes in the Requirements Document's change log. This is open question Q8, owned by Aniruddhan.
+Our advisor, Dr. Tianyu Jiang, follows the project through regular Wednesday one-on-one meetings with Vishesh, where Vishesh updates him on progress and design decisions. These are the meetings that shaped this document and the Requirements Document.
+
+| Date | Format | What we discussed | Changes it produced |
+|---|---|---|---|
+| Oct 14, 2026 | One-on-one | Whether a teammate should mean the same session or the same harness, and his concern that short messages carry little signal, so the writer is hard to identify | A teammate now means the same harness (D2), and Q4 in the Requirements Document is closed. D2 gave the private part 80 percent of positions, which raised exact-run recovery at 200 tokens from 14 to 53 percent, and REQ-01 is measured on 300-token texts. |
+| Oct 21, 2026 | One-on-one | Whether the watermark does better than simpler options, such as signing messages or keeping a log of what our agents wrote | Added Q10 to the Requirements Document, and our prototype tests now compare the watermark against those options. |
+| Nov 11, 2026 (scheduled) | Walkthrough of both documents and the traceability matrix | Planned: the Must list, the 28 percent limit in REQ-06 (Q5) and the reading time budget in NFR-02 | We will log the changes from this meeting as version 1.2 in both change logs. |
