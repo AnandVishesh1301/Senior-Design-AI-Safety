@@ -266,16 +266,16 @@ The other open questions the build depends on have owners and dates in [Requirem
 | Q5 | How to get added-text trust below 28 percent | Daniel | Apr 2, 2027 (P2, RK3) |
 | Q6 | How many times the Registry retries a locked file | Vishesh | Jan 29, 2027 (T4) |
 | Q7 | Part positions in tokens (D1) or characters (D2) | Aniruddhan | Feb 12, 2027 (T9) |
-| Q10 | Watermark against signing and logging | Aniruddhan | |
-| Q11 | Whether the Context Gate was removed from the design or only from slide 5 | Aniruddhan | |
-| Q12 | Which version of CON-02 is true, given the essay's personal API credits | Aniruddhan | |
-| Q13 | Whether the essay's Legal and Social constraints become CON IDs | Aniruddhan | |
-| Q14 | Whether slide 6's authority attribute is part of the design | Aniruddhan | |
-| Q15 | Whether D0's 11 percent writing overhead was measured | Aniruddhan | |
-| Q16 | Whether the Nov 11 walkthrough with Dr. Jiang happened and what it changed | Aniruddhan | |
-| Q17 | Where the Week 7 peer review notes are | Aniruddhan | |
-| Q18 | Which of C8 to C13 we submitted and when | Aniruddhan | |
-| Q19 | Whether AC-01.3 belongs to US-03, as REQ-12 cites it, or to US-05, as D2 and User_Stories.md have it | Aniruddhan | |
+| Q10 | Watermark against signing and logging | Aniruddhan | Not set |
+| Q11 | Whether the Context Gate was removed from the design or only from slide 5 | Aniruddhan | Not set |
+| Q12 | Which version of CON-02 is true, given the essay's personal API credits | Aniruddhan | Not set |
+| Q13 | Whether the essay's Legal and Social constraints become CON IDs | Aniruddhan | Not set |
+| Q14 | Whether slide 6's authority attribute is part of the design | Aniruddhan | Not set |
+| Q15 | Whether D0's 11 percent writing overhead was measured | Aniruddhan | Not set |
+| Q16 | Whether the Nov 11 walkthrough with Dr. Jiang happened and what it changed | Aniruddhan | Not set |
+| Q17 | Where the Week 7 peer review notes are | Aniruddhan | Not set |
+| Q18 | Which of C8 to C13 we submitted and when | Aniruddhan | Not set |
+| Q19 | Whether AC-01.3 belongs to US-03, as REQ-12 cites it, or to US-05, as D2 and User_Stories.md have it | Aniruddhan | Not set |
 
 Q11 bears on the build because T9 builds the Context Gate from Feb 1, and REQ-07, REQ-08 and REQ-12 depend on it. After Q10, Q11 matters most for the build.
 
