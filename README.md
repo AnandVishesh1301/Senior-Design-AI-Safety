@@ -311,7 +311,7 @@ Dr. Jiang reviewed draft 1 by email on Nov 18 and replied "Presentation looks fi
 
 ## 7. Self-Assessment Essays
 
-[Essays/Self_Assessment_Ramesh.md](Essays/Self_Assessment_Ramesh.md) is Aniruddhan's essay. It describes his part of the design (the Key Manager and the Context Gate), his dated work from the Oct 22 prototype through the Nov 18 and 19 presentation commits, what the prototype log shows about which choices the agent made, and his five CS 5002 tasks, and it still has placeholders for his own judgment of his share and what he learned.
+[Essays/Self_Assessment_Ramesh.md](Essays/Self_Assessment_Ramesh.md) is Aniruddhan's essay. It describes his part of the design (the Key Manager and the Context Gate), his dated work from the Oct 22 prototype through the Nov 18 and 19 presentation commits, what the prototype log shows about which choices the agent made, and his five CS 5002 tasks.
 
 [Essays/Self_Assessment_Vennemeyer.md](Essays/Self_Assessment_Vennemeyer.md) is Daniel's essay, which is still a placeholder.
 
