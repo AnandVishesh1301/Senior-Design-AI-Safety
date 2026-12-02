@@ -25,3 +25,11 @@ Outputs never go in the repo — see `docs/DATA_LAYOUT.md`.
 - [Presentation/](Presentation/), Assignment 12 presentation draft (PPTX and PDF) and advisor feedback
 - [Presentation/Team_AI_Safety_Presentation_Final.pptx](Presentation/Team_AI_Safety_Presentation_Final.pptx) and [Presentation/Run_Sheet.md](Presentation/Run_Sheet.md), Assignment 13 final deck and run sheet
 - [Test_Plan.md](Test_Plan.md), Assignment 10 test and validation plan
+- [Ethics_Statement.md](Ethics_Statement.md), Assignment 11 ethics and responsible-use statement
+
+## 5. Ethics, licensing and attribution
+
+- [Ethics_Statement.md](Ethics_Statement.md), our privacy, security, licensing, attribution and AI-use statement
+- [LICENSE](LICENSE), MIT
+- [NOTICE](NOTICE), attribution for adapted code and text, datasets, models and libraries
+- [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md), every package in our uv.lock files with its license
