@@ -26,7 +26,7 @@ workshop or blog post as fallback).
   matrix in Section 3). Requirements Document and Technical Specification are at v1.2.
   Notebooks live in `notebooks/<lastname>_notebook.md`, bios in `Bios/`, essays in
   `Essays/`. Research code lives on `feat/ppw-sandbox-probes` and `aniruddh/ppw-harness`.
-  PDFs build with `Planning/build_*.typ` (typst + cmarker), and the uv env only resolves
+  PDFs are built with typst + cmarker (build scripts kept out of the repo), and the uv env only resolves
   on the Linux GPU nodes (flashinfer has no macOS wheel).
 
 ## Next steps
