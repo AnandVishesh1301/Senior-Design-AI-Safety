@@ -1,5 +1,7 @@
 # Assignment 8: Task List, Milestones, Timeline, and Effort Matrix
 
+> Note added Dec 2, 2026 by Aniruddhan Ramesh. We keep this plan as we wrote it on Oct 28, 2026, including the milestone statuses in its table (Requirements Document Q18). T8's question about whether a teammate is an agent in the same harness or in the same session was settled on Oct 14, 2026 after we discussed it with Dr. Jiang (Requirements Document Q4, Technical Specification Section 7), so a teammate is an agent in the same harness and T8 now only builds the label method. The requirement IDs here are D2's. Requirements Document 1.0 renumbered them, so US1 to US5 are US-01 to US-05, FR1 is REQ-06, FR2 is REQ-07, NFR1 is split into NFR-01 for writing and NFR-02 for reading, NFR2 is NFR-08 and NFR3 is NFR-03. NFR-01's target is at most 2 percent, where T12 says 1 to 2 percent.
+
 Project: Agent-to-Agent Authentication via Private Provenance Watermarking  
 Team: Daniel Vennemeyer, Vishesh Anand, Aniruddhan Ramesh  
 Advisor: Dr. Tianyu Jiang
