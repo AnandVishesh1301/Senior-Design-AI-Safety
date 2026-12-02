@@ -1,5 +1,7 @@
 # Design D2: Detailed System Design, Part 2
 
+> Note added Dec 2, 2026 by Aniruddhan Ramesh. This is D2 as we submitted it for Assignment 7, and we keep its text unchanged. Its component names are the ones all later documents use. Its requirement IDs were renumbered in Requirements Document 1.0, so US1 to US5 are US-01 to US-05, AC1 to AC4 are AC-01.1 to AC-01.4, FR1 is REQ-06, FR2 is REQ-07, NFR1 is split into NFR-01 and NFR-02, NFR2 is NFR-08 and NFR3 is NFR-03. The current traceability matrix is Technical Specification Section 6, and the index Section 4 calls the chunk_table index is the chunk_lookup index in Technical Specification Section 3. Whether I9 gives part positions in characters, as Section 2 says, or in tokens, as the Context Gate example does, is still open as Requirements Document Q7. Open question 1 is Requirements Document Q1. The current requirements, interfaces and tests are in Requirements_Document.md, Technical_Specification.md and Test_Plan.md.
+
 **Team:** Daniel Vennemeyer, Vishesh Anand, Aniruddhan Ramesh
 
 **Advisor:** Dr. Tianyu Jiang

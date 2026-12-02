@@ -20,6 +20,15 @@ workshop or blog post as fallback).
 - `lab submit` needs `tests/unit/` with passing tests at the pinned SHA, so the first
   pipeline ships with its unit tests.
 
+- 2026-12-02, Assignment 14: `docs/assignment14` merges the course-document branches
+  (A10 test plan, A11 ethics statement, A9 v1.1 advisor review) onto A13, and the root
+  `README.md` is now the CS5001 final design report (ten official sections, traceability
+  matrix in Section 3). Requirements Document and Technical Specification are at v1.2.
+  Notebooks live in `notebooks/<lastname>_notebook.md`, bios in `Bios/`, essays in
+  `Essays/`. Research code lives on `feat/ppw-sandbox-probes` and `aniruddh/ppw-harness`.
+  PDFs build with `Planning/build_*.typ` (typst + cmarker), and the uv env only resolves
+  on the Linux GPU nodes (flashinfer has no macOS wheel).
+
 ## Next steps
 
 1. Fill `.claude/rules/project.md` (models + revisions, data, metrics, venue).

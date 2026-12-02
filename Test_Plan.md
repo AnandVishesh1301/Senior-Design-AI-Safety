@@ -3,24 +3,27 @@
 Project: Agent-to-Agent Authentication via Private Provenance Watermarking  
 Team: Daniel Vennemeyer, Vishesh Anand, Aniruddhan Ramesh  
 Advisor: Dr. Tianyu Jiang  
-Version: 1.0, Nov 11, 2026, tracing to Requirements Document 1.0 and Technical Specification 1.0
+Version: 1.1, Dec 2, 2026, tracing to Requirements Document 1.2 and Technical Specification 1.2
 
 This plan says how we will show that the system in our Week 9 documents works. The test case IDs come from the traceability matrix in Technical Specification section 6, and every case is Not Run because we start building in CS 5002 (Assignment 8 plan).
 
+Version 1.0 (Nov 11, 2026) traced to Requirements Document 1.0 and Technical Specification 1.0. Version 1.1 (Dec 2, 2026, Aniruddhan Ramesh) checks every case against Requirements Document 1.2 and Technical Specification 1.2. Their change logs list what changed since 1.0, and none of those changes touches a requirement or test case ID, so all 65 test cases are the same as in 1.0. In this version the section 1 table uses D2's component names, with Configuration and Logging as two rows, and it says how it relates to the Spec matrix. E1 to E10 in the test cases are D2's edge cases, not the UC-01 exception flows in User_Stories.md, and the labels are written as in code, for example CURRENT_HARNESS for Current Harness.
+
 ## 1. Scope
 
-This cycle tests all 27 rows of the Spec section 6 matrix, which are REQ-01 to REQ-14, NFR-01 to NFR-08 and CON-01 to CON-05, against the design in Spec section 3. Each component's owner runs its cases.
+This cycle tests all 27 rows of the Spec section 6 matrix, which are REQ-01 to REQ-14, NFR-01 to NFR-08 and CON-01 to CON-05, against the design in Spec section 3. Each component's owner runs its cases. Each requirement sits in one row below, under the component whose owner runs its cases, and the Spec section 6 matrix lists every component a requirement touches. For example REQ-01 is run by the Verifier's owner, and the matrix also lists the Watermarking Sampler and the Trust Policy Engine for it.
 
-| Component | Requirement IDs | Owner |
+| Component | Requirement IDs whose cases it runs | Owner |
 |---|---|---|
 | Watermarking Sampler | REQ-09, REQ-10, NFR-01 | Daniel (T6, T12) |
 | Key Manager | NFR-03, NFR-04 | Aniruddhan (T2) |
-| Provenance Registry and revoke command | REQ-04, NFR-05, NFR-06 | Vishesh (T4, T5) |
+| Provenance Registry and the revoke command | REQ-04, NFR-05, NFR-06 | Vishesh (T4, T5) |
 | Verifier | REQ-01, REQ-05, REQ-06, REQ-11, REQ-13, NFR-02 | Daniel (T7, T13) |
 | Trust Policy Engine | REQ-02, REQ-03 | Vishesh (T8) |
 | Context Gate | REQ-07, REQ-08, REQ-12, REQ-14 (research only) | Aniruddhan (T9, T10) |
-| Configuration and Logging | NFR-07 | Vishesh (T1) |
-| Whole system on one machine | NFR-08, CON-01 to CON-05 | Aniruddhan (T11), Daniel (T16) |
+| Configuration | NFR-07 | Vishesh (T1) |
+| Logging | None of its own. TC-233 checks that no key reaches the log (NFR-03). | Vishesh (T1) |
+| Whole system, all eight components on one machine | NFR-08, CON-01 to CON-05 | Aniruddhan (T11), Daniel (T16) |
 
 ### Out of scope
 

@@ -1,5 +1,7 @@
 # Tasklist.md
 
+> Note added Dec 2, 2026 by Aniruddhan Ramesh. We keep this plan as we wrote it. T8's question about whether a teammate is an agent in the same harness or in the same session was settled on Oct 14, 2026 after we discussed it with Dr. Jiang (Requirements Document Q4, Technical Specification Section 7), so a teammate is an agent in the same harness and T8 now only builds the label method. The requirement IDs here are D2's. Requirements Document 1.0 renumbered them, so US1 to US5 are US-01 to US-05, FR1 is REQ-06, FR2 is REQ-07, NFR1 is split into NFR-01 for writing and NFR-02 for reading, NFR2 is NFR-08 and NFR3 is NFR-03. NFR-01's target is at most 2 percent, where T12 says 1 to 2 percent.
+
 T1. Develop the Configuration and Logging components, so every setting is checked at startup (load_config) and each event is written as one log line (log_event). Owner: Vishesh.
 
 T2. Develop the Key Manager, which loads the key file, refuses unsafe key files and gives keys only to the Sampler and the Verifier (load, keys_for, codeword_pieces). Owner: Aniruddhan.

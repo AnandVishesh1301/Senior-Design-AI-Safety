@@ -3,7 +3,7 @@
 Project: Agent-to-Agent Authentication via Private Provenance Watermarking  
 Team: Daniel Vennemeyer, Vishesh Anand, Aniruddhan Ramesh  
 Advisor: Dr. Tianyu Jiang  
-Version: 1.1, Nov 11, 2026
+Version: 1.2, Dec 2, 2026
 
 ## 1. Version and change log
 
@@ -11,12 +11,23 @@ Version: 1.1, Nov 11, 2026
 |---|---|---|---|
 | 1.0 | Nov 4, 2026 | First version. It collects the user stories (User_Stories.md), D0, D1, D2 and the Assignment 8 plan into one list of requirements with stable IDs. D2's FR1 and FR2 are now REQ-06 and REQ-07, D2's NFR1 is split into NFR-01 for writing and NFR-02 for reading, NFR2 is now NFR-08 and NFR3 is now NFR-03. NFR-07 is new, and so are REQ-08 to REQ-14, which come from D2's components and edge cases. | Aniruddhan Ramesh |
 | 1.1 | Nov 11, 2026 | Added what came out of our advisor meetings, which the Technical Specification's Section 7 records. Q4 is closed: a teammate is an agent in the same harness. Q8 is answered, and Q10 is new. | Vishesh Anand |
+| 1.2 | Dec 2, 2026 | No requirement, priority, verification method or ID changed. We added the ID conventions below, which say how our IDs match the ones in D0, D1, D2 and User_Stories.md, and we gave the Sampler and Registry their short names in the glossary. We found our Week 3 constraints essay, so the Section 8 introduction now points to it and Q9 is answered with what matches and what does not. Q10 is still open and has no new date yet. Q11 to Q19 are new and record questions we found while checking the course documents against each other for the final design report, and Q19 asks which story AC-01.3 belongs to. | Aniruddhan Ramesh |
 
 IDs are never reused. If we drop a requirement, we mark it Withdrawn in its table and log the change here, and we don't renumber the others.
 
+### ID conventions
+
+The user stories are US-01 to US-05 and their acceptance criteria are AC-01.1 to AC-01.4, as in User_Stories.md. D0 calls the stories User story 1 to 5, and D1 and D2 write them as US1 to US5 and the acceptance criteria as AC1 to AC4, so US1 is US-01 and AC1 is AC-01.1.
+
+D2's requirement IDs map to ours as the 1.0 change log says. FR1 is REQ-06, FR2 is REQ-07, NFR1 is split into NFR-01 for writing and NFR-02 for reading, NFR2 is NFR-08 and NFR3 is NFR-03. So D2's NFR1 is not NFR-01 alone, and D2's NFR2 is not NFR-02. REQ-01 to REQ-05 have no D2 requirement ID. Their source stories are US-01 to US-05, which D2 traces in its rows US1 to US5. NFR-04, NFR-05 and NFR-06 have no D2 requirement ID either, and Technical Specification Section 6 traces them to D2's edge cases E1, E4 and E6 and the revoke command.
+
+E1 to E10 in our documents are D2's edge cases. The use case in User_Stories.md also has exception flows named E1 and E2, which mean something else (no signal can be checked, and the record is revoked), so we always write those as UC-01 E1 and UC-01 E2. Q1 is the question D2 calls open question 1.
+
+The trust labels are written Current Harness, Historical Agent, Same Organization, Revoked and Unknown in prose, and CURRENT_HARNESS, HISTORICAL_AGENT, SAME_ORGANIZATION, REVOKED and UNKNOWN in code, markers and test cases. Component names are D2's. In running text the Sampler is the Watermarking Sampler and the Registry is the Provenance Registry, as D2 writes them.
+
 ## 2. Purpose and scope
 
-This document says what our system must do and for whom. The Technical Specification (Technical_Specification.md) says how we will build it, and it traces to version 1.1 of this document.
+This document says what our system must do and for whom. The Technical Specification (Technical_Specification.md) says how we will build it, and it traces to version 1.2 of this document.
 
 AI agents tend to help and follow other agents whether or not they should, so an attacker can get an agent to act just by pretending to be one of its teammates. Our system lets an agent decide how much to trust a piece of text from a hidden, verifiable signal of who wrote it, rather than from what the text says about itself. When one of our agents writes, the system hides a signal in its token choices. When an agent is about to read text, the system checks for that signal and gives each part of the text one of five trust labels.
 
@@ -73,9 +84,9 @@ The five stories are these. US-01 recognizes text from agents in the same active
 | Unknown | There is not enough evidence to say who wrote the part. Human writing ends here. |
 | Trust marker | The plain-text tag the Context Gate puts around each part, such as `<trust label="UNKNOWN">`. |
 | Revoke | Withdraw trust from a run without changing any text it already wrote. |
-| Watermarking Sampler | Picks each next token so the text carries the run's hidden signal. |
+| Watermarking Sampler (Sampler) | Picks each next token so the text carries the run's hidden signal. |
 | Key Manager | Gives each component only the keys it is allowed to use. |
-| Provenance Registry | Stores one record per run, found by its hidden run ID, in one SQLite file. |
+| Provenance Registry (Registry) | Stores one record per run, found by its hidden run ID, in one SQLite file. |
 | Verifier | Finds which run, if any, wrote each part of a text. |
 | Trust Policy Engine | Turns the Verifier's result into a trust label for each part. |
 | Context Gate | Makes sure the reading agent gets incoming text only with trust labels attached. |
@@ -138,7 +149,7 @@ Won't, for this release:
 
 ## 8. Inherited constraints
 
-We could not find the text of our Week 3 constraints essay while writing this version, so these constraints come from D0's Constraints and Hardware rows, D2's rationale and the Assignment 8 plan. Q9 below checks them against the essay.
+These constraints come from D0's Constraints and Hardware rows, D2's rationale and the Assignment 8 plan. We could not find our Week 3 constraints essay when we wrote version 1.0. We found it for version 1.2 (Essays/ABET_Concerns_Essay.md), and Q9 below says which constraints match it and which do not.
 
 | ID | Constraint | Where it comes from |
 |---|---|---|
@@ -164,5 +175,14 @@ We could not find the text of our Week 3 constraints essay while writing this ve
 | Q6 | How many times does the Registry retry a locked file before it returns REGISTRY_UNAVAILABLE (E6)? | Vishesh | Jan 29, 2027 (T4) |
 | Q7 | Does the verification result give part positions in tokens, as D1 does, or in characters, as D2's revised I9 does? | Aniruddhan | Feb 12, 2027 (T9) |
 | Q8 | What does the advisor review change? Answered: the Technical Specification's Section 7 records our meetings with Dr. Jiang and what they changed. | Aniruddhan | Nov 11, 2026 |
-| Q9 | Do CON-01 to CON-05 match our Week 3 constraints essay? | Aniruddhan | Nov 18, 2026 |
-| Q10 | Does the watermark do better than simpler options, such as signing messages or keeping a log of what our agents wrote? Dr. Jiang raised this on Oct 21, 2026. | Aniruddhan | Dec 2, 2026 |
+| Q9 | Do CON-01 to CON-05 match our Week 3 constraints essay? Answered: we found the essay (Essays/ABET_Concerns_Essay.md) and compared it with each constraint. CON-01 matches only in part, because the essay plans to use locally runnable open models but says nothing about one machine or having no server. CON-03 matches only in part, because the essay names Qwen2.5-7B, which is our main test model, but not the Cincy NLP lab GPUs. CON-04 and CON-05 are not in the essay, and they come from D0 and the Assignment 8 plan. CON-02 does not match. The essay says development and large-scale testing use open models such as Llama 3.1 8B or Qwen2.5-7B "funded through personal API credits", and it keeps frontier models such as Claude and GPT-5 for a validation set, but CON-02 allows only free tools and no paid services (Q12). The essay also has two constraints that CON-01 to CON-05 leave out, which are testing only in sandboxed environments (Legal) and testing with external users for false positives (Social) (Q13). | Aniruddhan | Answered Dec 2, 2026 |
+| Q10 | Does the watermark do better than simpler options, such as signing messages or keeping a log of what our agents wrote? Dr. Jiang raised this on Oct 21, 2026. It was due Dec 2, 2026, and on that date we found no write-up of this comparison in the repository, so it is still open. [ASK: was the comparison done, and if so what was measured and where is it? If not, what is the new date?] | Aniruddhan | [ASK] |
+| Q11 | The final deck's D0 slide (slide 5) no longer shows the Context Gate, and Advisor_Feedback.md (F2) says the gate overlapped with the Verifier and the Trust Policy Engine. This document, the Technical Specification, the Test Plan, D0, D2 and the rest of the deck still have the gate, and REQ-07, REQ-08 and REQ-12 depend on it. Did we remove the Context Gate from the design, or only from the slide? Until this is answered the design keeps the gate. | Aniruddhan | [ASK] |
+| Q12 | Which version of CON-02 is true now? CON-02 and Technical Specification Section 5 rule out paid model APIs, but the Week 3 essay plans frontier-model validation and personal API credits (Q9). Did we use or plan frontier-model API validation on personal credits, and when did we submit the essay? Technical Specification Section 5 and TC-321 follow whichever CON-02 we keep. | Aniruddhan | [ASK] |
+| Q13 | Should the essay's Legal constraint (all testing in sandboxed environments) and Social constraint (testing with external users for false positives) become new CON IDs with their own test cases? | Aniruddhan | [ASK] |
+| Q14 | The deck's slide 6 shows provenance tags with an authority attribute ("instruct" or "data") and says the harness can remove an Unknown part, but REQ-12 and Technical Specification I11 define a marker that shows only the label. Is the authority attribute part of the design, or only an illustration on the slide? | Aniruddhan | [ASK] |
+| Q15 | D0 Figure 2 says the prototype adds about 11 percent to writing time, but D2 says we have not measured how much the Sampler slows down writing. Was the 11 percent measured, and on what model? D0 Figures 1 to 3 also show interfaces from before D2 revised I1, I3, I5, I9 and I10, and Technical Specification Section 3 has the current interfaces. | Aniruddhan | [ASK] |
+| Q16 | Technical Specification Section 7 lists a walkthrough with Dr. Jiang on Nov 11, 2026 as scheduled and says its changes would be version 1.2. Did it take place, and did it change the Must list, Q5 or NFR-02? Version 1.2 of both documents has no changes from that meeting. | Aniruddhan | [ASK] |
+| Q17 | D2 Section 6 says the full peer review notes are in Peer_Review_Notes.md, but that file is not in the repository. Where are the Week 7 peer review notes? | Aniruddhan | [ASK] |
+| Q18 | The milestone table in the Assignment 8 plan still shows C8 as In Progress and C9 to C14 as Planned, as we committed it on Oct 28, 2026. Which of C8 to C13 did we submit, and on which dates? | Aniruddhan | [ASK] |
+| Q19 | REQ-12 cites US-03 (AC-01.3) as its source story, but D2 and User_Stories.md tie AC-01.3 to US-05, which REQ-05 also cites. Which story does AC-01.3 belong to? | Aniruddhan | [ASK] |

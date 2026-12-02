@@ -1,5 +1,7 @@
 # Design D1: Detailed System Design, Part 1
 
+> Note added Dec 2, 2026 by Aniruddhan Ramesh. This is D1 as we submitted it for Assignment 6, and we keep its text unchanged. Three things in it are out of date. Section 2 says agents in the same session are teammates, but Q4 was closed on Oct 14, 2026 after we discussed it with Dr. Jiang, and a teammate is now an agent in the same harness (D2, Requirements Document Q4, Technical Specification Section 7). D1 names Python 3.11, and the stack is now Python 3.12, as the Technical Specification 1.0 change log (Nov 4, 2026) says. D1 gives part positions in tokens and D2 gives them in characters, which is still open as Requirements Document Q7, and the Technical Specification uses token positions until then. The current requirements, interfaces, data model and traceability matrix are in Requirements_Document.md, Technical_Specification.md and Test_Plan.md, where D1's AgentRun and CodewordChunk are the agent_run and codeword_chunk tables and US1 to US5 are US-01 to US-05.
+
 **Team:** Daniel Vennemeyer, Vishesh Anand, Aniruddhan Ramesh
 
 **Advisor:** Dr. Tianyu Jiang
