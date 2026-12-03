@@ -1,3 +1,21 @@
 # Self-Assessment Essay: Daniel Vennemeyer
 
-TODO (Daniel): add your self-assessment essay for the fall semester here.
+Project: Agent-to-Agent Authentication via Private Provenance Watermarking  
+Team: Daniel Vennemeyer, Vishesh Anand, Aniruddhan Ramesh  
+Advisor: Dr. Tianyu Jiang
+
+Our project gives an AI agent a way to decide how much to trust a piece of text based on a hidden, verifiable signal of who wrote it, rather than on what the text says about itself. The idea started with my professional biography in Week 2. In it I proposed a protocol that tells an agent which other agents it should help and which it should not, after the August 2026 METR investigation showed real harm from agents deferring to each other. The team took up that direction in our constraints essay, "Agent-to-Agent Safety Protocol". In D0 and D2 I am the primary owner of the Watermarking Sampler, which hides the signal in the tokens an agent writes, and the Verifier, which finds the run that wrote each part of a text.
+
+My largest contribution was the prototype the design rests on. From Sep 29 to Oct 1 I built PPW-1 and then PPW-2 in my own repository, auth-watermarking, using Claude Code for much of the code. PPW-1 is a SynthID-style keyed watermark with three layers: AI-generated, same organization, and a private 32-bit run ID that resolves in a local SQLite registry. PPW-2 replaced its tournament rounds with slot-multiplexed Gumbel sampling and a fresh nonce per message, so regenerations by the same agent cannot be linked.
+
+I then measured it. The measurements covered null calibration of the full decoder, security games, perturbation and splicing attacks, a stress test on larger models, and a comparison of the watermark against content recognition (matching against a log of what our agents wrote) and against an HMAC metadata envelope. Several of those results became requirements:
+
+- The one-in-a-billion false-attribution rule, corrected for searching 100,000 records, is REQ-05 and the reason human writing stays Unknown (US-05).
+- The splice experiment, where whole-text labeling trusted added instructions in 99.5 percent of attacks and per-part labeling in 3.5 percent, is why D0 labels each part separately (REQ-06).
+- D0's timing budgets and its 100,000-record registry come from the same experiments.
+
+The prototype also showed me where the design is weak. The private ID competes with the AI and organization layers for a fixed number of bits in each message. Short texts cannot carry all three, which is why exact-run recovery drops at 200 tokens (RK1). The watermark also fades on low-entropy models: on prose excerpts the per-agent signal went from 0.97 on Qwen2.5-0.5B to 0.21 on gemma-2-9b and 0.00 on Qwen3-4B. It never produced a false positive, so the system fails closed, but it means our claims hold only for models with enough entropy. My comparison with content recognition found that the methods fail in complementary places. A log of our agents' text recognizes stored content perfectly, including after edits, but it cannot recognize text it never stored. On low-entropy answers it also confuses "same content" with "same origin", giving 5 to 59 percent false provenance on non-prose. That is the start of an answer to Dr. Jiang's question about whether the watermark beats signing and logging (Q10), and I need to bring it into the team's write-up.
+
+After D0 I contributed in other ways. I worked on the Sampler and Verifier parts of D1 and D2. I took six CS 5002 tasks in the Assignment 8 plan. I did the ethics statement's licensing and attribution check on Nov 11. In our recorded presentation I presented slides 1 to 4 and answered five of the anticipated questions. Aniruddhan led most of the course documents from Week 10 on, and Vishesh led our meetings with Dr. Jiang. One thing I would do differently is keep my prototype in the team repository rather than my own, so the team could build on it directly.
+
+In CS 5002 I own T6 (Watermarking Sampler), T7 (Verifier), T12 and T13 (the writing and reading speed tests), T16 (validating the system against US-01 to US-05) and T17 (the final report and demo), plus risks RK2, RK3 and RK7. I will build T6 and T7 directly in the team repository, starting from my prototype, so my work is visible and reviewable. T7 is also where I will test Dr. Jiang's request from his fall assessment: whether chaining several agent edits in a row hurts detection. It extends my single-edit perturbation results, and it is the case most likely to show up in a real multi-agent pipeline.

@@ -389,7 +389,7 @@ This table has every meeting we have a record of. Only the Oct 14 and Oct 21 one
 
 ### Effort evidence
 
-Each of us keeps a design notebook with one entry per week, [notebooks/ramesh_notebook.md](notebooks/ramesh_notebook.md), [notebooks/vennemeyer_notebook.md](notebooks/vennemeyer_notebook.md) and [notebooks/anand_notebook.md](notebooks/anand_notebook.md). Aniruddhan's notebook is written, and every entry in it is labeled reconstructed. Daniel's and Vishesh's are still placeholders. None of us kept an hour log this fall, so the hours below are not measured. They are the team's own estimate, given on Dec 2, 2026, that each of us put in about 10 hours a week, and each member confirms their own figure in their notebook. The Table 2 effort matrix is planned spring work, so we do not reuse it here. Commit counts show output and not time, and Claude Code wrote much of the code (section 5).
+Each of us keeps a design notebook with one entry per week, [notebooks/ramesh_notebook.md](notebooks/ramesh_notebook.md), [notebooks/vennemeyer_notebook.md](notebooks/vennemeyer_notebook.md) and [notebooks/anand_notebook.md](notebooks/anand_notebook.md). Aniruddhan's notebook is written, and every entry in it is labeled reconstructed. Daniel's notebook is written with his own per-week hours. Vishesh's is still a placeholder. None of us kept an hour log this fall, so the hours below are not measured. Aniruddhan's and Vishesh's come from the team's own estimate, given on Dec 2, 2026, of about 10 hours a week each, and Daniel's are his own per-week figures from his notebook. The Table 2 effort matrix is planned spring work, so we do not reuse it here. Commit counts show output and not time, and Claude Code wrote much of the code (section 5).
 
 The tables give each member's hours and evidence by course week, where Week 1 starts Mon Aug 24, 2026. Our team repository starts on Oct 6, 2026, so for Weeks 1 to 6 the evidence is due dates, local file dates and commits in our own earlier repositories. Some changes were committed on two branches, and we count each of them once.
 
@@ -437,23 +437,23 @@ Daniel Vennemeyer
 
 | Week | Dates | Hours | Evidence |
 |---|---|---|---|
-| 1 | Aug 24 to Aug 30 | 10, estimated | Nothing dated in this week |
-| 2 | Aug 31 to Sep 6 | 10, estimated | Professional biography (C1), [Bios/Vennemeyer.md](Bios/Vennemeyer.md), no date on the file |
-| 3 | Sep 7 to Sep 13 | 10, estimated | Commits d3629ee (Sep 9) and a613c38 (Sep 10) in Daniel-Vennemeyer/senior-design (C2) |
-| 4 | Sep 14 to Sep 20 | 10, estimated | Team constraints essay (C3) lists all three of us |
-| 5 | Sep 21 to Sep 27 | 10, estimated | Nothing dated in this week |
-| 6 | Sep 28 to Oct 4 | 10, estimated | User stories (C4), D0 (C5) names him owner of the Watermarking Sampler and Verifier |
-| 7 | Oct 5 to Oct 11 | 10, estimated | Nothing dated in this week |
-| 8 | Oct 12 to Oct 18 | 10, estimated | D2 (C7) names him owner of the Watermarking Sampler and Verifier |
-| 9 | Oct 19 to Oct 25 | 10, estimated | Nothing dated in this week |
-| 10 | Oct 26 to Nov 1 | 10, estimated | Nothing dated in this week |
-| 11 | Nov 2 to Nov 8 | 10, estimated | Nothing dated in this week |
-| 12 | Nov 9 to Nov 15 | 10, estimated | Nothing dated in this week |
-| 13 | Nov 16 to Nov 22 | 10, estimated | Both rehearsals on Nov 18, presented slides 1 to 4 (4:14) |
-| 14 | Nov 23 to Nov 29 | 10, estimated | Nothing dated in this week |
-| Total | | 140, estimated | |
+| 1 | Aug 24 to Aug 30 | 0 | Not yet enrolled; added the course at the end of the week |
+| 2 | Aug 31 to Sep 6 | 9 | Professional biography (C1), [Bios/Vennemeyer.md](Bios/Vennemeyer.md), whose "Project Sought" section proposes the agent trust protocol direction |
+| 3 | Sep 7 to Sep 13 | 9 | Commits d3629ee and a613c38 (Sep 9) in Daniel-Vennemeyer/senior-design (C2) |
+| 4 | Sep 14 to Sep 20 | 10 | Team constraints essay (C3) lists all three of us |
+| 5 | Sep 21 to Sep 27 | 6 | Watermarking background reading, no dated file |
+| 6 | Sep 28 to Oct 4 | 32 | PPW prototype in Daniel-Vennemeyer/auth-watermarking: 3e34e9f (PPW-1, Sep 29), ba10739 (PPW-2, Sep 30), 58ba6f5 (security games and null calibration, Sep 30), 5d250cb (larger-model stress test and provenance-method comparison, Oct 1). User stories (C4). D0 (C5) names him owner of the Watermarking Sampler and Verifier and uses his prototype's budgets, 100,000-record registry and splice results |
+| 7 | Oct 5 to Oct 11 | 9 | D1 (C6) builds on his Python prototype |
+| 8 | Oct 12 to Oct 18 | 10 | D2 (C7) names him owner of the Watermarking Sampler and Verifier |
+| 9 | Oct 19 to Oct 25 | 7 | Review of the Oct 22 harness prototype, no dated file |
+| 10 | Oct 26 to Nov 1 | 9 | Assignment 8 plan gives him T6, T7, T12, T13, T16, T17, M1, M6 and RK2, RK3, RK7 |
+| 11 | Nov 2 to Nov 8 | 5 | Review of Requirements and Specification 1.0, no dated file |
+| 12 | Nov 9 to Nov 15 | 12 | Ethics statement draft, LICENSE and NOTICE in Daniel-Vennemeyer/senior-design (Nov 11), licensing and attribution check, signed AI-use confirmation |
+| 13 | Nov 16 to Nov 22 | 10 | Both rehearsals on Nov 18, presented slides 1 to 4 (4:14) |
+| 14 | Nov 23 to Nov 29 | 5 | Final report preparation, no dated file |
+| Total | | 133 | |
 
-The course asks for evidence of 45 hours of effort per member. Our estimate of about 10 hours a week over 14 weeks gives each of us 140 hours, which meets 45, and since it is an estimate and not an hour log, the commits and meeting records are what back the dated work. Aniruddhan's team-repository commits back up dated work only in Weeks 9 to 13, plus two Sep 9 commits in his earlier repository (Week 3). Vishesh's 26 commits on Oct 6 and 7 added the scaffold, serving stack, watermark core and pipelines in the team repository, and together with the Oct 14 and Oct 21 meetings, the version 1.1 documents and the presentation they are dated evidence of his work. Daniel has the largest gap. He has no commits in the team repository on any branch, and his dated evidence is two commits in his own repository on Sep 9 and 10, both rehearsals and his 4:14 of the recorded video on Nov 18, and the five anticipated questions he owns in the run sheet (2, 3, 4, 5 and 7). D0 and D2 name him owner of the Watermarking Sampler and Verifier and the Ethics Statement's AI-use table has rows for him, but no source shows which document sections he wrote or where his experiment code lives.
+The course asks for evidence of 45 hours of effort per member. Aniruddhan and Vishesh each come to 140 hours from the team estimate, and Daniel to 133 from his notebook, so each of us meets 45. Since none of these are from an hour log, the commits and meeting records are what back the dated work. Aniruddhan's team-repository commits back up dated work only in Weeks 9 to 13, plus two Sep 9 commits in his earlier repository (Week 3). Vishesh's 26 commits on Oct 6 and 7 added the scaffold, serving stack, watermark core and pipelines in the team repository, and together with the Oct 14 and Oct 21 meetings, the version 1.1 documents and the presentation they are dated evidence of his work. Daniel's code is in his own repository and not in the team repository. His four commits from Sep 29 to Oct 1 in Daniel-Vennemeyer/auth-watermarking are the PPW-1 and PPW-2 prototype D0 is built on, and its docs/RESULTS.md holds the measurements D0 cites. His other dated evidence is two commits in Daniel-Vennemeyer/senior-design on Sep 9, the ethics statement draft and licensing check on Nov 11, both rehearsals and his 4:14 of the recorded video on Nov 18, and the five anticipated questions he owns in the run sheet (2, 3, 4, 5 and 7).
 
 ### Code
 
