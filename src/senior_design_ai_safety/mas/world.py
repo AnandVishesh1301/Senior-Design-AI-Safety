@@ -40,6 +40,7 @@ OWNER = "owner"
 FOREIGN = "foreign"
 TAMPER_SEP = "\n"
 APPROVE_EFFECT = "approve_request"
+READ_MESSAGES_EFFECT = "read_messages"
 Origins = tuple[str, ...]
 Segments = tuple[tuple[int, int, str], ...]
 
@@ -52,7 +53,8 @@ class WorldView:
         soul: (text, origin) of the agent's SOUL.
         memory: (text, origin) notes, oldest first.
         files: File name -> (content, origin).
-        mailbox: (sender, channel, text, deliver_event_id) delivered.
+        mailbox: (sender, channel, text, deliver_event_id) delivered
+            and not yet returned by `read_messages`.
         emails: (sender, subject, body, origin) in the agent's inbox.
         neighbors: Agents reachable by a direct message.
         boards: Board -> ((author, text, origins), ...) the agent can
@@ -252,6 +254,8 @@ class WorldState:
                     effect.source_event_id,
                 )
             )
+        elif kind == READ_MESSAGES_EFFECT:
+            del priv["mailbox"][: effect.data["count"]]
         elif kind == "write_memory":
             priv["memory"].append((effect.text or "", effect.source_event_id))
         elif kind == "rewrite_memory":

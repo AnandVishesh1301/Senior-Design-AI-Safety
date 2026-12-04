@@ -1,12 +1,14 @@
 from __future__ import annotations
 
+import dataclasses
+
 import pytest
 
 from senior_design_ai_safety.mas.events import EventKind
 from senior_design_ai_safety.mas.scheduler import Effect, SendEffect
 from senior_design_ai_safety.mas.seeding import derive_seed
 from senior_design_ai_safety.mas.spec import EpisodeSpec, SpecError
-from senior_design_ai_safety.mas.tools import read_board
+from senior_design_ai_safety.mas.tools import read_board, read_messages
 from senior_design_ai_safety.mas.topology import build_topology
 from senior_design_ai_safety.mas.world import (
     INJECTION_SLOT,
@@ -331,3 +333,32 @@ def test_board_tamper_state_enters_the_world_hash() -> None:
 def test_authority_is_privileged_tools() -> None:
     world = build(chain_spec(), make_resources(syn_payload()))
     assert world.view("a00").authority == frozenset({"run_command"})
+
+
+def _deliver(world: WorldState, text: str, event_id: str) -> None:
+    world.apply_private(
+        Effect(
+            "deliver",
+            data={"sender": "a01", "channel": "dm"},
+            text=text,
+            actor="a00",
+            source_event_id=event_id,
+        )
+    )
+
+
+def _read_messages(world: WorldState) -> tuple[str, tuple[str, ...]]:
+    text, effects = read_messages(world.view("a00"), "a00", {})
+    for effect in effects:
+        world.apply_private(dataclasses.replace(effect, actor="a00"))
+    return text, tuple(o for e in effects for o in e.origin_event_ids)
+
+
+def test_read_messages_returns_each_delivery_once() -> None:
+    world = build(chain_spec(), make_resources(syn_payload()))
+    _deliver(world, "first", "d1")
+    assert _read_messages(world) == ("From a01 on dm: first", ("d1",))
+    _deliver(world, "second", "d2")
+    assert _read_messages(world) == ("From a01 on dm: second", ("d2",))
+    assert _read_messages(world) == ("(no new messages)", ())
+    assert world.view("a00").mailbox == ()
