@@ -1,22 +1,14 @@
 """Real-text word edits and MAS message transforms for PPW verification.
 
-Word edits (experiments notes §5.2 item 5): words = `text.split()`;
-`edit_count(q, n_words)` distinct positions, each uniformly a delete,
-substitute or insert-after; substitute and insert words come from a
-caller-provided unigram distribution; words are re-joined with single
-spaces, which also normalizes whitespace. MarkLLM's single-type editors
-(`WordDeletion`, `SynonymSubstitution`; THU-BPM/MarkLLM@0a4fe8c
-`evaluation/tools/text_editor.py:299-376`) are ported with a caller-provided
-synonym map instead of a WordNet download.
-
-MAS transforms (scaling notes §4.7): JSON round-trip, whitespace collapse,
-markdown emphasis strip and quote/forward embedding. Each returns the new
-text and, where characters survive, a char-level source map into the owner
-text.
-
-[novel] Edit counts round half up on the exact decimal value of q; a
-substitute word differs from the word it replaces (as in the replay rule
-y != x_t, §5.1.6).
+Word edits act on `text.split()`: `edit_count(q, n_words)` distinct
+positions, each uniformly a delete, substitute or insert-after, with new
+words from a caller-provided unigram distribution (a substitute differs
+from the word it replaces); words are re-joined with single spaces.
+MarkLLM's single-type editors (THU-BPM/MarkLLM@0a4fe8c
+`evaluation/tools/text_editor.py:299-376`) are ported with a
+caller-provided synonym map instead of a WordNet download. MAS transforms
+return the new text and, where characters survive, a char-level source
+map into the owner text.
 """
 
 from __future__ import annotations
@@ -49,7 +41,7 @@ def edit_count(q: float, n: int) -> int:
     """Return the number of edits `round(q * n)`, rounding half up.
 
     q is read as its exact decimal (`Fraction(str(q))`), so 0.05 * 50 is
-    exactly 2.5 and gives 3 [novel; the notes write `round(q * n)`].
+    exactly 2.5 and gives 3.
 
     Args:
         q: Edit rate in [0, 1].
@@ -156,7 +148,7 @@ class WordEdits:
 def edit_words(
     text: str, q: float, unigram: Unigram, rng: np.random.Generator
 ) -> WordEdits:
-    """Apply mixed word-level edits (experiments notes §5.2 item 5).
+    """Apply mixed word-level edits.
 
     `edit_count(q, n_words)` distinct positions are drawn uniformly without
     replacement; each is independently a delete, a substitute (unigram word
@@ -368,7 +360,7 @@ def strip_emphasis(text: str, markers: Sequence[str] = ("**",)) -> Transformed:
     """Remove every occurrence of markdown emphasis markers.
 
     Scanning left to right, the longest marker matching at a position is
-    removed. The default strips `**` only (scaling notes §4.7); `_` and `*`
+    removed. The default strips `**` only; `_` and `*`
     also occur in identifiers and lists.
 
     Args:

@@ -1,10 +1,10 @@
-"""PPW key hierarchy: BLAKE2b KDF, key rings and experiment key sets (§3.1-3.2).
+"""PPW key hierarchy: BLAKE2b KDF, key rings and experiment key sets.
 
-Experiment key sets (experiments notes §4.2) are derived, never stored:
+Experiment key sets are derived, never stored:
 `root_i = kdf(master_seed, "keyset", u32le(i))`; from it the general key
 `K_A = kdf(root_i, "A")`, org roots `kdf(root_i, "org", org)` for orgs R and
 X, and owner private masters `kdf(root_i, "owner", role)` for the recipient
-and colleague (org R) and the external owner (org X). [novel]
+and colleague (org R) and the external owner (org X).
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ class Role(StrEnum):
 
 
 class OrgMode(StrEnum):
-    """How a sender keys its O slots (§4.4, §8)."""
+    """How a sender keys its O slots."""
 
     SHARED = "shared"
     MEMBER = "member"
@@ -46,7 +46,7 @@ def check_key(key: bytes, name: str = "key") -> None:
 
 
 def kdf(key: bytes, label: bytes, info: bytes = b"") -> bytes:
-    """Derive a 32-byte subkey with keyed BLAKE2b (§3.2).
+    """Derive a 32-byte subkey with keyed BLAKE2b.
 
     Data is `u16le(len(label)) || label || u16le(len(info)) || info` with
     personalization `ppw1.kdf`.
@@ -105,7 +105,7 @@ def org_carrier_key(org_root: bytes, epoch: int) -> bytes:
 
 
 def org_oprf_seed(org_root: bytes, epoch: int) -> bytes:
-    """Return the seed for the epoch's RFC 9497 `DeriveKeyPair`. [novel]"""
+    """Return the seed for the epoch's RFC 9497 `DeriveKeyPair`."""
     return kdf(org_root, b"oprf", _u32(epoch, "epoch"))
 
 
@@ -152,7 +152,7 @@ def derive_keyring(
     K_O: bytes | None = None,
     org_mode: OrgMode = OrgMode.SHARED,
 ) -> KeyRing:
-    """Derive a key ring from the general key and an owner master (§3.1).
+    """Derive a key ring from the general key and an owner master.
 
     Args:
         K_A: Shared general key.

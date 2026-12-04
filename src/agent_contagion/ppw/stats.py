@@ -1,11 +1,10 @@
 """Null tails of the PPW verifier statistics as float64 log p-values.
 
 Text-only Gamma tail, clipped-likelihood (LR) and race-match Chernoff
-bounds, dual and Bonferroni corrections, and multiscale scan windows
-(PPW core spec §6, §9.1). Each p-value function takes the per-slot null
-parameters of the tested slots and their summed statistic, so it applies
-unchanged to any subset of slots (e.g. the chunks a record-confusion
-competitor does not share, §7.4).
+bounds, dual and Bonferroni corrections, and multiscale scan windows.
+Each p-value function takes the per-slot null parameters of the tested
+slots and their summed statistic, so it applies unchanged to any subset
+of slots (e.g. the chunks a record-confusion competitor does not share).
 """
 
 from __future__ import annotations
@@ -106,7 +105,7 @@ def _chernoff_min(
 
 
 def log_gamma_sf_int(y: float, n: int) -> float:
-    """Return log P(Gamma(n, 1) >= y), the text-only p-value (§6.1).
+    """Return log P(Gamma(n, 1) >= y), the text-only p-value.
 
     Uses P(Gamma(n,1) >= y) = P(Poisson(y) <= n-1), summed with
     logsumexp, so deep tails do not underflow.
@@ -138,7 +137,7 @@ def log_gamma_sf_int(y: float, n: int) -> float:
 
 
 def text_scores(u: np.ndarray) -> np.ndarray:
-    """Return per-slot text-only scores -log1p(-u) (§6.1).
+    """Return per-slot text-only scores -log1p(-u).
 
     Args:
         u: Keyed uniforms of the observed tokens, in [0, 1).
@@ -156,7 +155,7 @@ def text_scores(u: np.ndarray) -> np.ndarray:
 
 
 def lr_coefficients(p_hat: np.ndarray) -> np.ndarray:
-    """Return a_t = 1/p_hat_t - 1 with p_hat clipped to [1e-12, 1] (§6.2).
+    """Return a_t = 1/p_hat_t - 1 with p_hat clipped to [1e-12, 1].
 
     Args:
         p_hat: Scoring-LM probabilities of the observed tokens.
@@ -179,7 +178,7 @@ def lr_coefficients(p_hat: np.ndarray) -> np.ndarray:
 
 
 def lr_scores(a: np.ndarray, e: np.ndarray, B: float = LR_CLIP) -> np.ndarray:
-    """Return per-slot clipped LR scores min(a_t E_t, B) (§6.2).
+    """Return per-slot clipped LR scores min(a_t E_t, B).
 
     Args:
         a: LR coefficients (`lr_coefficients`); +inf allowed.
@@ -240,7 +239,7 @@ def _check_lr_inputs(a: np.ndarray, B: float) -> np.ndarray:
 def lr_log_mgf(lam: float, a: np.ndarray, B: float = LR_CLIP) -> np.ndarray:
     """Return per-slot log m_t(lam) = log E0[exp(-lam min(a_t E, B))].
 
-    Equals D:L92-93, m_t = (1 - r_t) / (1 + lam a_t) + r_t. Limits:
+    Equals m_t = (1 - r_t) / (1 + lam a_t) + r_t. Limits:
     a_t = 0 gives 0, a_t = inf gives -lam B.
 
     Args:
@@ -270,11 +269,10 @@ def lr_log_mgf(lam: float, a: np.ndarray, B: float = LR_CLIP) -> np.ndarray:
 def log_p_lr(z: float, a: np.ndarray, B: float = LR_CLIP) -> float:
     """Return the Chernoff bound on log P0(Z <= z), Z = sum min(a_t E_t, B).
 
-    Implements D:L94-97 with the §6.2 solver: 0 at or above the null
-    mean, -inf when z is at or below the smallest attainable Z (0, or
-    B per a_t = inf slot) and some slot can go below it, otherwise the
-    convex 1-D minimum of lam z + sum_t log m_t(lam). Slots with
-    a_t = 0 carry no evidence and are skipped.
+    0 at or above the null mean, -inf when z is at or below the smallest
+    attainable Z (0, or B per a_t = inf slot) and some slot can go below
+    it, otherwise the convex 1-D minimum of lam z + sum_t log m_t(lam).
+    Slots with a_t = 0 carry no evidence and are skipped.
 
     Args:
         z: Observed clipped LR statistic on the tested slots.
@@ -316,7 +314,7 @@ def log_p_lr(z: float, a: np.ndarray, B: float = LR_CLIP) -> float:
 
 @dataclass(frozen=True)
 class MatchCandidates:
-    """Race-match candidate set C_t of one slot (§6.3).
+    """Race-match candidate set C_t of one slot.
 
     Attributes:
         ids: Candidate token ids, strictly ascending.
@@ -371,7 +369,7 @@ def match_candidates(
     """Build C_t = top-k(p_hat) U {x_t}, deduplicated and renormalized.
 
     Zero-probability candidates other than x_t cannot win and are
-    dropped; p_hat(x_t) is floored at 1e-12 (the §6.2 clip).
+    dropped; p_hat(x_t) is floored at 1e-12.
 
     Args:
         top_ids: Top-k token ids of the scoring distribution.
@@ -422,7 +420,7 @@ def match_candidates(
 
 
 def match_weights(pi: np.ndarray, cap: float = MATCH_CAP) -> np.ndarray:
-    """Return w_t = max(0, logit(cap) - logit(pi_t)) (D:L103).
+    """Return w_t = max(0, logit(cap) - logit(pi_t)).
 
     Args:
         pi: Null match probabilities q_t(x_t), in (0, 1].
@@ -449,7 +447,7 @@ def match_indicator(
 ) -> np.ndarray:
     """Return M_t per hypothesis: does x_obs win the race over C_t?
 
-    The winner is argmax_c log u_c / q_c (§6.3; the same argmax as the
+    The winner is argmax_c log u_c / q_c (the same argmax as the
     sampler's Gumbel form log q_c - log(-log u_c)); ties go to the
     lowest token id.
 
@@ -493,7 +491,7 @@ def match_indicator(
 def log_p_match(s: float, pi: np.ndarray, w: np.ndarray) -> float:
     """Return the Chernoff bound on log P0(S >= s), S = sum w_t M_t.
 
-    M_t ~ Bernoulli(pi_t) under H0 (D:L107-108). The objective
+    M_t ~ Bernoulli(pi_t) under H0. The objective
     -lam s + sum_t log(1 - pi_t + pi_t e^{lam w_t}) is evaluated as
     lam (W_max - s) + sum_t [log pi_t + softplus(log1p(-pi_t)
     - lam w_t - log pi_t)], never forming e^{lam w}. Returns 0 at or
@@ -559,7 +557,7 @@ def log_p_match(s: float, pi: np.ndarray, w: np.ndarray) -> float:
 
 
 def log_p_dual(lp_lr: float, lp_match: float) -> float:
-    """Return log min(1, 2 min(p_LR, p_match)) (D:L110).
+    """Return log min(1, 2 min(p_LR, p_match)).
 
     Args:
         lp_lr: log p of the clipped LR test.
@@ -631,7 +629,7 @@ def scan_windows(
     ratio: float = 1.5,
     stride_frac: int = 4,
 ) -> list[tuple[int, int]]:
-    """Return the multiscale scan windows over n scored positions (§9.1).
+    """Return the multiscale scan windows over n scored positions.
 
     Lengths L_i = floor(L0 ratio^i) while L_i < n, in exact rational
     arithmetic with ratio read as its shortest decimal (as
@@ -677,7 +675,7 @@ def scan_windows(
 
 
 def log_p_scan(lp_whole: float, lp_windows: Sequence[float]) -> float:
-    """Return log min(1, 2 p_whole, 2W min_w p_w) (D:L132).
+    """Return log min(1, 2 p_whole, 2W min_w p_w).
 
     Args:
         lp_whole: log p of the whole text.

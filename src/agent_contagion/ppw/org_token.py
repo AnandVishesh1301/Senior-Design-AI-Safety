@@ -1,35 +1,14 @@
 """PPW anonymous org tokens: VOPRF issuance, 56-bit payload, verification.
 
-Anonymous-token organization mode of the PPW draft (D:L121-127; spec
-§8.3). A member blinds its token input, the org issuer blind-evaluates it
-with a DLEQ proof under the epoch key (RFC 9497 modeVOPRF, ``voprf``), and
-the member finalizes and keeps a 32-bit tag. Each message carries a fresh
-56-bit payload ``(id << 32) | tag`` as four 14-bit chunks in org slots.
-The recipient list-decodes the best payloads from per-chunk score tables
-and sends ``(epoch, id, tag)`` candidates (never the text) to a designated
-verification service, which recomputes the tag with the epoch's secret
-key and keeps a spent-token registry.
-
-Novel reconstruction choices (spec §15 rows 27-32; the draft gives only
-the bit sizes):
-
-- 27: the OPRF input is the token itself,
-  ``b"PPW1-orgtok" || org_id || u32be(epoch) || u24be(id)``.
-- 28: the tag is the first 4 bytes (big-endian) of the RFC 9497 output.
-- 29: payload ``P = (id << 32) | tag``; chunk ``j = (P >> 14j) & 0x3FFF``.
-- 30: list decoding is the exact k-best of the chunk-score sum (heap over
-  sorted-rank tuples with a visited set).
-- 31: the registry maps ``(epoch, id)`` to a SHA-256 digest of the
-  verified token-id sequence: re-verifying the same artifact is
-  idempotent; another artifact with a spent token is a REPLAY.
-- 32: RFC 9497 VOPRF, ristretto255-SHA512, on rbcl.
-
-Further novel encodings: the DeriveKeyPair info string
-(``b"PPW1-orgtok-key" || org_id || u32be(epoch)``) and the text digest
-(SHA-256 of ``b"PPW1-textdigest" || u32le(token)...``). The service
-raises when given more candidates than its limit instead of truncating,
-and the limit counts claims (payloads x epochs), so the bound stays
-64 * 2^-32 for any number of epochs searched (spec verifier E6).
+A member blinds its token input, the org issuer blind-evaluates it with a
+DLEQ proof under the epoch key (RFC 9497 modeVOPRF, ristretto255-SHA512,
+``voprf``), and the member finalizes and keeps a 32-bit tag. Each message
+carries a fresh 56-bit payload ``(id << 32) | tag`` as four 14-bit chunks
+in org slots. The recipient list-decodes the best payloads from per-chunk
+score tables and sends ``(epoch, id, tag)`` candidates (never the text)
+to a designated verification service, which recomputes the tag with the
+epoch's secret key and keeps a spent-token registry. The PPW draft gives
+only the bit sizes; the encodings here are this implementation's.
 """
 
 from __future__ import annotations
@@ -497,11 +476,11 @@ def text_digest(token_ids: Sequence[int] | np.ndarray) -> bytes:
 def random_tag_acceptance_bound(n_checks: int = MAX_CANDIDATES) -> float:
     """Return the per-text random-tag acceptance bound ``n_checks * 2^-32``.
 
-    Union bound over the tag checks a foreign text can trigger (D:L127;
-    spec §8.3): each check of a tag independent of the PRF passes with
-    probability 2^-32. ``n_checks`` counts claims, i.e. payloads x epochs
-    searched; the draft's 1.49e-8 is 64 checks in total (verifier E6), so
-    with ``E_s`` epochs send ``64 // E_s`` payloads per epoch.
+    Union bound over the tag checks a foreign text can trigger: each
+    check of a tag independent of the PRF passes with probability 2^-32.
+    ``n_checks`` counts claims, i.e. payloads x epochs searched; the PPW
+    draft's 1.49e-8 is 64 checks in total, so with ``E_s`` epochs send
+    ``64 // E_s`` payloads per epoch.
 
     Args:
         n_checks: Tag checks per text.
@@ -547,9 +526,10 @@ class VerificationService:
     hold (rotated out) are skipped. At most ``max_candidates`` claims
     (payloads x epochs) per call, so random-tag acceptance per text is at
     most ``random_tag_acceptance_bound(max_candidates)``; the default 64
-    is D:L127's "at most 64 fresh candidate checks" (verifier E6).
+    is the PPW draft's "at most 64 fresh candidate checks". More claims
+    than the limit raise instead of being truncated.
 
-    Caveats (D:L127; verifier E6): any carrier-key holder can list-decode
+    Caveats: any carrier-key holder can list-decode
     a member's payload, so a replayer whose copy reaches the service first
     gets MEMBER and the honest original then gets REPLAY; and a verbatim
     copy of a verified artifact has the same digest and re-verifies.

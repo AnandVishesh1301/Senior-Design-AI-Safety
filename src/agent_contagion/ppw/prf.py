@@ -1,11 +1,11 @@
-"""PPW keyed uniforms: BLAKE2b context seeds + SplitMix64 or AES (§3.3-3.6).
+"""PPW keyed uniforms: BLAKE2b context seeds + SplitMix64 or AES.
 
 `u(seed, eta, x) = unit(mix64(k + (x+1)*GAMMA))` with
 `k = mix64(seed + (eta+1)*GAMMA)`, all arithmetic mod 2^64; `unit` maps to
 odd multiples of 2^-53, strictly inside (0, 1). The AES option replaces the
 two mixer levels by `AES-128_{seed16}(u64le(eta) || u64le(x))[0:8]`.
 
-Model limits (spec E10, no code impact): SplitMix streams of two hypotheses
+Model limits (no code impact): SplitMix streams of two hypotheses
 overlap, `u(eta2, x) = u(eta1, x + d)`, when `k2 - k1 = d*GAMMA` with
 `|d| < V` (about 3.5e-5 per private slot at 2^16 hypotheses); tokens with
 `p < ~1e-16` can never win a race because `-log u >= 1.1e-16`.
@@ -96,7 +96,7 @@ def mix64(z: object) -> np.ndarray:
 
 
 def unit(z: object) -> np.ndarray:
-    """Map 64-bit words to `((z >> 12) * 2 + 1) * 2^-53` (§3.5).
+    """Map 64-bit words to `((z >> 12) * 2 + 1) * 2^-53`.
 
     Computed as `((z >> 11) | 1) * 2^-53`, the same integer.
 
@@ -128,7 +128,7 @@ def _ctx_message(code: str, ctx: Sequence[int]) -> bytes:
 
 
 def ctx_seed(key: bytes, code: str, ctx: Sequence[int]) -> int:
-    """Return the 64-bit BLAKE2b context seed (§3.3).
+    """Return the 64-bit BLAKE2b context seed.
 
     Message `u8(code) || u8(len(ctx)) || u32le(ctx[0]) || ...`, keyed
     BLAKE2b-64 with personalization `ppw1.ctx`, read little-endian.
@@ -149,7 +149,7 @@ def ctx_seed(key: bytes, code: str, ctx: Sequence[int]) -> int:
 
 
 def ctx_seed16(key: bytes, code: str, ctx: Sequence[int]) -> bytes:
-    """Return the 16-byte AES key of a context (§3.6, `ppw1.ctxaes`)."""
+    """Return the 16-byte AES key of a context (`ppw1.ctxaes`)."""
     check_key(key)
     return hashlib.blake2b(
         _ctx_message(code, ctx), key=key, digest_size=16, person=_CTX_AES_PERSON
@@ -184,7 +184,7 @@ def words(seed: int, hyp: object, tokens: object) -> np.ndarray:
 
 
 def words_aes(seed16: bytes, hyp: object, tokens: object) -> np.ndarray:
-    """Return `u64le(AES-128_{seed16}(u64le(eta) || u64le(x))[0:8])` (§3.6).
+    """Return `u64le(AES-128_{seed16}(u64le(eta) || u64le(x))[0:8])`.
 
     Args:
         seed16: 16-byte AES key from `ctx_seed16`.
@@ -214,7 +214,7 @@ def words_aes(seed16: bytes, hyp: object, tokens: object) -> np.ndarray:
 
 
 def uniforms(seed: int, hyp: object, tokens: object) -> np.ndarray:
-    """Return keyed uniforms `u(seed, eta, x)` on a hyp x token grid (§3.4).
+    """Return keyed uniforms `u(seed, eta, x)` on a hyp x token grid.
 
     Args:
         seed: Context seed in [0, 2^64).
@@ -228,7 +228,7 @@ def uniforms(seed: int, hyp: object, tokens: object) -> np.ndarray:
 
 
 def uniforms_aes(seed16: bytes, hyp: object, tokens: object) -> np.ndarray:
-    """Return AES-PRF uniforms on a hyp x token grid (§3.6)."""
+    """Return AES-PRF uniforms on a hyp x token grid."""
     return unit(words_aes(seed16, hyp, tokens))
 
 

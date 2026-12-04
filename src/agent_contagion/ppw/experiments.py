@@ -1,45 +1,14 @@
 """PPW experiment configs: validation, decision cells, shards, trial seeds.
 
 One file per experiment, `configs/ppw/experiments/<EXX>.yaml`, holds the
-protocol of one draft table (workspace notes `20261006_ppw_experiments.md`
-§8-9). This module does no IO: the caller parses the YAML and passes the
-mapping to `parse_experiment`, which returns frozen dataclasses or raises
-`ExperimentConfigError`.
-
-Top-level keys: `experiment` (id, e.g. E01, E23r, E13q25), `table`,
-`regime` (replay | real | null), `N` (records per owner DB, 100000),
-`keysets` (20), `seed` (key master seed, 0), `notes`, `calibration`
-({trials, n}: separate-seed calibration split for weighted rounds and
-tilt), `tilt_targets` ({weak, default}: replay perplexity ratios),
-`tilt_strong_factor`, `options` and `generation` (free-form,
-regime-specific blocks not interpreted here), `arms`. Real regime only:
-`generations` (experiment whose texts are verified; default itself),
-`scopes` (nonce scopes of dialogues), `tournament` ({n_A, n_O, n_P} of
-tournament texts), `analyses` (`REAL_ANALYSES`) and `openings`
-(generated tokens of the entropy openings). Per-arm keys, set at
-the top level and overridden per entry of `arms` (each with a `name`;
-default one arm `main`): `sampler` (ppw | tournament | tilt | plain),
-`codeword` (3x16 | 4x12, or a list), `shares`, `k_P`, `h` (int or list),
-`verifiers` (text | lr | match | dual for PPW; binomial_db | binomial_blind
-for the tournament detectors), `lengths` or `compositions` (segments
-`<O|C|E|H|F><n>` joined by `+`: owner, colleague, external, human,
-foreign; real arms may leave both empty = whole messages), `writer`
-(code of the single writer of `lengths`, O), `text_types`,
-`trials_per_cell`, `edits` ({kind: token | word, rates}), `scan` (bool
-or [whole, scan]), `hmm`, `models`, `prefixes` (generic |
-true | empty), `org_mode` (shared | token), `private`, `rounds` ([n_A,
-n_O, n_P]), `weightings` (unweighted | weighted), `tilts` (weak | default
-| strong), `bank_classes`, `class_banks` ({name: [classes]}), `paired`.
-Replay arms are checked for consistency (PPW statistics with the ppw
-sampler, binomial detectors iff a tournament arm has private rounds);
-real and null arms only for known values.
+protocol of one table of the PPW draft. No IO here: `parse_experiment`
+takes the parsed YAML mapping and returns frozen dataclasses (their
+attributes document the keys) or raises `ExperimentConfigError`. Per-arm
+keys may be set at the top level and overridden per entry of `arms`.
 
 A decision cell is one point of an arm's factor grid (`AXES`). Paired
-axes (`DEFAULT_PAIRED` plus the arm's `paired`) do not enter the
-generation key, so every trial's text is drawn once and evaluated in all
-of their cells with common random numbers (notes E01, E02, E07). Trial
-seeds are `BLAKE2b(run_set_id, experiment, cell, trial)` over canonical
-JSON, with `cell` the generation key (§4.2) [novel encoding].
+axes do not enter the generation key, so every trial's text is drawn
+once and evaluated in all of their cells with common random numbers.
 """
 
 from __future__ import annotations
@@ -912,7 +881,7 @@ def shard_range(n_trials: int, shard: int, num_shards: int) -> range:
 
 
 def keyset_of(trial: int, keysets: int) -> int:
-    """Return the key set of a trial, `trial mod keysets` (§4.2)."""
+    """Return the key set of a trial, `trial mod keysets`."""
     return _int(trial, "trial", 0) % _int(keysets, "keysets", 1)
 
 
@@ -923,7 +892,7 @@ def trial_seed(
 
     The message is `json.dumps([run_set_id, experiment, cell, trial])`
     with sorted keys and no whitespace; the digest is 8 bytes with
-    personalization `ppw1.trial`, read little-endian. [novel encoding]
+    personalization `ppw1.trial`, read little-endian.
 
     Args:
         run_set_id: Run-set id.

@@ -1,24 +1,14 @@
-"""Shared-round tournament sampler and its binomial detectors (spec §11).
+"""Shared-round tournament sampler and its binomial detectors.
 
-At each eligible position (the PPW skip rules: t >= h, first occurrence
-of the context, no special id) the sampler applies L = n_A + n_O + n_P
-keyed rounds in the order A..A, O..O, P..P,
-`p_l(x) = p_{l-1}(x) (1 + g_l(x) - E_{p_{l-1}} g_l)` (D:L288; transformers
-SynthID `update_scores`), then samples x ~ p_L with an RNG independent of
-every key. `g_l(x)` is the lsb of the PRF word of the layer key, context,
-`eta_l` and x. A and O rounds use `eta_l = l`; private round l carries
-byte j = (l - n_A - n_O) mod 4 of the fixed 32-bit address (no nonce,
-D:L283) with `eta_l = (l << 40) | (j << 32) | byte`. [novel: round order,
-byte mapping and eta encoding, spec §15 #44]
-
-Under H0 each layer's match count is Binomial(n R, 1/2) (D:L290); with
-integer round weights the null is the exact convolution of scaled
-binomials (D:L322). Private decoding scores `S(a) = sum_j T_j[a_j]` over
-the four address bytes: DB-constrained (argmax over the owner's records,
-foreign-text bound `N p` and the record-confusion bound
-`sum_S n_S p_{S^c}` over shared-byte subsets) or blind (per-byte argmax,
-bound `2^32 p`, then DB lookup; a miss is INVALID). Both private decoders
-use the PPW levels (alpha_FA, alpha_conf, alpha_likely). [novel, A21]
+At each eligible position (the PPW skip rules) the sampler applies
+L = n_A + n_O + n_P keyed rounds in the order A..A, O..O, P..P,
+`p_l(x) = p_{l-1}(x) (1 + g_l(x) - E_{p_{l-1}} g_l)` (as transformers
+SynthID `update_scores`), then samples x ~ p_L with an RNG independent
+of every key. `g_l(x)` is the lsb of the PRF word of the layer key,
+context, `eta_l` and x. A and O rounds use `eta_l = l`; private round l
+carries byte j = (l - n_A - n_O) mod 4 of the 32-bit address (no nonce)
+with `eta_l = (l << 40) | (j << 32) | byte`. Round order, byte mapping
+and eta encoding are not specified in the PPW draft.
 """
 
 from __future__ import annotations
@@ -69,8 +59,8 @@ def _count(value: int, name: str) -> int:
 class TournamentConfig:
     """Round allocation and optional detector weights of the tournament.
 
-    Draft allocations: (2, 3, 20) default, (0, 0, 32) private-only,
-    (8, 0, 0) AI-only, (4, 3, 20), (4, 4, 12) (D:L300-310).
+    Allocations used: (2, 3, 20) default, (0, 0, 32) private-only,
+    (8, 0, 0) AI-only, (4, 3, 20), (4, 4, 12).
 
     Attributes:
         n_A: General (AI) rounds.
@@ -229,8 +219,7 @@ def tournament_update(p: object, g: object) -> np.ndarray:
 
     Each round multiplies by `1 + m0` where `g = 1` and by `m0` where
     `g = 0`, with `m0 = 1 - E g` the normalized mass of `g = 0` tokens;
-    this equals the D:L288 update, keeps every factor >= 0 and preserves
-    the total mass.
+    this keeps every factor >= 0 and preserves the total mass.
 
     Args:
         p: (V,) probabilities summing to 1 within 1e-4 (renormalized).
@@ -359,7 +348,7 @@ def reweighted_step(
 def sample_step(
     p: object, state: TournamentState, ids: object | None = None
 ) -> int:
-    """Sample one token with the shared-round tournament (§11.1).
+    """Sample one token with the shared-round tournament.
 
     Args:
         p: (V,) next-token probabilities summing to 1 within 1e-4.
@@ -405,7 +394,7 @@ def tournament_evidence(
     seen: set[tuple[int, ...]] | None = None,
     special_ids: frozenset[int] = frozenset(),
 ) -> TournamentEvidence:
-    """Compute the round bits of a message for detection (D:L290).
+    """Compute the round bits of a message for detection.
 
     Args:
         tokens: Generated token ids of one message (no prompt).
@@ -463,10 +452,9 @@ def round_matches(ev: TournamentEvidence, address: int) -> np.ndarray:
 
 
 def quantized_round_weights(q: Sequence[float]) -> tuple[int, ...]:
-    """Return round weights `clip(floor(8 r_l + 1/2), 1, 8)` (§11.2).
+    """Return round weights `clip(floor(8 r_l + 1/2), 1, 8)`.
 
-    `r_l = logit(q_l) / max_l logit(q_l)`; ties round half up. [novel,
-    spec §11.2 / A22]
+    `r_l = logit(q_l) / max_l logit(q_l)`; ties round half up.
 
     Args:
         q: Per-round H1 match rates `P(g_l(x_t) = 1)` from calibration
@@ -558,7 +546,7 @@ def _saddle(groups: list[tuple[int, int]], g: int) -> float:
 def log_weighted_tail(g: int, weights: Sequence[int], n: int) -> float:
     """Return log P(sum_l w_l B_l >= g) with B_l ~ Binomial(n, 1/2) iid.
 
-    Exact convolution of the scaled binomials (D:L322), evaluated under an
+    Exact convolution of the scaled binomials, evaluated under an
     exponential tilt that centres the pmf at g, so deep tails do not
     underflow. A single distinct weight reduces to `log_binom_tail`.
 
@@ -608,7 +596,7 @@ def weighted_null_pmf(weights: Sequence[int], n: int) -> np.ndarray:
 
 
 def layer_log_p(ev: TournamentEvidence, layer: str) -> float:
-    """Return the (weighted) binomial log p of the A or O layer (D:L290).
+    """Return the (weighted) binomial log p of the A or O layer.
 
     No multiplicity is applied: an org verifier searching E epochs takes
     `stats.log_bonferroni(min_e log p_e, E)`.
@@ -727,17 +715,17 @@ def _status(log_fa: float, log_conf: float, p: PPWParams) -> Status:
 def decode_db(
     ev: TournamentEvidence, addresses: object, p: PPWParams
 ) -> PrivateDecision:
-    """Decode the private address over the owner's DB (D:L290, §11.1).
+    """Decode the private address over the owner's DB.
 
     The record maximizing `S(a)` (ties to the lowest row) is accepted iff
     `N p <= alpha_FA` and the record-confusion bound `<= alpha_conf`. The
     confusion bound is per candidate: empirically conservative, not a
-    proven level (spec E3).
+    proven level.
 
     Args:
         ev: Evidence under the owner's keys.
         addresses: (N,) unique 32-bit record addresses; revoked records
-            must stay in (spec E3).
+            must stay in.
         p: Parameters (levels).
 
     Returns:
@@ -763,12 +751,11 @@ def decode_db(
 def decode_blind(
     ev: TournamentEvidence, addresses: object, p: PPWParams
 ) -> PrivateDecision:
-    """Decode the address blindly over all 2^32, then look it up (§11.1).
+    """Decode the address blindly over all 2^32, then look it up.
 
     Per-byte argmax (ties to the lowest value) with the foreign bound
     `2^32 p`; an address outside the DB is INVALID. A hit gets the same
-    record-confusion guard and levels as `decode_db`. [novel: the
-    confusion guard on hits]
+    record-confusion guard and levels as `decode_db`.
 
     Args:
         ev: Evidence under the owner's keys.

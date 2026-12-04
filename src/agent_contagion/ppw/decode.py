@@ -1,33 +1,11 @@
 """PPW artifact verification: evidence, layer tests, private decoding.
 
-Implements the verifier of the PPW draft (spec §6.5, §7, §8.1-8.3,
-§9.1, §7.7) on retokenized ids. Pure: scoring-model probabilities come
-in as arrays (`ScoringInputs`). Per layer, slots come from
-`slots.plan_slots` (first occurrence, prompt skip, special ids) with one
-evidence scope across the accumulated messages. Evidence is oriented so
-that larger means more watermark: text-only Y, negated clipped LR -Z,
-weighted match S.
-
-- General (A): one hypothesis; level `alpha_A`; corrections C_stat
-  (2 for dual) and the scan weight.
-- Org, shared epoch key or per-member service: the best (key, nonce)
-  over every key of `OrgVerifier` and 2^k_O nonces per message;
-  Bonferroni `C_stat * n_keys * 2^(k_O k)` at `alpha_O` (§8.1-8.2).
-  Session scope: one org nonce for all messages, `C_stat * n_keys *
-  2^k_O`.
-- Org, anonymous token: per epoch, 4 x 2^14 chunk tables from the
-  carrier key; exact k-best payloads (`org_token.list_decode`) go to the
-  verification service; at most `org_token_candidates` claims in total
-  (spec E6), split evenly across epochs and dual statistics. [novel]
-- Private: exact top-1 over `N 2^k_P` hypotheses, B_FA and B_conf, and
-  statuses (`decode_private`). Message scope with k <= 3 messages: each
-  message is decoded alone; every record any message names at LIKELY or
-  better is then tested jointly with each message's best nonce, with
-  `B_FA = C_stat N 2^(k_P k) p` (§7.7). Session scope: one nonce, so the
-  messages are decoded as one.
-- Scan (one message): windows of `stats.scan_windows` over all scored
-  slots; A/O use `stats.log_p_scan`; private regions carry weight 2
-  (whole) or 2W (window) on both bounds, same region for both (§9.1).
+Pure: runs on retokenized ids, and scoring-model probabilities come in as
+arrays (`ScoringInputs`). Per layer, slots come from `slots.plan_slots`
+with one evidence scope across the accumulated messages. Evidence is
+oriented so that larger means more watermark: text-only Y, negated
+clipped LR -Z, weighted match S. Each layer test states its own
+multiplicity corrections.
 """
 
 from __future__ import annotations
@@ -147,8 +125,8 @@ def scoring_from_probs(
 ) -> ScoringInputs:
     """Build scoring inputs from per-position distributions (p_hat = p).
 
-    For replay, where the scorer is the generating distribution
-    (spec §5.4). Each distribution is renormalized as the sampler does;
+    For replay, where the scorer is the generating distribution. Each
+    distribution is renormalized as the sampler does;
     top-k ties at the k-th value go to the lowest token ids, as for real
     text (`stats.top_candidates` over the vocabulary).
 
@@ -189,7 +167,7 @@ def scoring_from_probs(
 
 @dataclass(frozen=True, eq=False)
 class Evidence:
-    """Scored slots of one or more messages, in order (§4.1, §6).
+    """Scored slots of one or more messages, in order.
 
     Attributes:
         message: (n,) message index of each slot.
@@ -349,7 +327,7 @@ def slot_scores(
     eta: object,
     p: PPWParams,
 ) -> np.ndarray:
-    """Return slot i's evidence under each race hypothesis eta (§6.1-6.3).
+    """Return slot i's evidence under each race hypothesis eta.
 
     Args:
         ev: Evidence.
@@ -396,7 +374,7 @@ def private_tables(
     statistic: Statistic,
     slots: np.ndarray | None = None,
 ) -> ChunkTables:
-    """Return the per-chunk private evidence tables over 2^w values (§7.1).
+    """Return the per-chunk private evidence tables over 2^w values.
 
     Slot t's row is its evidence under `eta = (j_t << 32) | v` for every
     chunk value v.
@@ -433,7 +411,7 @@ def private_tables(
 
 @dataclass(frozen=True)
 class LayerTest:
-    """General (A) or keyed org (O) test of an artifact (§6.5, §8.1-8.2).
+    """General (A) or keyed org (O) test of an artifact.
 
     Attributes:
         layer: 'A' or 'O'.
@@ -539,6 +517,10 @@ def general_test(
 ) -> LayerTest:
     """Test the general (A) layer at `alpha_A` (one hypothesis, eta = 0).
 
+    The p-value is corrected by C_stat (2 for the dual statistic) and,
+    with `scan`, by the scan weight: windows of `stats.scan_windows` over
+    all scored slots are tested with `stats.log_p_scan`.
+
     Args:
         ev: Evidence (one or more messages, pooled).
         keys: Key ring holding the shared general key `K_A`.
@@ -557,7 +539,7 @@ def general_test(
 
 @dataclass(frozen=True, eq=False)
 class OrgVerifier:
-    """A recipient's org-membership verification setup (§8).
+    """A recipient's org-membership verification setup.
 
     Attributes:
         mode: SHARED (keys by (epoch,)), MEMBER (by (member, epoch)) or
@@ -598,7 +580,7 @@ def org_verifier(
     members: Sequence[int] = (),
     service: VerificationService | None = None,
 ) -> OrgVerifier:
-    """Derive an org verifier from the org root key (§3.1, §8).
+    """Derive an org verifier from the org root key.
 
     Args:
         mode: SHARED, MEMBER or TOKEN.
@@ -637,6 +619,10 @@ def org_keyed_test(
 ) -> LayerTest:
     """Test the O layer in shared-key or member mode at `alpha_O`.
 
+    Takes the best (key, nonce) over every key of `org` and 2^k_O nonces
+    per message, with Bonferroni factor `C_stat * n_keys * 2^(k_O k)` for
+    k messages, or `C_stat * n_keys * 2^k_O` in session scope.
+
     Args:
         ev: Evidence (messages pooled; one nonce per message, one per
             session in session scope).
@@ -657,7 +643,7 @@ def org_keyed_test(
 
 @dataclass(frozen=True)
 class OrgTokenTest:
-    """Anonymous-token org verification of one message (§8.3).
+    """Anonymous-token org verification of one message.
 
     Attributes:
         status: MEMBER, NOT_VERIFIED or REPLAY.
@@ -683,10 +669,13 @@ def org_token_test(
     p: PPWParams,
     statistic: Statistic,
 ) -> OrgTokenTest:
-    """List-decode the org-token payload and query the service (§8.3).
+    """List-decode the org-token payload and query the service.
 
     Per epoch, slot t's chunk is `chunk_of(K_Oc^e, ctx, 4)` and its row
-    is its evidence under `eta = (j << 32) | v` for all 2^14 values.
+    is its evidence under `eta = (j << 32) | v` for all 2^14 values. The
+    exact k-best payloads (`org_token.list_decode`) go to the
+    verification service: at most `p.org_token_candidates` claims in
+    total, split evenly across epochs and dual statistics.
 
     Args:
         ev: Evidence of one message.
@@ -745,7 +734,7 @@ def org_token_test(
 
 @dataclass(frozen=True)
 class PrivateResult:
-    """Private (owner) verification of an artifact (§7.5, §7.7, §9.1).
+    """Private (owner) verification of an artifact.
 
     Attributes:
         status: AUTHENTICATED, LIKELY or ABSTAIN.
@@ -776,7 +765,15 @@ def private_test(
     scan: bool = False,
     method: str = "ta",
 ) -> PrivateResult:
-    """Decode the private layer and decide its status (§7, §7.7, §9.1).
+    """Decode the private layer and decide its status.
+
+    Exact top-1 over `N 2^k_P` hypotheses gives B_FA, B_conf and a status
+    (`decode_private`). In message scope with k <= 3 messages, each
+    message is decoded alone; every record a message names at LIKELY or
+    better is then tested jointly with each message's best nonce, with
+    `B_FA = C_stat N 2^(k_P k) p`. In session scope the messages share
+    one nonce and are decoded as one. Scan regions carry weight 2 (whole
+    message) or 2W (window) on both bounds, same region for both.
 
     Args:
         ev: Evidence (messages pooled; `p.nonce_scope` decides whether
@@ -903,8 +900,8 @@ def verify_artifact(
 ) -> VerificationResult:
     """Verify an artifact under every layer the verifier holds keys for.
 
-    One evidence scope spans the messages (cross-message dedup, D:L74).
-    Measured on tars (one CPU thread, node load ~570 on 255 cores): a
+    One evidence scope spans the messages (cross-message dedup).
+    Measured on one CPU thread of a heavily loaded node: a
     150-token replay message (~70 P slots), N = 1e5, k_P = 8, 3x16,
     takes 0.17-0.21 s with LR and 0.21-0.42 s with text-only, watermarked
     or not (tables ~3 ms per P slot, TA 20-70 ms, competitor counts

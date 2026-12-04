@@ -1,4 +1,4 @@
-"""PPW exponential-race sampler, numpy reference (§5.1-5.3).
+"""PPW exponential-race sampler, numpy reference.
 
 At a fresh slot the token is `argmax_{x: p(x)>0} log p(x) - log(-log u(x))`
 (the Gumbel form of `argmax log u / p`), float64, ties to the lowest id.
@@ -73,7 +73,7 @@ def check_probs(p: object) -> np.ndarray:
 
 
 def race_argmax(p: object, u: object, ids: object | None = None) -> int:
-    """Return the race winner `argmax_{p>0} log p - log(-log u)` (§5.1).
+    """Return the race winner `argmax_{p>0} log p - log(-log u)`.
 
     Args:
         p: (V,) probabilities (any positive scale; zeros never win).
@@ -239,11 +239,11 @@ def start_message(
     org_payload: int | None = None,
     special_ids: frozenset[int] = frozenset(),
 ) -> SamplerState:
-    """Create the sampler state of one message (§5.1, nonce scope D:L74).
+    """Create the sampler state of one message.
 
     Message scope: fresh `seen`; `nu_P` and `nu_O` given or drawn with
     `secrets`. Session scope: `nu_P`, `nu_O` and `seen` come from
-    `session` (one org nonce per session, experiments notes E14).
+    `session` (one org nonce per session).
 
     Args:
         keys: Sender key ring.
@@ -283,7 +283,7 @@ def start_message(
 
 
 def begin_step(state: SamplerState) -> StepPlan:
-    """Plan the next position and mark its context seen (§4.1, §4.4).
+    """Plan the next position and mark its context seen.
 
     Args:
         state: Message state; `state.seen` is updated.
@@ -348,7 +348,7 @@ def plan_uniforms(plan: StepPlan, ids: object) -> np.ndarray:
 def sample_step(
     p: object, state: SamplerState, ids: Sequence[int] | None = None
 ) -> int:
-    """Sample one token with the PPW sampler (§5.1); mutates `state`.
+    """Sample one token with the PPW sampler; mutates `state`.
 
     Args:
         p: (V,) next-token probabilities, summing to 1 within 1e-4

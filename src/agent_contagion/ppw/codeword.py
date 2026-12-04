@@ -1,11 +1,11 @@
-"""PPW record addresses and codewords (§3.7-3.8).
+"""PPW record addresses and codewords.
 
 `pi_KR` is a 10-round balanced Feistel network on 32-bit addresses with
 BLAKE2b round functions; the private codeword is
 `c(a, nu) = base48(a) XOR mask48(nu)`, split into `K` little-end chunks of
 `width` bits. `RecordIndex` holds an owner DB's base and mask chunks; the
-per-chunk inverted lists over base chunk values, which serve every nonce
-(§3.8), are `decode_private.DecodeIndex`.
+per-chunk inverted lists over base chunk values, which serve every nonce,
+are `decode_private.DecodeIndex`.
 """
 
 from __future__ import annotations
@@ -160,8 +160,8 @@ class RecordIndex:
     """One owner's record DB: addresses and codeword chunk tables.
 
     Rows are record order. Revoked records must stay in the index: a
-    deleted record's texts would fall outside both private guards (spec
-    E3). `decode_private.decode_index` adds the inverted lists.
+    deleted record's texts would fall outside both private guards.
+    `decode_private.decode_index` adds the inverted lists.
 
     Attributes:
         addresses: (N,) uint32 record addresses, unique.
@@ -186,7 +186,7 @@ class RecordIndex:
 
 
 def build_index(addresses: object, keys: KeyRing, p: PPWParams) -> RecordIndex:
-    """Build the record index of an owner DB (§3.8, §7.2).
+    """Build the record index of an owner DB.
 
     Args:
         addresses: (N,) unique 32-bit record addresses in record order.
@@ -221,7 +221,7 @@ def build_index(addresses: object, keys: KeyRing, p: PPWParams) -> RecordIndex:
 
 
 def synthetic_addresses(tabs: np.ndarray, n_records: int) -> np.ndarray:
-    """Return addresses `pi(i)` of records i = 0..n_records-1 (D:L41)."""
+    """Return addresses `pi(i)` of records i = 0..n_records-1."""
     if not 1 <= n_records <= 2**ADDRESS_BITS:
         raise ValueError(f"n_records={n_records} outside [1, 2^32]")
     return permute(tabs, np.arange(n_records, dtype=np.uint64))

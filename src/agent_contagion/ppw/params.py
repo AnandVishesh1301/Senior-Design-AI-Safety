@@ -1,4 +1,4 @@
-"""PPW parameters: one frozen, validated dataclass (spec §13)."""
+"""PPW parameters: one frozen, validated dataclass."""
 
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ def share_fractions(shares: tuple[Real, ...]) -> tuple[Fraction, ...]:
 
 @lru_cache(maxsize=64)
 def layer_thresholds(shares: tuple[Real, ...]) -> tuple[int, int]:
-    """Return integer thresholds (t_A, t_O) on the 64-bit layer hash (§4.2).
+    """Return integer thresholds (t_A, t_O) on the 64-bit layer hash.
 
     `t_A = floor(f_A 2^64)` and `t_O = floor((f_A + f_O) 2^64)`; a hash
     `z` maps to A if `z < t_A`, else O if `z < t_O`, else P.

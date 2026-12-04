@@ -1,12 +1,11 @@
-"""PPW slot planning: skip rules, layer and chunk assignment, eta (§4).
+"""PPW slot planning: skip rules, layer and chunk assignment, eta.
 
 A position t is a slot iff t >= h and its context `tokens[t-h:t]` has not
 been seen in the evidence scope. The first textual occurrence of a context
 marks it seen even when the slot is then excluded or the generator skipped
 embedding there, so generator and verifier derive the same slots whenever
-the verifier sees the generated ids (`encode(decode(ids)) == ids`; spec
-E7). Slots whose token or context contains a special id are excluded.
-[novel, spec §4.1]
+the verifier sees the generated ids (`encode(decode(ids)) == ids`).
+Slots whose token or context contains a special id are excluded.
 """
 
 from __future__ import annotations
@@ -26,7 +25,7 @@ _ETA_CHUNK_SHIFT = 32
 
 
 def layer_of(K_L: bytes, ctx: Sequence[int], shares: Sequence[float]) -> str:
-    """Return the layer ('A', 'O' or 'P') of a context (§4.2).
+    """Return the layer ('A', 'O' or 'P') of a context.
 
     Args:
         K_L: Public layer key.
@@ -42,7 +41,7 @@ def layer_of(K_L: bytes, ctx: Sequence[int], shares: Sequence[float]) -> str:
 
 
 def chunk_of(K: bytes, ctx: Sequence[int], n_chunks: int) -> int:
-    """Return `ctx_seed(K, 'C', ctx) mod n_chunks` (§4.3).
+    """Return `ctx_seed(K, 'C', ctx) mod n_chunks`.
 
     Args:
         K: Private chunk key (P slots) or carrier key (org-token O slots).
@@ -58,7 +57,7 @@ def chunk_of(K: bytes, ctx: Sequence[int], n_chunks: int) -> int:
 
 
 def eta_chunk(j: int, value: object) -> int | np.ndarray:
-    """Return the chunk hypothesis `eta = (j << 32) | value` (§4.4).
+    """Return the chunk hypothesis `eta = (j << 32) | value`.
 
     Used by private slots (value = codeword chunk) and org-token slots
     (value = payload chunk).
@@ -105,7 +104,7 @@ def plan_slots(
     seen: set[tuple[int, ...]] | None = None,
     special_ids: frozenset[int] = frozenset(),
 ) -> SlotPlan:
-    """Apply the skip rules and assign layers and private chunks (§4.1).
+    """Apply the skip rules and assign layers and private chunks.
 
     Args:
         tokens: Generated token ids of one message (no prompt).

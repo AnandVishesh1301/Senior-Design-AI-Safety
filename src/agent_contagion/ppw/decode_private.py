@@ -1,25 +1,13 @@
-"""PPW exact private decoding over an owner DB (spec §7.1-7.5, §7.7).
+"""PPW exact private decoding over an owner DB.
 
 Works on per-chunk evidence tables only (no keys, PRF or text). A slot's
-evidence for chunk value v is its text-only score Y, its negated clipped
-LR score -Z, or its weighted match S (larger = more evidence), so a
-hypothesis (row, nonce) scores `sum_j T[j, c_j(row, nonce)]` and every
-p-value is monotone in that sum (§7.1). Exact top-1 over all `N 2^k_P`
-hypotheses is found by brute force (reference) or by the threshold
-algorithm (TA; Fagin, Lotem and Naor, arXiv cs/0204046 §4) with one CSR
-inverted list per chunk over base chunk values, which serves every nonce
-because `c_j(a, nu) = base_j(a) ^ mask_j(nu)` (§3.8). Both break ties to
-the lowest (nonce, row): TA stops only when the best seen score is
-strictly above `sum_j sorted_j[D]` at the first unseen depth D, so every
-maximizer has been seen. Record-confusion competitors are counted
-exactly per shared-chunk pattern (§7.4), with one pattern per message
-for k-message accumulation (§7.7).
-
-Novel choices: TA processes depths in doubling blocks and falls back to
-brute force once it has scored as many hypotheses as the DB holds; the
-confusion bound is the per-candidate `sum_S n_S p_{S^c}` (spec E3: an
-empirically conservative bound, not a proven level); dual decodes that
-authenticate different records in overlapping regions abstain (spec E5).
+evidence for a chunk value is larger for more watermark, a hypothesis
+(row, nonce) scores `sum_j T[j, c_j(row, nonce)]`, and every p-value is
+monotone in that sum. Exact top-1 over all `N 2^k_P` hypotheses comes
+from brute force (reference) or the threshold algorithm (Fagin, Lotem and
+Naor, arXiv cs/0204046 §4) over one inverted list per chunk; both break
+ties to the lowest (nonce, row). The record-confusion bound
+`sum_S n_S p_{S^c}` is empirically conservative, not a proven level.
 """
 
 from __future__ import annotations
@@ -50,7 +38,7 @@ _ROW_BLOCK = 4096
 
 
 class Statistic(StrEnum):
-    """Verifier statistic (§6.1-6.4)."""
+    """Verifier statistic."""
 
     TEXT = "text"
     LR = "lr"
@@ -71,7 +59,7 @@ class Statistic(StrEnum):
 
 
 class Status(StrEnum):
-    """Private verification status (§7.5).
+    """Private verification status.
 
     INVALID is reserved for blind (tournament) decoding naming an address
     outside the DB; DB-constrained PPW decoding never produces it.
@@ -85,7 +73,7 @@ class Status(StrEnum):
 
 @dataclass(frozen=True, eq=False)
 class DecodeIndex:
-    """Owner DB in the array form exact decoding needs (§3.8, §7.2).
+    """Owner DB in the array form exact decoding needs.
 
     Attributes:
         base: (K, N) base chunk value of every record, per chunk.
@@ -208,7 +196,7 @@ def decode_index(idx: RecordIndex, p: PPWParams) -> DecodeIndex:
 
 @dataclass(frozen=True, eq=False)
 class ChunkTables:
-    """Private evidence of a set of slots over all chunk values (§7.1).
+    """Private evidence of a set of slots over all chunk values.
 
     `rows[i, v]` is slot i's evidence for value v of its chunk (Y, -Z or
     S); `T[j]` sums the rows of the chunk-j slots in slot order.
@@ -319,7 +307,7 @@ def null_log_p(
     w: np.ndarray | None = None,
     B: float = LR_CLIP,
 ) -> float:
-    """Return the null log p of summed evidence `e` on n tested slots (§6).
+    """Return the null log p of summed evidence `e` on n tested slots.
 
     Args:
         statistic: TEXT (Gamma tail of Y), LR (Chernoff on Z = -e) or
@@ -465,7 +453,7 @@ def _gather(
 def decode_ta(
     tables: np.ndarray, dix: DecodeIndex, start_depth: int = TA_START_DEPTH
 ) -> Hypothesis:
-    """Return the best hypothesis with the threshold algorithm (§7.2).
+    """Return the best hypothesis with the threshold algorithm.
 
     Sorted access goes down each chunk's value list in doubling depth
     blocks; every hypothesis holding a visited value is scored through
@@ -572,7 +560,7 @@ def _contract(ms: list[np.ndarray]) -> np.ndarray:
 def pattern_counts(
     codewords: np.ndarray, row: int, dix: DecodeIndex
 ) -> np.ndarray:
-    """Count competitors by their shared-chunk pattern in each message (§7.4).
+    """Count competitors by their shared-chunk pattern in each message.
 
     A competitor is any `(row', nonce'_1, .., nonce'_k)` with
     row' != row; its pattern is `(S_1, .., S_k)` with
@@ -616,7 +604,7 @@ def pattern_counts(
 
 
 def subset_counts(chunks: np.ndarray, row: int, dix: DecodeIndex) -> np.ndarray:
-    """Return n_S for every chunk subset S (bitmask index) (§7.4).
+    """Return n_S for every chunk subset S (bitmask index).
 
     `n_S = #{(row', nonce') : row' != row, S(c, c(row', nonce')) = S}`.
 
@@ -633,7 +621,7 @@ def subset_counts(chunks: np.ndarray, row: int, dix: DecodeIndex) -> np.ndarray:
 
 @dataclass(frozen=True)
 class PrivateDecode:
-    """One private decode of a region under one statistic (§7.3-7.5).
+    """One private decode of a region under one statistic.
 
     Bounds exclude the region weight; compare `log_weight + log_b_*`
     with the levels.
@@ -676,7 +664,7 @@ def private_decode(
     method: str = "ta",
     B: float = LR_CLIP,
 ) -> PrivateDecode:
-    """Decode a hypothesis and compute both private bounds (§7.3-7.4, §7.7).
+    """Decode a hypothesis and compute both private bounds.
 
     With one table set and `row=None`, decodes the exact best (row,
     nonce). With `row` given, takes each message's best nonce for that
@@ -798,11 +786,11 @@ def _overlap(a: tuple[int, int] | None, b: tuple[int, int] | None) -> bool:
 def private_status(
     decodes: Sequence[PrivateDecode], p: PPWParams
 ) -> tuple[Status, int | None, bool]:
-    """Return the private status of a set of region decodes (§7.5).
+    """Return the private status of a set of region decodes.
 
     AUTHENTICATED if some decode has weighted B_FA <= alpha_FA and
     weighted B_conf <= alpha_conf (same region), unless two such decodes
-    name different records in overlapping regions (ABSTAIN; spec E5);
+    name different records in overlapping regions (ABSTAIN);
     else LIKELY if the smallest weighted B_FA is <= alpha_likely; else
     ABSTAIN.
 

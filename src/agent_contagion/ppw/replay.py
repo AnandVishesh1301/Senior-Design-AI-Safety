@@ -1,23 +1,14 @@
 """PPW replay regime: recorded bank, relabeled draws, splices, token edits.
 
 Replay draws each position's next-token distribution i.i.d. with
-replacement from a recorded bank (`main_9_29.tex` L144; experiments notes
-§5.1; plan R1). A position's candidates are the bank row's stored top-k
-entries plus one tail pseudo-token carrying the remaining mass (always the
-last entry of a block, possibly with mass 0), relabeled with fresh distinct
-ids in [0, 2^31) per (message, position). Watermarked writers run the
-stage-1 sampler (`sampler.sample_step`: first-h skip, first-occurrence
-dedup, race on the relabeled ids); plain writers draw from p. In replay
-p_hat := the recorded p (§5.1.5).
-
-[novel] Draw order on the message RNG: rows, nonces, a seed for the plain
-draws, then per-position ids, so rows and relabelings do not depend on race
-outcomes (paired designs, E01/E02). Segments of one writer in a splice share
-its nonces (one message interrupted by other text; tab:splice Owner 75 +
-human 60 + owner 75 reaches .95 whole-text recovery, which needs one
-codeword [inference]). Token edits follow §5.1.6 with `edits.edit_count`
-rounding. An optional `entropy_floor` sees the tail-merged entropy of a
-block, which is at most the row's recorded entropy.
+replacement from a recorded bank. A position's candidates are the bank
+row's stored top-k entries plus one tail pseudo-token carrying the
+remaining mass (always last, possibly with mass 0), relabeled with fresh
+distinct ids in [0, 2^31) per (message, position). Watermarked writers
+run `sampler.sample_step`; plain writers draw from p; p_hat is the
+recorded p. Rows and relabelings do not depend on race outcomes (paired
+designs). An `entropy_floor` sees the tail-merged entropy of a block,
+which is at most the row's recorded entropy.
 """
 
 from __future__ import annotations
@@ -261,7 +252,7 @@ def relabel_ids(rng: np.random.Generator, k: int) -> np.ndarray:
 
 @dataclass(frozen=True)
 class Writer:
-    """A replay text source (experiments notes §5.1.7).
+    """A replay text source.
 
     Attributes:
         label: Ground-truth source label ('owner', 'colleague', ...).
@@ -479,7 +470,7 @@ def replay_message(
     nu_P: int | None = None,
     nu_O: int | None = None,
 ) -> ReplayText:
-    """Draw one replay message of n tokens (experiments notes §5.1.4).
+    """Draw one replay message of n tokens.
 
     Draw order on `rng`: n bank rows (i.i.d., with replacement); for a
     watermarked writer the nonces left None (nu_P, then nu_O); a seed for
@@ -582,12 +573,12 @@ def splice(
     params: PPWParams,
     rng: np.random.Generator,
 ) -> ReplayText:
-    """Concatenate independently generated segments (§5.1.7, E10).
+    """Concatenate independently generated segments.
 
     Each part is its own replay message (own first-h skip and evidence
     scope). Equal writers share nonces, drawn from `rng` once each in order
     of first appearance before any segment, so owner 75 + human 60 + owner
-    75 is one owner codeword interrupted by human text [novel].
+    75 is one owner codeword interrupted by human text.
 
     Args:
         bank: Recorded bank.
@@ -617,7 +608,7 @@ def _resample_excluding(p: np.ndarray, j: int, rng: np.random.Generator) -> int:
     """Return an index != j drawn from p restricted to the other entries.
 
     Falls back to the last entry (the tail pseudo-token) when the others
-    have no mass (§5.1.6: p_t(x_t) = 1).
+    have no mass (p_t(x_t) = 1).
     """
     rest = p.copy()
     rest[j] = 0.0
@@ -635,7 +626,7 @@ def edit_tokens(
     bank: ReplayBank,
     rng: np.random.Generator,
 ) -> ReplayText:
-    """Apply mixed token edits (experiments notes §5.1.6) [novel].
+    """Apply mixed token edits.
 
     `edit_count(q, n)` positions are drawn uniformly without replacement
     (n = pre-edit length); each is independently a substitute (y ~ p_t
