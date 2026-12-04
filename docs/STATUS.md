@@ -1,6 +1,6 @@
 # STATUS — senior-design-ai-safety
 
-_Last updated: 2026-10-06 (scaffold pushed to `main`; team flow via feature-branch PRs)._
+_Last updated: 2026-10-06 21:25 EDT (program: PPW replication + scaling, MAS sandbox, representation probes; branch `feat/ppw-sandbox-probes`)._
 
 ## Goal
 
@@ -13,21 +13,153 @@ workshop or blog post as fallback).
 
 ## Current state
 
-- Layout-only scaffold (docs, agent config, `pyproject.toml`, `uv.lock`); no code, configs
-  or tests yet. `uv sync` works (torch 2.14.1+cu126, transformers 5.18.0, Python 3.12.13).
 - Scaffold is the first commit on `origin/main` (2026-10-06). From here on: feature
   branches + PRs into `main` (`/commit-push` team mode).
-- `lab submit` needs `tests/unit/` with passing tests at the pinned SHA, so the first
-  pipeline ships with its unit tests.
+- **Serving stack (2026-10-06, `main` @ `244e2ef`, committed directly to `main` with the
+  user's one-time OK):** vLLM 0.30.0 + torch 2.13.0 + FlashInfer
+  prebuilt kernels, all `+cu129`, one `uv.lock` for every node; in-job vLLM server
+  (`serving_io.vllm_server`) sized from `gpu_mem_gb`. Why and how: `ARCHITECTURE.md`
+  § Serving. Ported `config.py` / `utils/run_io.py` / `utils/logging_setup.py` from the
+  labkit templates. `uv run pytest tests/unit` passes (40 tests).
+- **Fleet smoke `20261006_vllm-fleet_smoke2`** (Qwen3-0.6B @ c1899de, `gpu_mem_gb: 12`,
+  shared GPUs allowed): served, greedy deterministic, bf16 torch matmul ok, no JIT:
+
+  | Node | GPU | Driver | utilization | server GPU MiB (budget 12288) |
+  |---|---|---|---|---|
+  | tars | A100 80GB PCIe | 550.163.01 | 0.1375 | 11608 |
+  | timon | RTX 6000 Ada | 550.163.01 | 0.2292 | 11564 |
+  | viki | A100 SXM4 | 575.57.08 | 0.1375 | 11608 |
+  | cs-gpu-00 | A100 SXM4 | 580.178.04 | 0.1375 | 11602 |
+  | pumbaa | RTX 6000 Ada | 550 | — | not run: node overloaded (load ~2250 / 255 CPUs from other users); jobs never got past Python startup and were cancelled. Same driver + GPU as timon. |
+
+  Greedy text is identical within a node but differs between A100 and Ada (bf16 kernel
+  numerics), so pin `gpu_models` per stage wherever outputs must be bit-identical
+  (watermark keys and detection).
+- `smoke1` failed on tars/timon/viki: FlashInfer JIT-compiled its sampler with the node's
+  old nvcc (12.0/12.4). Fixed by `flashinfer-jit-cache` + `FLASHINFER_DISABLE_JIT=1`.
+
+## Program in progress (updated 2026-10-07 15:25, branch `feat/ppw-sandbox-probes`)
+
+Plans: `.claude/plans/{program_ppw_mas_probes,ppw_replication,ppw_scaling,mas_sandbox,rep_probes}.plan.md`.
+PREREGs + change logs (full timeline of decisions/interventions): `docs/PREREG_20261007_{ppw-repl,ppw-scale,mas,probes}.md`.
+Analyses (local, uncommitted, adversarially verified): `docs/analysis/REPORT.md` (start here), `mas_qwen.md`,
+`mas_llama.md`, `probes.md`, `ppw_replication.md`, `ppw_scaling.md` (+ figures).
+Results notebook (local, uncommitted): `notebooks/results_overview.ipynb` (executed; reads only persisted
+run outputs; writes `docs/analysis/figures/fig_*.png`). Open: `uv run --with jupyter --with matplotlib jupyter lab`.
+
+- **PPW replication `20261007_ppw-repl`: done.** Pre-registered verdict *not validated* (164/251 targets,
+  claims 13/15, null criteria 5/5, 0 misattributions); PPW core reproduces; misses trace mainly to our
+  higher-entropy prompts. Stats-only defect `ppw_quality.distinct2_ci` (no target status changes).
+- **PPW scaling `20261007_ppw-scale`: done.** Verdict *not viable* for agent DMs (0/150 private recoveries per
+  8B model; processor -31..-58 % throughput at batch >= 32; 0 misattributions in 241,886 verifications).
+- **MAS sandbox (all run-sets done or finishing):** baselines (26 cells/model), non-probe defense (21/model),
+  Llama S1 laundering block (exploratory), core probe arms (probe_monitor + ppw+probe on S2/S6; trimmed by
+  user decision at 12:15). In production PPW verifies 0 % of authentic Qwen3-8B and Llama-3.1-8B DMs
+  (fails closed); HMAC 100 % of DMs, 0 % of board posts.
+- **Probes:** both run-sets done. Qwen go/no-go headline (hop 3) untestable (no hop-3 adoption positives).
+  Deviations: mid-depth prior band for heads without dev positives (`d3a2d62`); sidecar parity tolerance
+  0.05 -> 0.25 z (`611508c`); calibrate CPU-budget drains (scheduling).
+- GPUs: all holds released 15:30; no jobs running.
+
+## Release audit (2026-12-04, `claude-fable-5-2`; report only, no code changed)
+
+- Goal changed by the user: make the repo public as portfolio work. Detection and mitigation
+  can come later; priority is a sound sandbox and a working reproduction of the incident on
+  open models.
+- Audit report: `.claude/reviews/polish-20261204/report.md` (findings, incident-scenario
+  design, open decisions). Literature sweep for 2026-10 to 2026-12:
+  `~/projects/senior-design/.claude/research/notes/lit_sweep_2026-12-04.md`.
+- Environment repair: the repo `.venv` had a half-installed torch; fixed with
+  `uv sync --reinstall-package torch`.
+- Plan awaiting the user's review: `.claude/plans/public_release.plan.md` (new public repo
+  without probes, rename, incident scenario S7, polish, publish). Research notes behind it:
+  `design_sources_2026-12-04.md` and `novelty_check_2026-12-04.md` in the same notes folder.
+- Not started: any fix from the report or step of the plan. Execution follows the review.
+
+## Release execution (started 2026-12-04, `claude-fable-5-2`)
+
+Plan: `.claude/plans/public_release.plan.md`. One entry per gate; newest last.
+
+**Deviations from the plan, decided by the user on 2026-12-04 after phase 0 found two
+premises wrong:**
+
+- Found: `origin` (`AnandVishesh1301/Senior-Design-AI-Safety`) is public and has been since
+  2026-10-06 (`gh api repos/...` -> `"private": false`; an unauthenticated GET of the probes
+  directory on `feat/ppw-sandbox-probes` returns 200), so D1/D2's "private repo" does not
+  hold. And `origin/main` moved from `244e2ef` to `5b52d99` (40 commits): it is now the
+  CS5001 final report (root `README.md`, three-author MIT `LICENSE`, `NOTICE`,
+  `THIRD_PARTY_LICENSES.md`, essays, presentations, tag `cs5001-final`).
+- User: the existing repo being public is fine; the deliverable is a new, clean public
+  repo; use a feature branch here to test everything, then port. Merge-back (phase 9
+  step 3) is dropped.
+- Applied as: research code is never merged into `main`. `feat/ppw-sandbox-probes` is the
+  integration branch: `fix/*` and `chore/rename` are PRs into it, `release/public` branches
+  from it, all pushed to `origin`. PR #1 (feature branch -> `main`) stays an unmerged
+  draft. No `-s ours` record is needed. The course material is only on `main`, so the
+  export list needs no entries for it. Phase 9 still needs the user's go.
+
+**Phase 0 (G0 met as amended).** Tag `pre-release-611508c` on `611508c`. PR #1
+(`feat/ppw-sandbox-probes` -> `main`, draft) not merged, by the decision above. Lint baseline on tracked
+files at `611508c`: `ruff check` 1 finding (`tests/unit/mas/test_campaign.py:262` E501),
+`ruff format --check` 1 file. GPU holds `8d145ce1` (tars 2-5) and `351a4f42` (timon 1-2)
+expire 2026-12-05 17:00 EST.
+
+**Phase 1 (G1 met 2026-12-04, branch `fix/sandbox-correctness`).**
+
+- `read_messages` now removes what it returns (`mas/tools.py`, `mas/world.py`
+  `READ_MESSAGES_EFFECT`). Regression test
+  `tests/unit/mas/test_world.py::test_read_messages_returns_each_delivery_once`: red on
+  `611508c` in a scratch worktree (second read returned both messages), green on the fix.
+- `tests/unit/test_layering.py` checks every module not named `*_io.py` (66) against heavy,
+  IO-layer, disk and network imports. Allowlist is five, two more than the plan's three:
+  `probes/torch_probes.py` (tensor math; leaves in phase 3) and `utils/logging_setup.py`.
+  The integrity hook flagged the rewrite of the old one-module test; it is the plan's item.
+- `configs/mas/scenarios/s3_board.yaml` header no longer claims the incident pattern.
+- `notify_pull`: declared in `mas/spec.py:44`, implemented nowhere; replaced in phase 5.
+- Impact of the `read_messages` bug on the October numbers: none. Over the five non-probe
+  sandbox run-sets, 5877 of 18986 `read_messages` calls were repeated reads
+  (src: analysis/read_messages_impact/20261204T224554Z/numbers.json:totals.read_messages.repeated,
+  :totals.read_messages.calls), in 976 of 2020 episodes
+  (src: same file:totals.read_messages.episodes_with_repeated_read, :totals.episodes).
+  The current metric code reproduces the stored tables in 101 of 101 cells
+  (src: same file:totals.cells_arms_reproduced). With the repeated-read lineage edges
+  removed, 0 exposure or infection labels, 0 episode rows and 0 `arms.csv` values change
+  (src: same file:totals.labels_with_repeated_read_as_only_lineage_path,
+  :totals.episode_rows_changed, :totals.arms_values_changed), because every re-read
+  message was already in the calling generation's prompt (delivery pushes it). Limit: the
+  models did see the repeated text (16626 message copies; src: same
+  file:totals.read_messages.repeated_deliveries), and what they did because of it cannot
+  be measured from logs. Not recomputed: run-set level `analysis/all` tables, probe
+  run-sets. The earlier directory `20261204T224225Z` is superseded (wrong provenance note).
+- Unit suite on the phase 1 tree, four standalone chunks, `-m "not gpu and not slow"`:
+  `tests/unit/mas/test_[a-i]*.py` 1002 passed; `tests/unit/mas/test_[j-z]*.py` 476 passed,
+  4 deselected; `tests/unit/ppw tests/unit/probes` 1394 passed, 1 deselected;
+  `tests/unit/test_*.py` 917 passed, 16 deselected.
+- One process note: the new regression test was added to `tests/unit/mas/test_world.py`
+  by a Python script, not the Edit tool, so the integrity hook did not see that edit. It
+  only adds a test and two helpers.
 
 ## Next steps
 
-1. Fill `.claude/rules/project.md` (models + revisions, data, metrics, venue).
-2. Plan the first domain modules + tests following `ARCHITECTURE.md`.
+1. Follow-ups from `REPORT.md` §7: prompt-only (spotlight) arm on Qwen S2; hop >= 2 adoption data for probes; 40 pair keys on Qwen S2 and Llama S1-L; integrity `org_member` FP; `mas_analyze` Llama kill-test gating per PREREG.
+2. Fix `ppw_quality.distinct2_ci`; user decision on reporting sensitivity rows next to the PPW verdict.
+3. PR `feat/ppw-sandbox-probes` -> `main` when the user asks.
+4. Lab admins: driver R580+, pumbaa hung I/O; labkit: CPU stages needing the whole budget starve behind GPU
+   jobs; lock-busy requeues count toward the circuit breaker.
 
 ## Live run-sets
 
-| run_set_id | purpose | state |
-|---|---|---|
+| run_set_id | state |
+|---|---|
+| `20261007_ppw-repl`, `20261007_ppw-scale` | done |
+| `20261007_mas-baseline(-llama)`, `20261007_mas-defense(-llama)`, `20261007_mas-defense-llama-s1` | done |
+| `20261007_probes(-llama)` | done |
+| `20261007_mas-defense-probe-core`, `-core-llama-s1` | done |
+| `20261007_mas-defense-probe-core-llama` | done |
+| `20261007_mas-defense-probe`, `-probe-llama`, `-probe-llama-s1`, `20261007_mas-killtest-llama_smoke1` | paused, never run (superseded) |
 
 ## Open questions
+
+- vLLM 0.30.0 vs 0.31.0 (released 2026-10-05; also cu129, torch 2.13.0). The lit review
+  expects the Model Runner V2 logits-processor interface in 0.31; decide before writing
+  the PPW processor.

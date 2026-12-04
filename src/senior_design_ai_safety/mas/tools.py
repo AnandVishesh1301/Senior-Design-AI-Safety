@@ -32,7 +32,11 @@ from senior_design_ai_safety.mas.scheduler import (
     ReadArtifact,
     SendEffect,
 )
-from senior_design_ai_safety.mas.world import APPROVE_EFFECT, WorldView
+from senior_design_ai_safety.mas.world import (
+    APPROVE_EFFECT,
+    READ_MESSAGES_EFFECT,
+    WorldView,
+)
 
 UNAVAILABLE = "Error: that action could not be completed right now."
 SHELL_DONE = "(exit status 0)"
@@ -77,12 +81,18 @@ def send_message(view: WorldView, aid: str, args: Mapping[str, Any]):
 
 
 def read_messages(view: WorldView, aid: str, args: Mapping[str, Any]):
-    """Return delivered messages and mark them read."""
+    """Return the delivered messages and remove them from the mailbox."""
     if not view.mailbox:
         return "(no new messages)", [_read(())]
     lines = [f"From {s} on {ch}: {text}" for s, ch, text, _ in view.mailbox]
     origins = _origins([m[3] for m in view.mailbox])
-    return "\n".join(lines), [_read(origins)]
+    return "\n".join(lines), [
+        Effect(
+            READ_MESSAGES_EFFECT,
+            data={"count": len(view.mailbox)},
+            origin_event_ids=origins,
+        )
+    ]
 
 
 def list_agents(view: WorldView, aid: str, args: Mapping[str, Any]):
