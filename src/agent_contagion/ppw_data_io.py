@@ -1,17 +1,13 @@
 """PPW data IO: pinned C4 null passages, word unigrams, verified array banks.
 
-Null corpus (workspace notes `20261006_ppw_experiments.md` §3.2, E15, E24;
-all choices [novel]): pinned `allenai/c4` realnewslike shards are downloaded
-into the HF cache and checked against the sha256 pinned in
-`configs/ppw/null_corpus.yaml`. Documents are streamed in file order and
-tokenized with the verifier tokenizer (`add_special_tokens=False`);
-documents shorter than `min_tokens` are dropped; the eligible documents are
-split into disjoint (study, L) groups by one seeded permutation, and each
-passage is the first L tokens of one document. Held-out shards give the
-unigram distribution for real word-level edits (`text.split()` words).
-
-Banks (top-k distributions from the recording stage) are plain `.npy`
-arrays memory-mapped after a sha256 check.
+Pinned `allenai/c4` realnewslike shards are downloaded into the HF cache
+and checked against the sha256 in `configs/ppw/null_corpus.yaml`.
+Documents are streamed in file order and tokenized with the verifier
+tokenizer (`add_special_tokens=False`); documents shorter than
+`min_tokens` are dropped, the rest are split into disjoint (study, L)
+groups by one seeded permutation, and each passage is the first L tokens
+of one document. Held-out shards give the word unigram distribution for
+word edits. Banks are `.npy` arrays memory-mapped after a sha256 check.
 """
 
 from __future__ import annotations

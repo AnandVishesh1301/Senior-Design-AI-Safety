@@ -1,24 +1,14 @@
 """PPW S8 null verification: human-text passages under every null study.
 
-A cell is (experiment, shard): E15 (arms n1-n3 = the draft's PPW null
-studies N1-N3) or E24 (tournament null), optionally one `arm`. Passages
-are the C4 tables of the prep run-set's nullprep cell (study =
-`options.studies[arm]`), their scorer p_hat (and top-64 for match/dual)
-the nullscore cells of the same run-set, all resolved through manifests
-and sha256-checked. Row i of a (study, L) group is trial i; the shard
-takes a contiguous trial range (`experiments.shard_range`) of every
-length. Each passage is verified under the recipient owner of key set
-`i mod keysets` (`experiments.master_secret(seed)`; shared-key org R,
-E = epochs_searched; N synthetic records `pi(i)`) with every verifier of
-the arm: `decode.verify_artifact` (PPW) or `realeval.tournament_fields`
-(E24). Records follow the shared schema (`scaling.decision_fields`) plus
-`invalid` (A29: NaN or positive log bound, a record outside the DB, or
-brute force != threshold algorithm) and the brute-force `audit` of a
-seeded subsample of `options.audit[arm]` passages per study. A private
-authentication on human text is recorded, never raised. Finished
-passages go to a partial file; a restarted cell with the same identity
-resumes. Workspace notes `20261006_ppw_experiments.md` §3.2, §9 E15, E24,
-A28, A29.
+A cell is (experiment, shard): E15 (PPW null studies) or E24 (tournament
+null), optionally one `arm`. Passages are the C4 tables of the prep
+run-set's nullprep cell and their scorer p_hat the nullscore cells, all
+resolved through manifests and sha256-checked. Row i of a (study, L)
+group is trial i, verified under the recipient owner of key set
+`i mod keysets` with every verifier of the arm. Records follow the
+shared schema plus `invalid` (`invalid_reason`) and the brute-force
+`audit` of a seeded subsample. A private authentication on human text is
+recorded, never raised. A restarted cell resumes from its partial file.
 """
 
 from __future__ import annotations
@@ -234,7 +224,7 @@ def audit_set(
 
 
 def invalid_reason(fields: Mapping[str, Any], n_records: int) -> str | None:
-    """A29 checks on one decision: NaN/positive log bounds, DB range."""
+    """Validity checks on one decision: NaN/positive log bounds, DB range."""
     for name in LOG_FIELDS:
         v = fields.get(name)
         if v is not None and (math.isnan(v) or v > LOG_TOL):
@@ -310,7 +300,7 @@ def verify_passage(
     method: str,
     audit: bool,
 ) -> dict[str, Any]:
-    """Decision fields of one passage under one verifier (+ A29 checks).
+    """Decision fields of one passage under one verifier (+ validity).
 
     Returns:
         `scaling.decision_fields` (or `realeval.tournament_fields`) plus

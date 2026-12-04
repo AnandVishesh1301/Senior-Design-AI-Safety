@@ -8,8 +8,6 @@ files with sha256). Prompt files are built once from the pinned sources by
 offline with the PPW logits processor (`PPW_PROCESSOR`, `ppw_vllm`), which
 reads its keys from the keyring file in `PPW_KEYRING_PATH`; requests carry
 only flat `vllm_xargs` handles. Sampling is untruncated at T in {1.0, 0.7}.
-Workspace notes: `20261006_scaling_latency.md` §4, §7;
-`20261006_engineering_vllm_hf.md` §1-2, §6.
 """
 
 from __future__ import annotations
@@ -894,7 +892,7 @@ def plan_trial(
     """Keys, record and seeds of a trial (common across models and T).
 
     Records come from the first `record_pool` indices so every true record
-    lies in every nested record DB (scaling notes §4.5).
+    lies in every nested record DB.
     """
     if nonce_scope not in NONCE_SCOPES:
         raise ConfigError(f"nonce_scope {nonce_scope!r} not in {NONCE_SCOPES}")

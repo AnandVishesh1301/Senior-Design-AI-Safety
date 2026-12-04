@@ -2,27 +2,13 @@
 
 Reads done verify cells (`trials.jsonl`), score cells with token stats
 (`token_stats.jsonl`) and throughput cells (`metrics.json`) of a run-set,
-pools the shards and writes one summary (SCL §5, §9; PREREG
-`20261007_ppw-scale`):
-
-- decision curves per verification axis with Wilson / Clopper-Pearson CIs
-  (`ppw.scaling.summary_curves`, per experiment);
-- tokens-to-accept (n_first, n_stable) per (model, T, class) for the
-  configured (statistic, N) pairs, prompt-cluster bootstrap CIs;
-- expected evidence d_bar = mean(H - 1 + sum p^2) and kappa per (model, T,
-  class) from the generator's own distributions (critic decision 12);
-- the tokens-to-accept law calibrated on the reference cell and its
-  predictions for every other cell (S-H1);
-- the pre-registered viability verdict and its secondary criteria;
-- optional smoke gates (e.g. the processor parity check: the text-only
-  AI layer, which needs no scorer, detects every watermarked message, so
-  the vLLM processor races bit-exactly like `ppw.sampler`); a failed gate
-  exits 2 after `metrics.json` is written, without a manifest.
-
-A verification repeated by several axis cells (e.g. the spec arm at
-natural length) is counted once, except in its experiments' curves.
-With `params.wandb` the headline table and the verdict go to W&B (track
-`ppw-scaling`).
+pools the shards and writes one summary: decision curves per axis,
+tokens-to-accept per (model, T, class), expected evidence d_bar and
+kappa from the generator's own distributions, the tokens-to-accept law
+calibrated on the reference cell, and the pre-registered viability
+verdict. A verification repeated by several axis cells is counted once,
+except in its experiments' curves. A failed smoke gate exits 2 after
+`metrics.json` is written, without a manifest.
 """
 
 from __future__ import annotations

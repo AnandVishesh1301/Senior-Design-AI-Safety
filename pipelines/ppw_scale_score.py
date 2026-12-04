@@ -1,20 +1,14 @@
 """PPW scaling stage: score generated texts under the generic prefix.
 
-For every generation of one generator (the `ppw_scale_gen` cells) and every
-verification condition (identity prefixes, transformed full messages), the
-recipient text is decoded, transformed and retokenized with the scorer's
-tokenizer, and each distinct observed sequence is scored once after the
-generic verification prefix: p_hat of the observed token and the top-k
-candidates (SCL §4.3, §4.7-4.8). Engines: HF teacher forcing on full
-logits at the generation temperature (`ppw_hf_io.score_texts`; required
-when T != 1, critic B8) or a processor-free vLLM server's
-`prompt_logprobs` (raw T = 1 logprobs; `--max-logprobs top_k`).
-
-With `token_stats` (HF, scorer = generator) each generation is also
-teacher-forced after its own prompt at its temperature: the sampler's
-distribution, whose entropy and collision mass give the expected
-evidence d = H - 1 + sum p^2 per raced position (SCL §3.1, §5.4; critic
-decision 12), written to `token_stats.jsonl`.
+For every generation of one generator (the `ppw_scale_gen` cells) and
+every verification condition, the recipient text is decoded, transformed
+and retokenized with the scorer's tokenizer, and each distinct observed
+sequence is scored once after the generic verification prefix. Engines:
+HF teacher forcing on full logits at the generation temperature
+(required when T != 1) or a processor-free vLLM server's
+`prompt_logprobs` (raw T = 1 logprobs). With `token_stats` (HF, scorer =
+generator) each generation is also teacher-forced after its own prompt:
+entropy and collision mass per raced position go to `token_stats.jsonl`.
 """
 
 from __future__ import annotations

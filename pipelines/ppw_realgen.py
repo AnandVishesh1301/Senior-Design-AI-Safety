@@ -1,32 +1,14 @@
 """PPW stage S4 realgen: real-model generations of one sampler arm and shard.
 
-A cell is (experiment, model, sampler arm, shard). The experiment config
-(`configs/ppw/experiments/<E>.yaml`) is read by
-`ppw_experiments_io.load_real_experiment` (shared schema, then the real
-view the score and verify stages read); its `generation` block fixes
-prompts, counts and sampler arms. Trials are split by shard
-(`ppw.experiments.shard_range`). Trial i uses prompt `i mod P` (sample
-`i div P`) and key set `i mod keysets` (`keyset_mode: cycle`) or
-`(i div P) mod keysets` (`block`); its RNG is
-`ppw.experiments.trial_rng(run_set_id, experiment, {model, arm}, i)`.
-Draw order per message: record (when the message needs a new one; E25
-classes via `realeval.sample_record_row`), nu_P, nu_O, one plain seed per
-turn; dialogues draw record and session nonces once. Key sets derive from
-`ppw.experiments.master_secret(seed)` of the experiment config, the key
-master of every replication stage. [novel]
-
-Tilt arms with `lam: null` and `tilt: weak|default|strong` take the
-lambda the replay stage calibrated (plan R4): cell param
-`tilt_calibration: {stage, experiment, arm}` names the done replay cells
-of this run-set whose metrics hold `calibration.<arm>.lambda.<tilt>`; all
-cells must agree, the replay bank must be this generator and the replay
-arm's rounds this arm's.
-
-Outputs (light): `generations.parquet` and `generations.jsonl` (the same
-`ppw_gen_io.GenerationRecord` rows; the JSONL is what `ppw_score` and
-`ppw_realverify` read), `metrics.json` (lengths, n_used per verification
-length, E7 round-trip rates, entropies, layer fractions, model vs sampler
-time) and the manifest, last.
+A cell is (experiment, model, sampler arm, shard); the experiment's
+`generation` block fixes prompts, counts and sampler arms. Trial i uses
+prompt `i mod P` and key set `i mod keysets` (`keyset_mode: cycle`) or
+`(i div P) mod keysets` (`block`); its RNG is `ppw.experiments.trial_rng`.
+Draw order per message: record, nu_P, nu_O, one plain seed per turn;
+dialogues draw record and session nonces once. Tilt arms with
+`lam: null` take the lambda calibrated by the replay cells named in
+`tilt_calibration`. Outputs: `generations.parquet` and its JSONL twin
+(read by `ppw_score` and `ppw_realverify`), `metrics.json`, the manifest.
 """
 
 from __future__ import annotations
@@ -218,7 +200,7 @@ class ArmSpec:
         sender_class: E25 sender class; empty otherwise.
         role: Sender owner role of single messages.
         rounds: Tournament rounds (n_A, n_O, n_P); empty otherwise.
-        lam: Tilt strength (sum-of-bits form, plan R4).
+        lam: Tilt strength (sum-of-bits form).
         tilt: Calibration target of a tilt arm (`TILTS`), or None.
         keyset_mode: `cycle` or `block` key-set assignment.
         followups: Prompt ids of the user turns after the first.
@@ -818,7 +800,7 @@ def calibrated_lam(
     entry: ModelEntry,
     experiments_dir: Path,
 ) -> tuple[float, dict[str, Any]]:
-    """Return the replay-calibrated tilt lambda (plan R4) and its source.
+    """Return the replay-calibrated tilt lambda and its source.
 
     Args:
         run_dir: This run-set's light dir.

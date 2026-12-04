@@ -4,12 +4,8 @@ CPU stage after every other stage of the replication run-set. Reads the
 per-trial records of every done cell of this run-set (manifest outputs
 `records.parquet` / `trials.parquet`, sha256-checked; the JSONL twin when
 the parquet is on another node's disk), the metrics values the target
-table names (`source`: this run-set or the prep run-set, through their
-manifests) and the prep bank gates. Applies the acceptance rules of the
-workspace notes `20261006_ppw_experiments.md` §12 (`ppw.targets`):
-per-target consistency (§12.1), claims Q1-Q15 (§12.2), null criteria
-(§12.3, `configs/ppw/experiments/E15.yaml` options.null_criteria) and the
-verdict (§12.4). Writes `results/target_table.{csv,md}`,
+table names and the prep bank gates, and applies the acceptance rules of
+`ppw.targets`. Writes `results/target_table.{csv,md}`,
 `results/verdict.json` and `metrics.json`; logs the target table and the
 verdict to W&B when `params.wandb` is set.
 """
@@ -218,7 +214,7 @@ def resolve_sources(
 
 
 def prep_gates(prep_dir: Path | None) -> dict[str, Any]:
-    """The §6.4 gates recorded by the prep bank cells (pass flags)."""
+    """The gates recorded by the prep bank cells (pass flags)."""
     out: dict[str, Any] = {}
     if prep_dir is None:
         return out

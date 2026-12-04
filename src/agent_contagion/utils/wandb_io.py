@@ -1,4 +1,4 @@
-"""Opt-in W&B logging for headline cells (RESEARCH_DESIGN_CONTRACTS.md §5).
+"""Opt-in W&B logging for headline cells.
 
 A cell logs only when its params carry a `wandb` block; otherwise every call
 here is a no-op. Runs are grouped by run-set, `job_type` is the stage, the

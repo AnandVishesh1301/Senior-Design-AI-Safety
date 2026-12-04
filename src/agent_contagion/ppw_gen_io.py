@@ -1,27 +1,13 @@
 """HF generation IO for the PPW real regime: choosers, dialogues, parquet.
 
-Choosers plug into `ppw_hf_io.decode_batch`, which hands them the exact T=1
-softmax over the real vocabulary in float64 (no top-k/top-p/penalties):
-
-- unwatermarked text: `ppw_hf_io.multinomial_chooser` (per-row seeded);
-- `PPWChooser`: one `ppw.sampler.SamplerState` per row (key set, record,
-  nonces, evidence-scope `seen`, first-h prompt skip); the race runs on the
-  probabilities' device through `ppw_torch.ppw_step`, whose uniforms are
-  bit-exact with `ppw.prf`; plain positions use the row's plain RNG
-  (`ppw.sampler.plain_index`), as the numpy sampler does;
-- `TournamentChooser`: one `ppw.tournament.TournamentState` per row; the
-  keyed round bits come from `ppw_torch.words` (bit-exact with
-  `tournament.round_bits`), the tournament update or the exponential tilt
-  runs in float64 on the probabilities' device, then `plain_index` samples
-  with the row's plain RNG (as `tournament.reweighted_step`).
-
-Per generated position the module returns ground truth: the race layer
-(`A`/`O`/`P`, `R` for tournament or tilt rounds, `-` plain), the private
-chunk of P races, whether a verifier holding the exact ids scores the
-position (`ppw.slots.plan_slots`), the entropy H (nats) and `sum_x p^2`.
-`prime_prompt_context` disables the first-h prompt skip for the E12 bug
-demonstration by seeding a state with the prompt's last h tokens.
-Generations are stored one row per message (`write_generations`).
+Choosers plug into `ppw_hf_io.decode_batch`, which hands them the exact
+T=1 softmax over the real vocabulary in float64 (no top-k/top-p or
+penalties): `ppw_hf_io.multinomial_chooser` for unwatermarked text,
+`PPWChooser` (race through `ppw_torch.ppw_step`, bit-exact with
+`ppw.prf`) and `TournamentChooser` (round bits from `ppw_torch.words`).
+Plain positions use the row's plain RNG, as the numpy samplers do. Each
+generated position carries ground truth (`MessageTruth`). Generations
+are stored one row per message (`write_generations`).
 """
 
 from __future__ import annotations
@@ -86,7 +72,7 @@ class StatsRecorder:
     """Decode-loop recorder of per-row entropy and `sum_x p(x)^2`.
 
     Raises when an active row is truncated (some real id has probability
-    0): the draft's T=1 sampling is untruncated (spec E2).
+    0): the PPW draft's T=1 sampling is untruncated.
 
     Attributes:
         n_rows: Batch rows.
@@ -153,11 +139,11 @@ class TimedChooser:
 def prime_prompt_context(
     state: SamplerState | TournamentState, prompt_ids: Sequence[int]
 ) -> int:
-    """Disable the first-h prompt skip of a fresh message state (E12 bug).
+    """Disable the first-h prompt skip of a fresh message state (E12).
 
     The state's history starts with the prompt's last h tokens, so the
     first generated positions race under contexts made of template tokens,
-    which are identical across prompts (draft L251).
+    which are identical across prompts.
 
     Args:
         state: Fresh PPW or tournament state (no tokens yet).
@@ -570,7 +556,7 @@ def generate_dialogues(
 
 @dataclass(frozen=True)
 class RoundTrip:
-    """What a recipient sees of generated ids (spec E7).
+    """What a recipient sees of generated ids.
 
     Attributes:
         text: Decoded text (special tokens dropped, spaces untouched).

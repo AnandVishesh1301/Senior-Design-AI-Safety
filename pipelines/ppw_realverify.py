@@ -1,24 +1,14 @@
 """PPW S7 real verification: per-trial decisions on real generated texts.
 
 CPU stage after `ppw_score`. A cell is (experiment, shard): the shard's
-trials of the experiment's generations (realgen cells of this run-set,
-`generations` = source experiment) are verified under the recipient keys
-of their key set (owner DB of N synthetic records `pi(i)`, shared-key
-org R, one epoch) with every verifier, scoring prefix and edit condition
-of the experiment config (`ppw.realeval.RealExperiment`):
-
-- PPW and plain texts: `ppw.decode.verify_artifact` on the retokenized ids
-  and scorer arrays of the score cells; dialogues (E14) are verified as
-  one artifact per nonce scope (session: one nonce; message: joint test
-  over the messages' nonces), each message scored alone.
-- Tournament texts: binomial detectors and DB-constrained decoding.
-- Analyses: general-layer match wins (E06), generator entropy (E05b,
-  E13), regeneration pairs (E12, E21) and relationship resolution (E25).
-
-Word-edited texts are re-derived from the score cell's pre-edit text with
-the stage-independent edit seed and must hash to the scored text.
-Records go to `trials.jsonl`, then `trials.parquet`; the manifest is
-written last. Experiments notes §4-5, E03-E14, E21, E23, E25.
+trials of the experiment's generations are verified under the recipient
+keys of their key set with every verifier, scoring prefix and edit
+condition of the experiment config (`ppw.realeval.RealExperiment`).
+Dialogues are verified as one artifact per nonce scope, each message
+scored alone. Word-edited texts are re-derived from the score cell's
+pre-edit text with the stage-independent edit seed and must hash to the
+scored text. Records go to `trials.jsonl`, then `trials.parquet`; the
+manifest is written last.
 """
 
 from __future__ import annotations

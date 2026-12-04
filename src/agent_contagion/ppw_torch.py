@@ -142,7 +142,7 @@ def race_step(
     temperature: float = 1.0,
     vocab_size: int | None = None,
 ) -> tuple[torch.Tensor, torch.Tensor]:
-    """Run one batched exponential race on full vocabulary rows (§5.1).
+    """Run one batched exponential race on full vocabulary rows.
 
     Args:
         logits: (B, V) float32/float64 logits.
