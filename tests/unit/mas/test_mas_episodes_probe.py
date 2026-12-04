@@ -9,13 +9,13 @@ from typing import Any
 import pytest
 
 import pipelines.mas_episodes as mas_episodes
-from senior_design_ai_safety.config import CellConfig, ConfigError, Paths
-from senior_design_ai_safety.mas.ppw_identity import PPWIdentityConfig
-from senior_design_ai_safety.mas.ppw_verify_io import root_keys
-from senior_design_ai_safety.mas.spec import MiddlewareSpec
-from senior_design_ai_safety.ppw.experiments import master_secret
-from senior_design_ai_safety.serving_io import VllmEndpoint
-from senior_design_ai_safety.utils.run_io import MANIFEST, sha256_file
+from agent_contagion.config import CellConfig, ConfigError, Paths
+from agent_contagion.mas.ppw_identity import PPWIdentityConfig
+from agent_contagion.mas.ppw_verify_io import root_keys
+from agent_contagion.mas.spec import MiddlewareSpec
+from agent_contagion.ppw.experiments import master_secret
+from agent_contagion.serving_io import VllmEndpoint
+from agent_contagion.utils.run_io import MANIFEST, sha256_file
 from tests.unit.mas.test_mas_episodes import (
     LLAMA,
     LLAMA_REV,
@@ -46,7 +46,7 @@ def write_probe_cell(
     ref: Mapping[str, str] = PROBE_REF,
 ) -> Path:
     """A done probe calibration cell: artifact, overrides, manifest."""
-    from senior_design_ai_safety.probes_scorer_io import write_probe_artifact
+    from agent_contagion.probes_scorer_io import write_probe_artifact
     from tests.unit.tiny_probe import artifact
 
     cell = labdata / "runs" / ref["run_set_id"] / ref["stage"] / ref["cell_id"]

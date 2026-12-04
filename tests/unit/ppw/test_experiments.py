@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 import yaml
 
-from senior_design_ai_safety.ppw import experiments as X
+from agent_contagion.ppw import experiments as X
 
 CONFIG_DIR = Path(__file__).resolve().parents[3] / "configs/ppw/experiments"
 REPLAY_IDS = (

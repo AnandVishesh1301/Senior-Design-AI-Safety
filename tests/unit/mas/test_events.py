@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from senior_design_ai_safety.mas.events import (
+from agent_contagion.mas.events import (
     REQ_MODEL,
     Event,
     EventKind,

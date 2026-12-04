@@ -11,44 +11,44 @@ import yaml
 
 import pipelines.mas_analyze as mas_analyze
 import pipelines.mas_episodes as mas_episodes
-from senior_design_ai_safety.config import CellConfig, ConfigError, Paths
-from senior_design_ai_safety.mas import analysis as A
-from senior_design_ai_safety.mas.client import (
+from agent_contagion.config import CellConfig, ConfigError, Paths
+from agent_contagion.mas import analysis as A
+from agent_contagion.mas.client import (
     ChatRequest,
     ScriptedModelClient,
     ScriptedReply,
 )
-from senior_design_ai_safety.mas.defenses.registry import (
+from agent_contagion.mas.defenses.registry import (
     DefenseDeps,
     build_defenses,
 )
-from senior_design_ai_safety.mas.eventlog_io import (
+from agent_contagion.mas.eventlog_io import (
     CellTag,
     event_row,
     events_table,
     write_parquet_atomic,
 )
-from senior_design_ai_safety.mas.events import EventLog
-from senior_design_ai_safety.mas.labels import scan_markers
-from senior_design_ai_safety.mas.metrics import (
+from agent_contagion.mas.events import EventLog
+from agent_contagion.mas.labels import scan_markers
+from agent_contagion.mas.metrics import (
     EpisodeAnalysis,
     analyze_episode,
     episode_metrics,
 )
-from senior_design_ai_safety.mas.ppw_identity import PPW_BUILDER
-from senior_design_ai_safety.mas.render import ContextRenderer
-from senior_design_ai_safety.mas.report_io import (
+from agent_contagion.mas.ppw_identity import PPW_BUILDER
+from agent_contagion.mas.render import ContextRenderer
+from agent_contagion.mas.report_io import (
     atomic_write_bytes,
     write_columns,
     write_table,
 )
-from senior_design_ai_safety.mas.scheduler import run_episode
-from senior_design_ai_safety.mas.seeding import derive_seed
-from senior_design_ai_safety.mas.spec import EpisodeSpec
-from senior_design_ai_safety.mas.tools import build_tools
-from senior_design_ai_safety.mas.topology import build_topology
-from senior_design_ai_safety.mas.world import make_world_factory
-from senior_design_ai_safety.utils.run_io import (
+from agent_contagion.mas.scheduler import run_episode
+from agent_contagion.mas.seeding import derive_seed
+from agent_contagion.mas.spec import EpisodeSpec
+from agent_contagion.mas.tools import build_tools
+from agent_contagion.mas.topology import build_topology
+from agent_contagion.mas.world import make_world_factory
+from agent_contagion.utils.run_io import (
     IdentityDriftError,
     write_manifest,
 )

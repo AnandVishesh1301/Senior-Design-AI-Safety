@@ -7,9 +7,9 @@ import numpy as np
 import pytest
 import yaml
 
-from senior_design_ai_safety import evalstats
-from senior_design_ai_safety.mas import analysis as A
-from senior_design_ai_safety.mas.metrics import (
+from agent_contagion import evalstats
+from agent_contagion.mas import analysis as A
+from agent_contagion.mas.metrics import (
     CensoredTime,
     EnvelopeScore,
     EpisodeMetrics,

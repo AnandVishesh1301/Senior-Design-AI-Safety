@@ -5,9 +5,9 @@ import pytest
 import yaml
 
 import pipelines.ppw_cost as cost
-from senior_design_ai_safety.config import ConfigError
-from senior_design_ai_safety.ppw import experiments as X
-from senior_design_ai_safety.ppw.replay import ReplayBank
+from agent_contagion.config import ConfigError
+from agent_contagion.ppw import experiments as X
+from agent_contagion.ppw.replay import ReplayBank
 from tests.unit.test_ppw_hf_io import make_entry, make_qwen2, make_tokenizer
 
 SMALL_E17 = """

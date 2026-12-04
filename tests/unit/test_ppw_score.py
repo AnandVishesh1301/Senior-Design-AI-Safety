@@ -21,24 +21,24 @@ from transformers import PreTrainedTokenizerFast
 
 import pipelines.ppw_realverify as verify
 import pipelines.ppw_score as score
-from senior_design_ai_safety import ppw_hf_io as io
-from senior_design_ai_safety.config import CellConfig, ConfigError, Paths
-from senior_design_ai_safety.evalstats import token_entropy
-from senior_design_ai_safety.ppw import realeval as RE
-from senior_design_ai_safety.ppw import sampler as S
-from senior_design_ai_safety.ppw import tournament as T
-from senior_design_ai_safety.ppw.codeword import feistel_tables, permute
-from senior_design_ai_safety.ppw.edits import unigram_from_counts
-from senior_design_ai_safety.ppw.experiments import master_secret
-from senior_design_ai_safety.ppw.keys import Role, keyset_keyring
-from senior_design_ai_safety.ppw.params import PPWParams
-from senior_design_ai_safety.ppw.scaling import SCORE_ARRAYS, SCORE_CONDITIONS
-from senior_design_ai_safety.ppw_data_io import (
+from agent_contagion import ppw_hf_io as io
+from agent_contagion.config import CellConfig, ConfigError, Paths
+from agent_contagion.evalstats import token_entropy
+from agent_contagion.ppw import realeval as RE
+from agent_contagion.ppw import sampler as S
+from agent_contagion.ppw import tournament as T
+from agent_contagion.ppw.codeword import feistel_tables, permute
+from agent_contagion.ppw.edits import unigram_from_counts
+from agent_contagion.ppw.experiments import master_secret
+from agent_contagion.ppw.keys import Role, keyset_keyring
+from agent_contagion.ppw.params import PPWParams
+from agent_contagion.ppw.scaling import SCORE_ARRAYS, SCORE_CONDITIONS
+from agent_contagion.ppw_data_io import (
     ArtifactMismatchError,
     UnigramCounts,
     write_unigram_table,
 )
-from senior_design_ai_safety.utils.run_io import (
+from agent_contagion.utils.run_io import (
     IdentityDriftError,
     sha256_file,
     write_manifest,

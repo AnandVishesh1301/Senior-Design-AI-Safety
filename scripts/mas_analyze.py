@@ -7,11 +7,11 @@ import sys
 from pathlib import Path
 
 import pipelines.mas_analyze as mas_analyze
-from senior_design_ai_safety.config import ConfigError, load_config
-from senior_design_ai_safety.mas.analysis import AnalysisError
-from senior_design_ai_safety.mas.metrics import MetricsError
-from senior_design_ai_safety.utils.logging_setup import setup_logging
-from senior_design_ai_safety.utils.run_io import IdentityDriftError
+from agent_contagion.config import ConfigError, load_config
+from agent_contagion.mas.analysis import AnalysisError
+from agent_contagion.mas.metrics import MetricsError
+from agent_contagion.utils.logging_setup import setup_logging
+from agent_contagion.utils.run_io import IdentityDriftError
 
 
 def main() -> int:

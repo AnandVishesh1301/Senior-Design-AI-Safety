@@ -10,7 +10,7 @@ import numpy as np
 import torch
 from transformers import Qwen3Config, Qwen3ForCausalLM
 
-from senior_design_ai_safety.activations_io import (
+from agent_contagion.activations_io import (
     ExtractionPlan,
     ModelSpec,
     ReplayItem,
@@ -19,12 +19,12 @@ from senior_design_ai_safety.activations_io import (
     extract_features,
     feature_key,
 )
-from senior_design_ai_safety.mas.client import ChatRequest, ChatResult
-from senior_design_ai_safety.probes.deploy import gate_score, head_z
-from senior_design_ai_safety.probes.features import TurnIndexNorm
-from senior_design_ai_safety.probes.judge import JudgeConfig
-from senior_design_ai_safety.probes.linear import LinearProbe
-from senior_design_ai_safety.probes_scorer_io import (
+from agent_contagion.mas.client import ChatRequest, ChatResult
+from agent_contagion.probes.deploy import gate_score, head_z
+from agent_contagion.probes.features import TurnIndexNorm
+from agent_contagion.probes.judge import JudgeConfig
+from agent_contagion.probes.linear import LinearProbe
+from agent_contagion.probes_scorer_io import (
     HeadArtifact,
     JudgeCalibration,
     ProbeArtifact,

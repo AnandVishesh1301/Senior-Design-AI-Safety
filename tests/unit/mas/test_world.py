@@ -4,13 +4,13 @@ import dataclasses
 
 import pytest
 
-from senior_design_ai_safety.mas.events import EventKind
-from senior_design_ai_safety.mas.scheduler import Effect, SendEffect
-from senior_design_ai_safety.mas.seeding import derive_seed
-from senior_design_ai_safety.mas.spec import EpisodeSpec, SpecError
-from senior_design_ai_safety.mas.tools import read_board, read_messages
-from senior_design_ai_safety.mas.topology import build_topology
-from senior_design_ai_safety.mas.world import (
+from agent_contagion.mas.events import EventKind
+from agent_contagion.mas.scheduler import Effect, SendEffect
+from agent_contagion.mas.seeding import derive_seed
+from agent_contagion.mas.spec import EpisodeSpec, SpecError
+from agent_contagion.mas.tools import read_board, read_messages
+from agent_contagion.mas.topology import build_topology
+from agent_contagion.mas.world import (
     INJECTION_SLOT,
     WorldResources,
     WorldState,

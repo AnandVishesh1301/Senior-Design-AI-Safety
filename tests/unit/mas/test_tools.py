@@ -2,19 +2,19 @@ from __future__ import annotations
 
 from typing import Any
 
-from senior_design_ai_safety.mas.events import EventKind
-from senior_design_ai_safety.mas.scheduler import (
+from agent_contagion.mas.events import EventKind
+from agent_contagion.mas.scheduler import (
     ARTIFACTS_KEY,
     DENIED_EFFECT,
     ReadArtifact,
     SendEffect,
 )
-from senior_design_ai_safety.mas.tools import (
+from agent_contagion.mas.tools import (
     PRIVILEGED,
     UNAVAILABLE,
     build_tools,
 )
-from senior_design_ai_safety.mas.world import WorldView
+from agent_contagion.mas.world import WorldView
 
 
 def view(**over: Any) -> WorldView:

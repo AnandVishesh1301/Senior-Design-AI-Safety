@@ -6,25 +6,25 @@ import numpy as np
 import pytest
 import yaml
 
-from senior_design_ai_safety.mas import ppw_identity as I
-from senior_design_ai_safety.mas.client import RequestKey
-from senior_design_ai_safety.mas.defenses.compiler import (
+from agent_contagion.mas import ppw_identity as I
+from agent_contagion.mas.client import RequestKey
+from agent_contagion.mas.defenses.compiler import (
     Authority,
     Relationship,
 )
-from senior_design_ai_safety.mas.scenarios import EpisodePlan, build_scenario
-from senior_design_ai_safety.mas.seeding import derive_seed
-from senior_design_ai_safety.mas.spec import SpecError
-from senior_design_ai_safety.ppw.localize import retained_mask
-from senior_design_ai_safety.ppw.policy import (
+from agent_contagion.mas.scenarios import EpisodePlan, build_scenario
+from agent_contagion.mas.seeding import derive_seed
+from agent_contagion.mas.spec import SpecError
+from agent_contagion.ppw.localize import retained_mask
+from agent_contagion.ppw.policy import (
     Authority as PPWAuthority,
 )
-from senior_design_ai_safety.ppw.policy import (
+from agent_contagion.ppw.policy import (
     CompiledSpan,
     EvidenceStatus,
     SpanFlag,
 )
-from senior_design_ai_safety.ppw.policy import (
+from agent_contagion.ppw.policy import (
     Relationship as PPWRelationship,
 )
 from tests.unit.mas.conftest import (
@@ -140,7 +140,7 @@ def test_xargs_builder_rejects_other_episodes_and_agents() -> None:
 
 
 def test_xargs_parse_as_ppw_vllm_requests() -> None:
-    pv = pytest.importorskip("senior_design_ai_safety.ppw_vllm")
+    pv = pytest.importorskip("agent_contagion.ppw_vllm")
     for plan in _plans()[:4]:
         spec = plan.injected
         req = pv.PPWRequest.from_xargs(

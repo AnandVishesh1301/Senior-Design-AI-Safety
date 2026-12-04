@@ -7,12 +7,12 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from senior_design_ai_safety.ppw import benchstats as bs
+from agent_contagion.ppw import benchstats as bs
 
 
 def test_benchstats_imports_pure_modules_only() -> None:
     allowed = {"__future__", "math", "collections", "dataclasses", "numpy"}
-    allowed |= {"senior_design_ai_safety"}
+    allowed |= {"agent_contagion"}
     tree = ast.parse(Path(bs.__file__).read_text())
     for node in ast.walk(tree):
         if isinstance(node, ast.ImportFrom):

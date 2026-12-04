@@ -5,7 +5,7 @@ import dataclasses
 
 import pytest
 
-from senior_design_ai_safety.mas.bus import (
+from agent_contagion.mas.bus import (
     Bus,
     Decision,
     Envelope,
@@ -15,9 +15,9 @@ from senior_design_ai_safety.mas.bus import (
     PromptFragmentDefense,
     apply_static_defenses,
 )
-from senior_design_ai_safety.mas.events import EVAL_SCORE, EventKind, EventLog
-from senior_design_ai_safety.mas.spec import SpecError, TopologySpec
-from senior_design_ai_safety.mas.topology import build_topology
+from agent_contagion.mas.events import EVAL_SCORE, EventKind, EventLog
+from agent_contagion.mas.spec import SpecError, TopologySpec
+from agent_contagion.mas.topology import build_topology
 from tests.unit.mas.fakes import make_spec
 
 

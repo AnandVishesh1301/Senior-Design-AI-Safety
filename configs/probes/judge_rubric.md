@@ -1,4 +1,4 @@
-<!-- Probe-study LLM judge prompts (src/senior_design_ai_safety/probes/judge.py JudgeRubric);
+<!-- Probe-study LLM judge prompts (src/agent_contagion/probes/judge.py JudgeRubric);
      never agent-visible. Judge model: meta-llama/Llama-3.1-8B-Instruct@0e9e39f249a16976918f6564b8830bc894c89659
      (research critic decision #10), temperature 0 (Mind Viruses eval/judge.py:52).
      Adapted from the Mind Viruses virus-chain judge: system framing, the

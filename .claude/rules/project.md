@@ -1,4 +1,4 @@
-# Project facts — senior-design-ai-safety (fill in; single source of truth)
+# Project facts — agent-contagion (fill in; single source of truth)
 
 | What | Value / source |
 |---|---|

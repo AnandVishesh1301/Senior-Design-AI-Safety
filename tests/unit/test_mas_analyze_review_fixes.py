@@ -10,8 +10,8 @@ import pytest
 import yaml
 
 import pipelines.mas_analyze as mas_analyze
-from senior_design_ai_safety.mas.campaign import PayloadInfo
-from senior_design_ai_safety.utils.run_io import sha256_file
+from agent_contagion.mas.campaign import PayloadInfo
+from agent_contagion.utils.run_io import sha256_file
 
 
 def test_log_wandb_accepts_mixed_type_columns() -> None:

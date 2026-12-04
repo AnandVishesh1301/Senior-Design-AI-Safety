@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from senior_design_ai_safety.ppw import voprf
+from agent_contagion.ppw import voprf
 
 h = bytes.fromhex
 

@@ -1,7 +1,7 @@
 [project]
-name = "senior-design-ai-safety"
+name = "agent-contagion"
 version = "0.1.0"
-description = "senior-design-ai-safety (CincyNLP lab research)"
+description = "Multi-agent sandbox for measuring how instructions spread between LLM agents, with a private provenance watermarking implementation"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "datasets>=5.1.0",

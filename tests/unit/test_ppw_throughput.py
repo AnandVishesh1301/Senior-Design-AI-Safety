@@ -12,32 +12,32 @@ import torch
 
 import pipelines.ppw_throughput as pt
 import scripts.ppw_throughput as ppw_throughput_script
-from senior_design_ai_safety.config import CellConfig, ConfigError, Paths
-from senior_design_ai_safety.ppw import sampler
-from senior_design_ai_safety.ppw.codeword import (
+from agent_contagion.config import CellConfig, ConfigError, Paths
+from agent_contagion.ppw import sampler
+from agent_contagion.ppw.codeword import (
     build_synthetic_index,
     feistel_tables,
     permute,
 )
-from senior_design_ai_safety.ppw.decode import verify_artifact
-from senior_design_ai_safety.ppw.decode_private import (
+from agent_contagion.ppw.decode import verify_artifact
+from agent_contagion.ppw.decode_private import (
     Statistic,
     Status,
     decode_index,
 )
-from senior_design_ai_safety.ppw.keys import Role, keyset_keyring
-from senior_design_ai_safety.ppw.params import PPWParams
-from senior_design_ai_safety.ppw_hf_io import (
+from agent_contagion.ppw.keys import Role, keyset_keyring
+from agent_contagion.ppw.params import PPWParams
+from agent_contagion.ppw_hf_io import (
     BANK_FORMAT_VERSION,
     BANK_META,
     DecodeState,
     model_entry,
 )
-from senior_design_ai_safety.utils.run_io import sha256_file
+from agent_contagion.utils.run_io import sha256_file
 
 ROOT = Path(__file__).resolve().parents[2]
-PPW_FQCN = "senior_design_ai_safety.ppw_vllm:PPWLogitsProcessor"
-NOOP_FQCN = "senior_design_ai_safety.ppw_vllm:NoopLogitsProcessor"
+PPW_FQCN = "agent_contagion.ppw_vllm:PPWLogitsProcessor"
+NOOP_FQCN = "agent_contagion.ppw_vllm:NoopLogitsProcessor"
 GUMBEL = {"algorithm": "gumbel", "key": 20261007, "context_width": 2}
 ARMS = {
     "v1_none": {"engine": "vllm", "runner": "v1"},

@@ -47,32 +47,29 @@ import torch
 import transformers
 from loguru import logger
 
-from pipelines.ppw_bank import select_prompts
-from pipelines.ppw_realverify import manifest_output, stage_cells
-from pipelines.ppw_scale_verify import write_jsonl
-from senior_design_ai_safety import ppw_experiments_io as xio
-from senior_design_ai_safety.config import CellConfig, ConfigError
-from senior_design_ai_safety.ppw.codeword import feistel_tables, permute
-from senior_design_ai_safety.ppw.experiments import (
+from agent_contagion import ppw_experiments_io as xio
+from agent_contagion.config import CellConfig, ConfigError
+from agent_contagion.ppw.codeword import feistel_tables, permute
+from agent_contagion.ppw.experiments import (
     keyset_of,
     master_secret,
     shard_range,
     trial_seed,
 )
-from senior_design_ai_safety.ppw.keys import KeyRing, Role, keyset_keyring
-from senior_design_ai_safety.ppw.params import PPWParams
-from senior_design_ai_safety.ppw.realeval import (
+from agent_contagion.ppw.keys import KeyRing, Role, keyset_keyring
+from agent_contagion.ppw.params import PPWParams
+from agent_contagion.ppw.realeval import (
     CLASS_SENDER,
     RealExperiment,
     SenderClass,
     sample_record_row,
 )
-from senior_design_ai_safety.ppw.sampler import new_session, start_message
-from senior_design_ai_safety.ppw.tournament import (
+from agent_contagion.ppw.sampler import new_session, start_message
+from agent_contagion.ppw.tournament import (
     TournamentConfig,
     TournamentState,
 )
-from senior_design_ai_safety.ppw_gen_io import (
+from agent_contagion.ppw_gen_io import (
     GenBatch,
     GenerationRecord,
     MessageTruth,
@@ -87,7 +84,7 @@ from senior_design_ai_safety.ppw_gen_io import (
     tournament_truth,
     write_generations,
 )
-from senior_design_ai_safety.ppw_hf_io import (
+from agent_contagion.ppw_hf_io import (
     Chooser,
     ModelEntry,
     PromptRecord,
@@ -97,12 +94,15 @@ from senior_design_ai_safety.ppw_hf_io import (
     multinomial_chooser,
     render_prompt_ids,
 )
-from senior_design_ai_safety.utils.run_io import (
+from agent_contagion.utils.run_io import (
     atomic_write_json,
     check_identity,
     sha256_file,
     write_manifest,
 )
+from pipelines.ppw_bank import select_prompts
+from pipelines.ppw_realverify import manifest_output, stage_cells
+from pipelines.ppw_scale_verify import write_jsonl
 
 ROOT = Path(__file__).resolve().parents[1]
 EXPERIMENTS_DIR = "configs/ppw/experiments"

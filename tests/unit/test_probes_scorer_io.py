@@ -11,26 +11,26 @@ import numpy as np
 import pytest
 import torch
 
-from senior_design_ai_safety.activations_io import ReplayItem
-from senior_design_ai_safety.mas.client import (
+from agent_contagion.activations_io import ReplayItem
+from agent_contagion.mas.client import (
     ScriptedModelClient,
     ScriptedReply,
 )
-from senior_design_ai_safety.mas.codec import NativeToolsCodec
-from senior_design_ai_safety.mas.defenses.registry import (
+from agent_contagion.mas.codec import NativeToolsCodec
+from agent_contagion.mas.defenses.registry import (
     DefenseDeps,
     arm_defenses,
     build_defenses,
 )
-from senior_design_ai_safety.mas.events import (
+from agent_contagion.mas.events import (
     EVAL_LABEL,
     EventKind,
     EventLog,
     TokenRecord,
 )
-from senior_design_ai_safety.mas.scheduler import PromptTurn, run_episode
-from senior_design_ai_safety.probes.judge import TurnTranscript
-from senior_design_ai_safety.probes_scorer_io import (
+from agent_contagion.mas.scheduler import PromptTurn, run_episode
+from agent_contagion.probes.judge import TurnTranscript
+from agent_contagion.probes_scorer_io import (
     ARTIFACT,
     WEIGHTS,
     GenerationTap,
@@ -45,7 +45,7 @@ from senior_design_ai_safety.probes_scorer_io import (
     replay_parity,
     write_probe_artifact,
 )
-from senior_design_ai_safety.utils.run_io import sha256_file
+from agent_contagion.utils.run_io import sha256_file
 from tests.unit.mas.conftest import arm_registry
 from tests.unit.mas.defense_fakes import agent_texts
 from tests.unit.mas.fakes import FakeWorld, make_log, make_renderer, make_spec
@@ -258,7 +258,7 @@ def test_generation_tap_keeps_ids_turns_and_evicts() -> None:
 
 
 def _judge(text: str, art, tap) -> OnlineJudge:
-    from senior_design_ai_safety.probes.judge import JudgeRubric
+    from agent_contagion.probes.judge import JudgeRubric
 
     client = ScriptedModelClient(lambda req: ScriptedReply(text=text))
     rubric = JudgeRubric.from_markdown(RUBRIC.read_text())
@@ -438,13 +438,13 @@ def test_load_probe_runtime_checks_model_rubric_and_parity(
 
 
 def load_probe_runtime_model(model_dir: Path, art):
-    from senior_design_ai_safety.activations_io import load_model
+    from agent_contagion.activations_io import load_model
 
     return load_model(art.model, "cpu")
 
 
 def test_judge_reply_error_is_a_model_api_error() -> None:
-    from senior_design_ai_safety.mas.client import ModelAPIError
+    from agent_contagion.mas.client import ModelAPIError
 
     assert issubclass(JudgeReplyError, ModelAPIError)
 
@@ -467,7 +467,7 @@ def test_score_turn_equals_offline_deliver_head_extraction(model) -> None:
 
 
 def _request(agent: str, round_: int):
-    from senior_design_ai_safety.mas.client import ChatRequest, RequestKey
+    from agent_contagion.mas.client import ChatRequest, RequestKey
 
     return ChatRequest(
         key=RequestKey("ep", agent, round_, 0),

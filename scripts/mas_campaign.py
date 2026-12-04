@@ -11,7 +11,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from senior_design_ai_safety.mas.campaign_io import campaign_spec
+from agent_contagion.mas.campaign_io import campaign_spec
 
 ROOT = Path(__file__).resolve().parents[1]
 

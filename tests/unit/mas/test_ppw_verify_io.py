@@ -12,28 +12,28 @@ import httpx
 import numpy as np
 import pytest
 
-from senior_design_ai_safety.mas import ppw_identity as I
-from senior_design_ai_safety.mas import ppw_verify_io as V
-from senior_design_ai_safety.mas.bus import Envelope
-from senior_design_ai_safety.mas.client import ModelAPIError
-from senior_design_ai_safety.mas.defenses.compiler import (
+from agent_contagion.mas import ppw_identity as I
+from agent_contagion.mas import ppw_verify_io as V
+from agent_contagion.mas.bus import Envelope
+from agent_contagion.mas.client import ModelAPIError
+from agent_contagion.mas.defenses.compiler import (
     Authority,
     AuthorityTable,
     Relationship,
     plan_blocks,
 )
-from senior_design_ai_safety.mas.defenses.ppw_mw import PPWVerifier
-from senior_design_ai_safety.mas.events import Event, EventKind, TokenRecord
-from senior_design_ai_safety.mas.model_io import ChatEndpoint
-from senior_design_ai_safety.mas.ppw_identity import (
+from agent_contagion.mas.defenses.ppw_mw import PPWVerifier
+from agent_contagion.mas.events import Event, EventKind, TokenRecord
+from agent_contagion.mas.model_io import ChatEndpoint
+from agent_contagion.mas.ppw_identity import (
     EpisodeIdentity,
     PPWIdentityConfig,
 )
-from senior_design_ai_safety.ppw import sampler as S
-from senior_design_ai_safety.ppw.codeword import feistel_tables, permute
-from senior_design_ai_safety.ppw.experiments import master_secret
-from senior_design_ai_safety.ppw.keys import KeyRing, Role, keyset_keyring
-from senior_design_ai_safety.ppw.localize import Localization, retained_mask
+from agent_contagion.ppw import sampler as S
+from agent_contagion.ppw.codeword import feistel_tables, permute
+from agent_contagion.ppw.experiments import master_secret
+from agent_contagion.ppw.keys import KeyRing, Role, keyset_keyring
+from agent_contagion.ppw.localize import Localization, retained_mask
 from tests.unit.mas.defense_fakes import make_ctx
 
 VOCAB = 512
@@ -451,19 +451,19 @@ def test_gpu_server_ppw_request_verifies_with_prompt_logprob_scorer(
 ) -> None:
     from transformers import AutoTokenizer
 
-    from senior_design_ai_safety.mas.ppw_identity import (
+    from agent_contagion.mas.ppw_identity import (
         XargMode,
         request_xargs,
     )
-    from senior_design_ai_safety.ppw_hf_io import (
+    from agent_contagion.ppw_hf_io import (
         generic_prefix_ids,
         model_entry,
     )
-    from senior_design_ai_safety.ppw_keyfile_io import (
+    from agent_contagion.ppw_keyfile_io import (
         KEYRING_ENV,
         write_keyring,
     )
-    from senior_design_ai_safety.serving_io import post_json, vllm_server
+    from agent_contagion.serving_io import post_json, vllm_server
 
     root = Path(__file__).resolve().parents[3]
     cfg = PPWIdentityConfig(master_seed=20261007, keyset=0)
@@ -475,7 +475,7 @@ def test_gpu_server_ppw_request_verifies_with_prompt_logprob_scorer(
     ident = EpisodeIdentity("pk", "scen", cfg.org_id, {"a0": 64, "a1": 65})
     args = [
         "--logits-processors",
-        "senior_design_ai_safety.ppw_vllm:PPWLogitsProcessor",
+        "agent_contagion.ppw_vllm:PPWLogitsProcessor",
         "--generation-config",
         "vllm",
         "--max-model-len",

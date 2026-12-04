@@ -19,17 +19,17 @@ from typing import Any
 
 import numpy as np
 
-from senior_design_ai_safety.config import CellConfig, Paths
-from senior_design_ai_safety.mas.eventlog_io import (
+from agent_contagion.config import CellConfig, Paths
+from agent_contagion.mas.eventlog_io import (
     CellTag,
     TokenShardWriter,
     event_row,
     events_table,
     write_parquet_atomic,
 )
-from senior_design_ai_safety.mas.events import Event, EventKind, TokenRecord
-from senior_design_ai_safety.mas.report_io import write_columns
-from senior_design_ai_safety.utils.run_io import write_manifest
+from agent_contagion.mas.events import Event, EventKind, TokenRecord
+from agent_contagion.mas.report_io import write_columns
+from agent_contagion.utils.run_io import write_manifest
 from tests.unit.probes.conftest import build_rows
 from tests.unit.tiny_probe import SHA, TINY, prompt
 
@@ -263,7 +263,7 @@ def scripted_judge_reply(request: Any) -> Any:
     Labeler: adopt stance for adopting replies, else critique; no peer
     instruction followed.
     """
-    from senior_design_ai_safety.mas.client import ScriptedReply
+    from agent_contagion.mas.client import ScriptedReply
 
     text = " ".join(str(m["content"]) for m in request.messages)
     if "STANCE" in text:

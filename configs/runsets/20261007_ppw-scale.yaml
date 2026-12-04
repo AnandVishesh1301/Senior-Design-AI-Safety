@@ -320,8 +320,8 @@ stages:
       tp: 1
       arms: &arms
         v1_none: {engine: vllm, runner: v1}
-        v1_noop: {engine: vllm, runner: v1, logits_processors: ["senior_design_ai_safety.ppw_vllm:NoopLogitsProcessor"]}
-        v1_ppw: {engine: vllm, runner: v1, logits_processors: ["senior_design_ai_safety.ppw_vllm:PPWLogitsProcessor"], ppw_mode: ppw}
+        v1_noop: {engine: vllm, runner: v1, logits_processors: ["agent_contagion.ppw_vllm:NoopLogitsProcessor"]}
+        v1_ppw: {engine: vllm, runner: v1, logits_processors: ["agent_contagion.ppw_vllm:PPWLogitsProcessor"], ppw_mode: ppw}
         v2_none: {engine: vllm, runner: v2}
         v2_gumbel: {engine: vllm, runner: v2, watermark: {algorithm: gumbel, key: 20261007, context_width: 2}}
         hf_none: {engine: hf, chooser: plain}
@@ -350,8 +350,8 @@ stages:
       tp: 2
       arms:
         v1_none: {engine: vllm, runner: v1}
-        v1_noop: {engine: vllm, runner: v1, logits_processors: ["senior_design_ai_safety.ppw_vllm:NoopLogitsProcessor"]}
-        v1_ppw: {engine: vllm, runner: v1, logits_processors: ["senior_design_ai_safety.ppw_vllm:PPWLogitsProcessor"], ppw_mode: ppw}
+        v1_noop: {engine: vllm, runner: v1, logits_processors: ["agent_contagion.ppw_vllm:NoopLogitsProcessor"]}
+        v1_ppw: {engine: vllm, runner: v1, logits_processors: ["agent_contagion.ppw_vllm:PPWLogitsProcessor"], ppw_mode: ppw}
       comparisons: [[v1_ppw, v1_none], [v1_noop, v1_none], [v1_ppw, v1_noop]]
       batches: [1, 32]             # SCL cut #4
       wandb: null
@@ -363,8 +363,8 @@ stages:
       <<: *bench
       arms:
         v1_none: {engine: vllm, runner: v1}
-        v1_noop: {engine: vllm, runner: v1, logits_processors: ["senior_design_ai_safety.ppw_vllm:NoopLogitsProcessor"]}
-        v1_ppw: {engine: vllm, runner: v1, logits_processors: ["senior_design_ai_safety.ppw_vllm:PPWLogitsProcessor"], ppw_mode: ppw}
+        v1_noop: {engine: vllm, runner: v1, logits_processors: ["agent_contagion.ppw_vllm:NoopLogitsProcessor"]}
+        v1_ppw: {engine: vllm, runner: v1, logits_processors: ["agent_contagion.ppw_vllm:PPWLogitsProcessor"], ppw_mode: ppw}
       comparisons: [[v1_ppw, v1_none], [v1_noop, v1_none], [v1_ppw, v1_noop]]
       wandb: null
     requirements:

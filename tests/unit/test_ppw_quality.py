@@ -9,10 +9,10 @@ import pytest
 import torch
 
 import pipelines.ppw_quality as q
-from senior_design_ai_safety import ppw_gen_io as gio
-from senior_design_ai_safety.config import CellConfig, ConfigError, Paths
-from senior_design_ai_safety.evalstats import distinct_n
-from senior_design_ai_safety.utils.run_io import write_manifest
+from agent_contagion import ppw_gen_io as gio
+from agent_contagion.config import CellConfig, ConfigError, Paths
+from agent_contagion.evalstats import distinct_n
+from agent_contagion.utils.run_io import write_manifest
 from tests.unit.test_ppw_gen_io import _record
 from tests.unit.test_ppw_hf_io import make_entry, make_qwen2, make_tokenizer
 

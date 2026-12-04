@@ -3,7 +3,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from senior_design_ai_safety.probes.features import (
+from agent_contagion.probes.features import (
     Standardizer,
     TurnIndexNorm,
     cell_labels,
@@ -15,7 +15,7 @@ from senior_design_ai_safety.probes.features import (
     rolling_mean_max,
     tasktracker_delta,
 )
-from senior_design_ai_safety.probes.labels import validate_turn_table
+from agent_contagion.probes.labels import validate_turn_table
 from tests.unit.probes.conftest import build_rows, to_columns
 
 

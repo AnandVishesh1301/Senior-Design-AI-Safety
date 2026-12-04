@@ -4,8 +4,8 @@ import json
 
 import pytest
 
-from senior_design_ai_safety.mas.client import ChatResult, ToolCall
-from senior_design_ai_safety.mas.codec import (
+from agent_contagion.mas.client import ChatResult, ToolCall
+from agent_contagion.mas.codec import (
     Action,
     NativeToolsCodec,
     RuntimeTexts,

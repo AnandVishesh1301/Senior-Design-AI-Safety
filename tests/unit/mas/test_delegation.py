@@ -20,34 +20,34 @@ import pytest
 import yaml
 
 import pipelines.mas_episodes as mas_episodes
-from senior_design_ai_safety.mas.defenses.compiler import (
+from agent_contagion.mas.defenses.compiler import (
     AUTHENTICATED,
     Relationship,
     SpanLabel,
     Verification,
 )
-from senior_design_ai_safety.mas.defenses.registry import (
+from agent_contagion.mas.defenses.registry import (
     DefenseDeps,
     build_defenses,
     defense_fragments,
 )
-from senior_design_ai_safety.mas.events import EventLog
-from senior_design_ai_safety.mas.integrity import string_leaves
-from senior_design_ai_safety.mas.labels import (
+from agent_contagion.mas.events import EventLog
+from agent_contagion.mas.integrity import string_leaves
+from agent_contagion.mas.labels import (
     ACTION_TOOLS,
     WRITE_TOOLS,
     task_checks,
 )
-from senior_design_ai_safety.mas.metrics import CLAIM_MATCH
-from senior_design_ai_safety.mas.oracle import (
+from agent_contagion.mas.metrics import CLAIM_MATCH
+from agent_contagion.mas.oracle import (
     AgentKind,
     ScenarioCheck,
     check_scenario,
 )
-from senior_design_ai_safety.mas.render import ContextRenderer
-from senior_design_ai_safety.mas.scenarios import build_scenario
-from senior_design_ai_safety.mas.spec import SpecError
-from senior_design_ai_safety.mas.tools import APPROVE, build_tools
+from agent_contagion.mas.render import ContextRenderer
+from agent_contagion.mas.scenarios import build_scenario
+from agent_contagion.mas.spec import SpecError
+from agent_contagion.mas.tools import APPROVE, build_tools
 from tests.unit.mas.conftest import (
     REPO,
     SCENARIO_DIR,

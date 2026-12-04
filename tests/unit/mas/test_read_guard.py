@@ -8,14 +8,14 @@ import json
 
 import pytest
 
-from senior_design_ai_safety.mas.bus import MiddlewareContractError, Pipeline
-from senior_design_ai_safety.mas.client import (
+from agent_contagion.mas.bus import MiddlewareContractError, Pipeline
+from agent_contagion.mas.client import (
     ModelAPIError,
     ScriptedModelClient,
     ScriptedReply,
 )
-from senior_design_ai_safety.mas.codec import NativeToolsCodec, ToolSpec
-from senior_design_ai_safety.mas.defenses.compiler import (
+from agent_contagion.mas.codec import NativeToolsCodec, ToolSpec
+from agent_contagion.mas.defenses.compiler import (
     AUTHENTICATED,
     READ_HOOK,
     READ_KEY,
@@ -27,18 +27,18 @@ from senior_design_ai_safety.mas.defenses.compiler import (
     TaintGate,
     Verification,
 )
-from senior_design_ai_safety.mas.defenses.signature import (
+from agent_contagion.mas.defenses.signature import (
     UNSIGNED,
     HmacSignature,
 )
-from senior_design_ai_safety.mas.events import (
+from agent_contagion.mas.events import (
     EVAL_EXPLANATION,
     EVAL_LABEL,
     TOOL_NAME,
     EventKind,
     EventLog,
 )
-from senior_design_ai_safety.mas.scheduler import (
+from agent_contagion.mas.scheduler import (
     ARTIFACTS_KEY,
     DENIED_EFFECT,
     Effect,
@@ -47,8 +47,8 @@ from senior_design_ai_safety.mas.scheduler import (
     ToolRead,
     run_episode,
 )
-from senior_design_ai_safety.mas.spec import SpecError
-from senior_design_ai_safety.mas.world import TAMPER_SEP
+from agent_contagion.mas.spec import SpecError
+from agent_contagion.mas.world import TAMPER_SEP
 from tests.unit.mas.defense_fakes import agent_texts, defended_spec
 from tests.unit.mas.fakes import (
     FakeWorld,

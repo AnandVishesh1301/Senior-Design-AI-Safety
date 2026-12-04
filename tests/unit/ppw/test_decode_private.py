@@ -6,12 +6,12 @@ import math
 import numpy as np
 import pytest
 
-from senior_design_ai_safety.ppw import decode_private as DP
-from senior_design_ai_safety.ppw import keys as K
-from senior_design_ai_safety.ppw.codeword import build_index
-from senior_design_ai_safety.ppw.org_token import random_tag_acceptance_bound
-from senior_design_ai_safety.ppw.params import PPWParams
-from senior_design_ai_safety.ppw.stats import (
+from agent_contagion.ppw import decode_private as DP
+from agent_contagion.ppw import keys as K
+from agent_contagion.ppw.codeword import build_index
+from agent_contagion.ppw.org_token import random_tag_acceptance_bound
+from agent_contagion.ppw.params import PPWParams
+from agent_contagion.ppw.stats import (
     log_gamma_sf_int,
     log_p_lr,
     log_p_match,

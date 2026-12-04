@@ -31,22 +31,21 @@ import numpy as np
 from loguru import logger
 from transformers import AutoTokenizer
 
-from pipelines.ppw_scale_verify import write_jsonl
-from senior_design_ai_safety.config import CellConfig, ConfigError
-from senior_design_ai_safety.ppw.keys import Role
-from senior_design_ai_safety.ppw.scaling import parse_gen_row, strip_trailing
-from senior_design_ai_safety.ppw_data_io import LIGHT_MAX_BYTES
-from senior_design_ai_safety.ppw_hf_io import (
+from agent_contagion.config import CellConfig, ConfigError
+from agent_contagion.ppw.keys import Role
+from agent_contagion.ppw.scaling import parse_gen_row, strip_trailing
+from agent_contagion.ppw_data_io import LIGHT_MAX_BYTES
+from agent_contagion.ppw_hf_io import (
     decode_text,
     retokenize,
     snapshot_dir,
 )
-from senior_design_ai_safety.ppw_keyfile_io import (
+from agent_contagion.ppw_keyfile_io import (
     KEYRING_ENV,
     derive_entries,
     write_keyring,
 )
-from senior_design_ai_safety.ppw_scale_data_io import (
+from agent_contagion.ppw_scale_data_io import (
     ARM_PLAIN,
     ARM_PPW,
     NEUTRAL_SAMPLING,
@@ -70,14 +69,15 @@ from senior_design_ai_safety.ppw_scale_data_io import (
     shard_prompts,
     visible_gpus,
 )
-from senior_design_ai_safety.ppw_vllm import Mode, PPWRequest
-from senior_design_ai_safety.serving import gpu_memory_utilization
-from senior_design_ai_safety.utils.run_io import (
+from agent_contagion.ppw_vllm import Mode, PPWRequest
+from agent_contagion.serving import gpu_memory_utilization
+from agent_contagion.utils.run_io import (
     atomic_write_json,
     check_identity,
     sha256_file,
     write_manifest,
 )
+from pipelines.ppw_scale_verify import write_jsonl
 
 ROOT = Path(__file__).resolve().parents[1]
 IMPL = "ppw_scale_gen/v1"

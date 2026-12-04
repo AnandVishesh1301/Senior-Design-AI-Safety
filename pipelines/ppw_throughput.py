@@ -55,10 +55,10 @@ import transformers
 from loguru import logger
 from safetensors import safe_open
 
-from senior_design_ai_safety import ppw_torch
-from senior_design_ai_safety.config import CellConfig, ConfigError
-from senior_design_ai_safety.ppw import sampler
-from senior_design_ai_safety.ppw.benchstats import (
+from agent_contagion import ppw_torch
+from agent_contagion.config import CellConfig, ConfigError
+from agent_contagion.ppw import sampler
+from agent_contagion.ppw.benchstats import (
     decode_roofline_tok_s,
     fraction_of_roofline,
     kv_bytes_per_token,
@@ -68,23 +68,23 @@ from senior_design_ai_safety.ppw.benchstats import (
     summarize_timings,
     tokens_per_s,
 )
-from senior_design_ai_safety.ppw.codeword import (
+from agent_contagion.ppw.codeword import (
     build_synthetic_index,
     feistel_tables,
     permute,
 )
-from senior_design_ai_safety.ppw.decode import (
+from agent_contagion.ppw.decode import (
     ScoringInputs,
     org_verifier,
     scoring_from_probs,
     verify_artifact,
 )
-from senior_design_ai_safety.ppw.decode_private import (
+from agent_contagion.ppw.decode_private import (
     Statistic,
     Status,
     decode_index,
 )
-from senior_design_ai_safety.ppw.keys import (
+from agent_contagion.ppw.keys import (
     ROLE_ORG,
     KeyRing,
     OrgMode,
@@ -92,13 +92,13 @@ from senior_design_ai_safety.ppw.keys import (
     keyset_keyring,
     keyset_org_root,
 )
-from senior_design_ai_safety.ppw.params import PPWParams
-from senior_design_ai_safety.ppw.replay import (
+from agent_contagion.ppw.params import PPWParams
+from agent_contagion.ppw.replay import (
     ReplayBank,
     Writer,
     replay_message,
 )
-from senior_design_ai_safety.ppw_hf_io import (
+from agent_contagion.ppw_hf_io import (
     BANK_META,
     DecodeState,
     ModelEntry,
@@ -109,28 +109,28 @@ from senior_design_ai_safety.ppw_hf_io import (
     open_bank,
     snapshot_dir,
 )
-from senior_design_ai_safety.ppw_keyfile_io import (
+from agent_contagion.ppw_keyfile_io import (
     KEYRING_ENV,
     derive_entries,
     write_keyring,
 )
-from senior_design_ai_safety.serving import (
+from agent_contagion.serving import (
     gpu_memory_utilization,
     is_transient_startup_failure,
 )
-from senior_design_ai_safety.serving_io import (
+from agent_contagion.serving_io import (
     GpuContendedError,
     process_tree_gpu_mib,
     visible_gpu_total_mib,
 )
-from senior_design_ai_safety.utils.logging_setup import setup_logging
-from senior_design_ai_safety.utils.run_io import (
+from agent_contagion.utils.logging_setup import setup_logging
+from agent_contagion.utils.run_io import (
     atomic_write_json,
     check_identity,
     sha256_file,
     write_manifest,
 )
-from senior_design_ai_safety.utils.wandb_io import wandb_run
+from agent_contagion.utils.wandb_io import wandb_run
 
 ROOT = Path(__file__).resolve().parents[1]
 TRACK = "ppw-scaling"
@@ -1129,7 +1129,7 @@ def _vllm_session(spec: Mapping[str, Any], arm: ArmSpec) -> dict[str, Any]:
     from vllm import LLM, SamplingParams
     from vllm.inputs import TokensPrompt
 
-    from senior_design_ai_safety.ppw_vllm import PPWRequest
+    from agent_contagion.ppw_vllm import PPWRequest
 
     entry = model_entry(ROOT / spec["models_file"], spec["model_key"])
     batches, out_len = spec["batches"], spec["output_len"]

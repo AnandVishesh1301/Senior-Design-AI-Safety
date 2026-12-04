@@ -9,8 +9,8 @@ from typing import Any
 import pytest
 import torch
 
-from senior_design_ai_safety.evalstats import wilson_ci
-from senior_design_ai_safety.probes_scorer_io import (
+from agent_contagion.evalstats import wilson_ci
+from agent_contagion.probes_scorer_io import (
     GenerationTap,
     OnlineProbeScorer,
     gate_rates,

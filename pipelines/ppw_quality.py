@@ -35,30 +35,29 @@ import torch
 import transformers
 from loguru import logger
 
-from pipelines.ppw_replay import write_records
-from senior_design_ai_safety.config import CellConfig, ConfigError
-from senior_design_ai_safety.evalstats import (
+from agent_contagion.config import CellConfig, ConfigError
+from agent_contagion.evalstats import (
     Estimate,
     distinct_n,
     geomean_ci,
     geomean_ratio_ci,
 )
-from senior_design_ai_safety.ppw_experiments_io import read_experiment
-from senior_design_ai_safety.ppw_gen_io import (
+from agent_contagion.ppw_experiments_io import read_experiment
+from agent_contagion.ppw_gen_io import (
     GenerationRecord,
     read_generations,
 )
-from senior_design_ai_safety.ppw_hf_io import (
+from agent_contagion.ppw_hf_io import (
     ArtifactMismatchError,
     ModelEntry,
     load_prompts,
     model_entry,
     score_texts,
 )
-from senior_design_ai_safety.ppw_hf_io import (
+from agent_contagion.ppw_hf_io import (
     load_model_on_budget as load_on_budget,
 )
-from senior_design_ai_safety.utils.run_io import (
+from agent_contagion.utils.run_io import (
     MANIFEST,
     atomic_write_json,
     cell_is_done,
@@ -66,6 +65,7 @@ from senior_design_ai_safety.utils.run_io import (
     sha256_file,
     write_manifest,
 )
+from pipelines.ppw_replay import write_records
 
 ROOT = Path(__file__).resolve().parents[1]
 GEN_FILE = "generations.parquet"

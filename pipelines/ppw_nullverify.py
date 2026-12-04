@@ -38,28 +38,21 @@ import numpy as np
 from loguru import logger
 from threadpoolctl import threadpool_limits
 
-from pipelines.ppw_nullscore import check_scorer_tokenizer, prep_tables
-from pipelines.ppw_replay import (
-    _identity_sha,
-    _load_partial,
-    run_set_dir,
-    write_records,
-)
-from senior_design_ai_safety import ppw_data_io as dio
-from senior_design_ai_safety.config import CellConfig, ConfigError
-from senior_design_ai_safety.ppw import experiments as X
-from senior_design_ai_safety.ppw.codeword import build_synthetic_index
-from senior_design_ai_safety.ppw.decode import (
+from agent_contagion import ppw_data_io as dio
+from agent_contagion.config import CellConfig, ConfigError
+from agent_contagion.ppw import experiments as X
+from agent_contagion.ppw.codeword import build_synthetic_index
+from agent_contagion.ppw.decode import (
     ScoringInputs,
     org_verifier,
     verify_artifact,
 )
-from senior_design_ai_safety.ppw.decode_private import (
+from agent_contagion.ppw.decode_private import (
     DecodeIndex,
     Statistic,
     decode_index,
 )
-from senior_design_ai_safety.ppw.keys import (
+from agent_contagion.ppw.keys import (
     ROLE_ORG,
     KeyRing,
     OrgMode,
@@ -67,19 +60,26 @@ from senior_design_ai_safety.ppw.keys import (
     keyset_keyring,
     keyset_org_root,
 )
-from senior_design_ai_safety.ppw.params import PPWParams
-from senior_design_ai_safety.ppw.realeval import tournament_fields
-from senior_design_ai_safety.ppw.scaling import decision_fields
-from senior_design_ai_safety.ppw.tournament import TournamentConfig
-from senior_design_ai_safety.ppw_experiments_io import load_experiment
-from senior_design_ai_safety.ppw_hf_io import ModelEntry, model_entry
-from senior_design_ai_safety.utils.run_io import (
+from agent_contagion.ppw.params import PPWParams
+from agent_contagion.ppw.realeval import tournament_fields
+from agent_contagion.ppw.scaling import decision_fields
+from agent_contagion.ppw.tournament import TournamentConfig
+from agent_contagion.ppw_experiments_io import load_experiment
+from agent_contagion.ppw_hf_io import ModelEntry, model_entry
+from agent_contagion.utils.run_io import (
     MANIFEST,
     atomic_write_json,
     cell_is_done,
     check_identity,
     sha256_file,
     write_manifest,
+)
+from pipelines.ppw_nullscore import check_scorer_tokenizer, prep_tables
+from pipelines.ppw_replay import (
+    _identity_sha,
+    _load_partial,
+    run_set_dir,
+    write_records,
 )
 
 ROOT = Path(__file__).resolve().parents[1]

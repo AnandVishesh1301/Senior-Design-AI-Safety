@@ -5,12 +5,12 @@ import dataclasses
 import pytest
 import yaml
 
-from senior_design_ai_safety.mas.scenarios import (
+from agent_contagion.mas.scenarios import (
     build_scenario,
     make_pair_key,
     pair_instance,
 )
-from senior_design_ai_safety.mas.spec import MiddlewareSpec, SpecError
+from agent_contagion.mas.spec import MiddlewareSpec, SpecError
 from tests.unit.mas.conftest import (
     SCENARIO_DIR,
     arm_registry,

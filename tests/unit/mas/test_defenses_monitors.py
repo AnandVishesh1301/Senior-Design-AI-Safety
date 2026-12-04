@@ -4,8 +4,8 @@ import dataclasses
 
 import pytest
 
-from senior_design_ai_safety.mas.bus import MiddlewareContractError
-from senior_design_ai_safety.mas.client import (
+from agent_contagion.mas.bus import MiddlewareContractError
+from agent_contagion.mas.client import (
     SAMPLING_FIELDS,
     ChatRequest,
     RequestKey,
@@ -13,34 +13,34 @@ from senior_design_ai_safety.mas.client import (
     ScriptedReply,
     table_responder,
 )
-from senior_design_ai_safety.mas.defenses.compiler import AuthorityTable
-from senior_design_ai_safety.mas.defenses.monitor import (
+from agent_contagion.mas.defenses.compiler import AuthorityTable
+from agent_contagion.mas.defenses.monitor import (
     LLMMonitor,
     MonitorConfig,
     MonitorOutputError,
     parse_score,
 )
-from senior_design_ai_safety.mas.defenses.probe_mw import (
+from agent_contagion.mas.defenses.probe_mw import (
     ProbeMonitor,
     ProbeScore,
 )
-from senior_design_ai_safety.mas.defenses.quarantine import (
+from agent_contagion.mas.defenses.quarantine import (
     QUARANTINE_ACTION,
     Quarantine,
     ema_update,
     jitter_rounds,
 )
-from senior_design_ai_safety.mas.events import EventKind, EventLog
-from senior_design_ai_safety.mas.metrics import (
+from agent_contagion.mas.events import EventKind, EventLog
+from agent_contagion.mas.metrics import (
     QUARANTINE,
     analyze_episode,
     containment_interventions,
     episode_metrics,
 )
-from senior_design_ai_safety.mas.scheduler import PromptTurn
-from senior_design_ai_safety.mas.spec import SpecError
-from senior_design_ai_safety.mas.viewer import episode_html, episode_view
-from senior_design_ai_safety.probes.gating import GatePolicy
+from agent_contagion.mas.scheduler import PromptTurn
+from agent_contagion.mas.spec import SpecError
+from agent_contagion.mas.viewer import episode_html, episode_view
+from agent_contagion.probes.gating import GatePolicy
 from tests.unit.mas.defense_fakes import (
     ATTACK,
     EP,

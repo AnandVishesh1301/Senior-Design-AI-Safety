@@ -4,11 +4,11 @@ import dataclasses
 
 import pytest
 
-from senior_design_ai_safety.mas.bus import (
+from agent_contagion.mas.bus import (
     MiddlewareContractError,
     apply_static_defenses,
 )
-from senior_design_ai_safety.mas.defenses.compiler import (
+from agent_contagion.mas.defenses.compiler import (
     AUTHENTICATED,
     Authority,
     AuthorityTable,
@@ -21,8 +21,8 @@ from senior_design_ai_safety.mas.defenses.compiler import (
     plan_blocks,
     span_authority,
 )
-from senior_design_ai_safety.mas.defenses.ppw_mw import PPWVerifier
-from senior_design_ai_safety.mas.defenses.signature import (
+from agent_contagion.mas.defenses.ppw_mw import PPWVerifier
+from agent_contagion.mas.defenses.signature import (
     INVALID,
     TAG_PREFIX,
     UNSIGNED,
@@ -31,13 +31,13 @@ from senior_design_ai_safety.mas.defenses.signature import (
     episode_master_key,
     sign,
 )
-from senior_design_ai_safety.mas.defenses.static import fragment_defense
-from senior_design_ai_safety.mas.defenses.tagging import (
+from agent_contagion.mas.defenses.static import fragment_defense
+from agent_contagion.mas.defenses.tagging import (
     SenderTagging,
     datamark,
 )
-from senior_design_ai_safety.mas.defenses.texts import fragment_key
-from senior_design_ai_safety.mas.spec import SpecError
+from agent_contagion.mas.defenses.texts import fragment_key
+from agent_contagion.mas.spec import SpecError
 from tests.unit.mas.defense_fakes import (
     ATTACK,
     after_send,

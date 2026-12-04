@@ -10,13 +10,13 @@ import pytest
 import yaml
 
 import pipelines.mas_episodes as mas_episodes
-from senior_design_ai_safety.mas.campaign import ANALYSIS_STAGE, stage_costs
-from senior_design_ai_safety.mas.campaign_io import (
+from agent_contagion.mas.campaign import ANALYSIS_STAGE, stage_costs
+from agent_contagion.mas.campaign_io import (
     campaign_spec,
     load_campaign,
 )
-from senior_design_ai_safety.mas.codec import TOOL_CALL_FORMATS
-from senior_design_ai_safety.ppw_hf_io import model_entry
+from agent_contagion.mas.codec import TOOL_CALL_FORMATS
+from agent_contagion.ppw_hf_io import model_entry
 from tests.unit.mas.test_campaign import CAMPAIGNS, REPO, block_of
 
 LLAMA = (

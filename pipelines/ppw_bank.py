@@ -16,8 +16,8 @@ import torch
 import transformers
 from loguru import logger
 
-from senior_design_ai_safety.config import CellConfig, ConfigError
-from senior_design_ai_safety.ppw_hf_io import (
+from agent_contagion.config import CellConfig, ConfigError
+from agent_contagion.ppw_hf_io import (
     BANK_FORMAT_VERSION,
     Bank,
     ModelEntry,
@@ -28,7 +28,7 @@ from senior_design_ai_safety.ppw_hf_io import (
     open_bank,
     record_bank,
 )
-from senior_design_ai_safety.utils.run_io import (
+from agent_contagion.utils.run_io import (
     atomic_write_json,
     check_identity,
     sha256_file,

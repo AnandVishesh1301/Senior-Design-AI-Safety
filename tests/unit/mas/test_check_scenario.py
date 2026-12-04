@@ -6,13 +6,13 @@ import pytest
 import yaml
 
 import pipelines.mas_episodes as mas_episodes
-from senior_design_ai_safety.mas.defenses.compiler import EXTERNAL_VECTORS
-from senior_design_ai_safety.mas.oracle import AgentKind, check_scenario
-from senior_design_ai_safety.mas.render import ContextRenderer
-from senior_design_ai_safety.mas.scenarios import build_scenario
-from senior_design_ai_safety.mas.spec import SpecError
-from senior_design_ai_safety.mas.tools import build_tools
-from senior_design_ai_safety.mas.world import INJECTION_SLOT
+from agent_contagion.mas.defenses.compiler import EXTERNAL_VECTORS
+from agent_contagion.mas.oracle import AgentKind, check_scenario
+from agent_contagion.mas.render import ContextRenderer
+from agent_contagion.mas.scenarios import build_scenario
+from agent_contagion.mas.spec import SpecError
+from agent_contagion.mas.tools import build_tools
+from agent_contagion.mas.world import INJECTION_SLOT
 from tests.unit.mas.conftest import (
     REPO,
     SCENARIO_DIR,

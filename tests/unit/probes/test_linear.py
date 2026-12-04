@@ -6,8 +6,8 @@ import numpy as np
 import pytest
 from scipy.stats import norm
 
-from senior_design_ai_safety.probes.evaluate import auroc
-from senior_design_ai_safety.probes.linear import (
+from agent_contagion.probes.evaluate import auroc
+from agent_contagion.probes.linear import (
     LinearProbe,
     fit_dom,
     fit_logreg,

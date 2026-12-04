@@ -14,9 +14,9 @@ import yaml
 
 import pipelines.ppw_bank as ppw_bank
 import scripts.ppw_bank as ppw_bank_script
-from senior_design_ai_safety import ppw_hf_io as io
-from senior_design_ai_safety.config import CellConfig, ConfigError, Paths
-from senior_design_ai_safety.utils.run_io import IdentityDriftError, sha256_file
+from agent_contagion import ppw_hf_io as io
+from agent_contagion.config import CellConfig, ConfigError, Paths
+from agent_contagion.utils.run_io import IdentityDriftError, sha256_file
 from tests.unit.test_ppw_hf_io import (
     CHATML_PREFIX,
     PAD_ROWS,

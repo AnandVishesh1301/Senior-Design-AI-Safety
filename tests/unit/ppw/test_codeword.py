@@ -5,9 +5,9 @@ import hashlib
 import numpy as np
 import pytest
 
-from senior_design_ai_safety.ppw import codeword as cw
-from senior_design_ai_safety.ppw.keys import derive_keyring, kdf
-from senior_design_ai_safety.ppw.params import PPWParams
+from agent_contagion.ppw import codeword as cw
+from agent_contagion.ppw.keys import derive_keyring, kdf
+from agent_contagion.ppw.params import PPWParams
 
 MASTER = bytes(range(32))
 KEYS = derive_keyring(kdf(MASTER, b"A"), MASTER)

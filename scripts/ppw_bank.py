@@ -7,10 +7,10 @@ import sys
 from pathlib import Path
 
 import pipelines.ppw_bank as ppw_bank
-from senior_design_ai_safety.config import ConfigError, load_config
-from senior_design_ai_safety.ppw_hf_io import ArtifactMismatchError
-from senior_design_ai_safety.utils.logging_setup import setup_logging
-from senior_design_ai_safety.utils.run_io import IdentityDriftError
+from agent_contagion.config import ConfigError, load_config
+from agent_contagion.ppw_hf_io import ArtifactMismatchError
+from agent_contagion.utils.logging_setup import setup_logging
+from agent_contagion.utils.run_io import IdentityDriftError
 
 
 def main() -> int:

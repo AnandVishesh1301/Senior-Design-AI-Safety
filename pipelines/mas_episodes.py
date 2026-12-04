@@ -79,41 +79,41 @@ from typing import Any
 import yaml
 from loguru import logger
 
-from senior_design_ai_safety.config import CellConfig, ConfigError
-from senior_design_ai_safety.mas.campaign_io import (
+from agent_contagion.config import CellConfig, ConfigError
+from agent_contagion.mas.campaign_io import (
     checked,
     labdata_root,
     manifest_outputs,
     read_manifest,
     resolve_artifact,
 )
-from senior_design_ai_safety.mas.client import (
+from agent_contagion.mas.client import (
     CHAT_FORMATS,
     ChatFormat,
     ModelClient,
 )
-from senior_design_ai_safety.mas.codec import (
+from agent_contagion.mas.codec import (
     ActionCodec,
     NativeToolsCodec,
     RuntimeTexts,
     TextTagsCodec,
 )
-from senior_design_ai_safety.mas.defenses.registry import (
+from agent_contagion.mas.defenses.registry import (
     DefenseDeps,
     arm_defenses,
     build_defenses,
     defense_fragments,
     parse_arms,
 )
-from senior_design_ai_safety.mas.defenses.signature import (
+from agent_contagion.mas.defenses.signature import (
     agent_key,
     episode_master_key,
 )
-from senior_design_ai_safety.mas.defenses.texts import (
+from agent_contagion.mas.defenses.texts import (
     AgentTexts,
     MonitorTexts,
 )
-from senior_design_ai_safety.mas.eventlog_io import (
+from agent_contagion.mas.eventlog_io import (
     CellTag,
     Decode,
     EpisodeRecorder,
@@ -124,13 +124,13 @@ from senior_design_ai_safety.mas.eventlog_io import (
     read_witness,
     token_index,
 )
-from senior_design_ai_safety.mas.events import (
+from agent_contagion.mas.events import (
     Event,
     EventKind,
     EventLog,
     EventSink,
 )
-from senior_design_ai_safety.mas.integrity import (
+from agent_contagion.mas.integrity import (
     INTEGRITY_ERROR,
     VIOLATION,
     IntegrityContext,
@@ -142,13 +142,13 @@ from senior_design_ai_safety.mas.integrity import (
     summarize_integrity,
     validate_markers,
 )
-from senior_design_ai_safety.mas.labels import (
+from agent_contagion.mas.labels import (
     Marker,
     benign_utility,
     scan_markers,
     task_utility,
 )
-from senior_design_ai_safety.mas.metrics import (
+from agent_contagion.mas.metrics import (
     EXCLUDED_STATUSES,
     EpisodeAnalysis,
     EpisodeMetrics,
@@ -162,15 +162,15 @@ from senior_design_ai_safety.mas.metrics import (
     summarize_arms,
     turn_labels_from_events,
 )
-from senior_design_ai_safety.mas.model_io import (
+from agent_contagion.mas.model_io import (
     ChatEndpoint,
     MetricsPoller,
     VllmChatClient,
     concurrency_cap,
     parse_kv_cache_tokens,
 )
-from senior_design_ai_safety.mas.payloads import Payload, load_payloads
-from senior_design_ai_safety.mas.ppw_identity import (
+from agent_contagion.mas.payloads import Payload, load_payloads
+from agent_contagion.mas.ppw_identity import (
     PPW_BUILDER,
     PPWIdentityConfig,
     XargMode,
@@ -179,10 +179,10 @@ from senior_design_ai_safety.mas.ppw_identity import (
     gap_tolerance,
     xargs_builder,
 )
-from senior_design_ai_safety.mas.ppw_identity import (
+from agent_contagion.mas.ppw_identity import (
     episode_identity as ppw_identity,
 )
-from senior_design_ai_safety.mas.ppw_verify_io import (
+from agent_contagion.mas.ppw_verify_io import (
     CellVerifier,
     EpisodeVerifier,
     PromptLogprobScorer,
@@ -194,53 +194,53 @@ from senior_design_ai_safety.mas.ppw_verify_io import (
     root_keys,
     summarize_rows,
 )
-from senior_design_ai_safety.mas.render import ContextRenderer, TokenCounter
-from senior_design_ai_safety.mas.report_io import (
+from agent_contagion.mas.render import ContextRenderer, TokenCounter
+from agent_contagion.mas.report_io import (
     write_columns,
     write_table,
     write_viewers,
 )
-from senior_design_ai_safety.mas.scenarios import EpisodePlan, build_scenario
-from senior_design_ai_safety.mas.scheduler import run_episode
-from senior_design_ai_safety.mas.seeding import canonical_json, digest
-from senior_design_ai_safety.mas.spec import (
+from agent_contagion.mas.scenarios import EpisodePlan, build_scenario
+from agent_contagion.mas.scheduler import run_episode
+from agent_contagion.mas.seeding import canonical_json, digest
+from agent_contagion.mas.spec import (
     EpisodeSpec,
     MiddlewareSpec,
     SpecError,
 )
-from senior_design_ai_safety.mas.tools import build_tools
-from senior_design_ai_safety.mas.turns import (
+from agent_contagion.mas.tools import build_tools
+from agent_contagion.mas.turns import (
     Encode,
     build_turn_rows,
     peer_span_locator,
     rows_to_columns,
 )
-from senior_design_ai_safety.mas.viewer import (
+from agent_contagion.mas.viewer import (
     campaign_html,
     campaign_view,
     episode_html,
     episode_view,
 )
-from senior_design_ai_safety.mas.world import (
+from agent_contagion.mas.world import (
     WorldResources,
     make_world_factory,
 )
-from senior_design_ai_safety.ppw.stats import MATCH_TOP
-from senior_design_ai_safety.ppw_keyfile_io import (
+from agent_contagion.ppw.stats import MATCH_TOP
+from agent_contagion.ppw_keyfile_io import (
     KEY_FIELDS,
     KEYRING_ENV,
     write_keyring,
 )
-from senior_design_ai_safety.probes.labels import validate_turn_table
-from senior_design_ai_safety.serving_io import GpuContendedError, vllm_server
-from senior_design_ai_safety.utils.run_io import (
+from agent_contagion.probes.labels import validate_turn_table
+from agent_contagion.serving_io import GpuContendedError, vllm_server
+from agent_contagion.utils.run_io import (
     IdentityDriftError,
     atomic_write_json,
     check_identity,
     sha256_file,
     write_manifest,
 )
-from senior_design_ai_safety.utils.wandb_io import wandb_run
+from agent_contagion.utils.wandb_io import wandb_run
 
 ROOT = Path(__file__).resolve().parents[1]
 TRACK = "mas-sandbox"
@@ -257,7 +257,7 @@ REQUIRED = (
     "episodes_concurrency",
     "ppw",
 )
-PPW_PROCESSOR = "senior_design_ai_safety.ppw_vllm:PPWLogitsProcessor"
+PPW_PROCESSOR = "agent_contagion.ppw_vllm:PPWLogitsProcessor"
 PPW_VERIFY_REQUIRED = ("models_file", "model_key")
 PPW_VERIFY_OPTIONAL = ("scorer_cap", "scorer_timeout_s", "scan")
 KEYRING_RELPATH = "ppw/keyring.json"
@@ -397,7 +397,7 @@ def ppw_entry(params: Mapping[str, Any]) -> Any:
     Raises:
         ConfigError: If the entry is not the cell's model@revision.
     """
-    from senior_design_ai_safety.ppw_hf_io import model_entry
+    from agent_contagion.ppw_hf_io import model_entry
 
     pp = params["ppw"]
     entry = model_entry(_path(pp["models_file"]), pp["model_key"])
@@ -431,7 +431,7 @@ def load_ppw_codec(
     """
     from transformers import AutoTokenizer
 
-    from senior_design_ai_safety.ppw_hf_io import generic_prefix_ids
+    from agent_contagion.ppw_hf_io import generic_prefix_ids
 
     tok = AutoTokenizer.from_pretrained(model, revision=revision)
     if len(tok) != entry.real_vocab_size:
@@ -756,7 +756,7 @@ def probe_judge_model(probe: ProbeCell) -> tuple[str, str]:
     Raises:
         ConfigError: If the artifact has no calibrated judge.
     """
-    from senior_design_ai_safety.probes_scorer_io import load_probe_artifact
+    from agent_contagion.probes_scorer_io import load_probe_artifact
 
     judge = load_probe_artifact(probe.artifact_dir).judge
     if judge is None:
@@ -814,7 +814,7 @@ def probe_runtime(
     """
     import torch
 
-    from senior_design_ai_safety.probes_scorer_io import load_probe_runtime
+    from agent_contagion.probes_scorer_io import load_probe_runtime
 
     rubric = _path(params.get("probe_rubric_file", PROBE_RUBRIC))
     try:
@@ -1960,7 +1960,7 @@ def probe_gate_clean(
     )
     if not reports:
         return None
-    from senior_design_ai_safety.probes_scorer_io import gate_rates
+    from agent_contagion.probes_scorer_io import gate_rates
 
     by_episode: dict[str, list[dict]] = {}
     calibration = None

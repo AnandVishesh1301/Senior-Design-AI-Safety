@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from senior_design_ai_safety import evalstats
-from senior_design_ai_safety.mas import analysis as A
+from agent_contagion import evalstats
+from agent_contagion.mas import analysis as A
 from tests.unit.mas.test_analysis import em, ep, hyp, synthetic
 
 REPO = Path(__file__).resolve().parents[3]

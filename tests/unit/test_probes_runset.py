@@ -12,16 +12,16 @@ import yaml
 import pipelines.probe_extract as PE
 import pipelines.probe_judge as PJ
 import pipelines.probe_train_eval as PT
-from senior_design_ai_safety.activations_io import (
+from agent_contagion.activations_io import (
     ExtractionPlan,
     ModelSpec,
     SiteRule,
 )
-from senior_design_ai_safety.config import load_config
-from senior_design_ai_safety.mas.campaign_io import load_campaign
-from senior_design_ai_safety.probes import torch_probes as TP
-from senior_design_ai_safety.probes.evaluate import mid_depth_range
-from senior_design_ai_safety.probes.judge import JudgeConfig
+from agent_contagion.config import load_config
+from agent_contagion.mas.campaign_io import load_campaign
+from agent_contagion.probes import torch_probes as TP
+from agent_contagion.probes.evaluate import mid_depth_range
+from agent_contagion.probes.judge import JudgeConfig
 from tests.unit.test_ppw_repl_runset import cell_id, cells
 
 ROOT = Path(__file__).resolve().parents[2]

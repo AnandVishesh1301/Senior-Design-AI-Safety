@@ -7,12 +7,12 @@ import pytest
 from sklearn.covariance import LedoitWolf
 from sklearn.decomposition import PCA
 
-from senior_design_ai_safety.probes.baselines import (
+from agent_contagion.probes.baselines import (
     fit_centroid,
     fit_mahalanobis,
     fit_tfidf_lr,
 )
-from senior_design_ai_safety.probes.evaluate import auroc
+from agent_contagion.probes.evaluate import auroc
 
 
 def test_centroid_score_is_one_minus_cosine_to_unit_mean():

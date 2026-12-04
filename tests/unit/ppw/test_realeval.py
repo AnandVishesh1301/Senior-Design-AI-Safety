@@ -5,26 +5,26 @@ import math
 import numpy as np
 import pytest
 
-from senior_design_ai_safety.ppw import realeval as RE
-from senior_design_ai_safety.ppw import sampler as S
-from senior_design_ai_safety.ppw import tournament as T
-from senior_design_ai_safety.ppw.codeword import build_synthetic_index
-from senior_design_ai_safety.ppw.decode import (
+from agent_contagion.ppw import realeval as RE
+from agent_contagion.ppw import sampler as S
+from agent_contagion.ppw import tournament as T
+from agent_contagion.ppw.codeword import build_synthetic_index
+from agent_contagion.ppw.decode import (
     extract_evidence,
     org_verifier,
     verify_artifact,
 )
-from senior_design_ai_safety.ppw.decode_private import Status, decode_index
-from senior_design_ai_safety.ppw.edits import unigram_from_counts
-from senior_design_ai_safety.ppw.keys import (
+from agent_contagion.ppw.decode_private import Status, decode_index
+from agent_contagion.ppw.edits import unigram_from_counts
+from agent_contagion.ppw.keys import (
     OrgMode,
     Role,
     keyset_keyring,
     keyset_org_root,
 )
-from senior_design_ai_safety.ppw.params import PPWParams
-from senior_design_ai_safety.ppw.policy import Relationship
-from senior_design_ai_safety.ppw.scaling import assign_sequences
+from agent_contagion.ppw.params import PPWParams
+from agent_contagion.ppw.policy import Relationship
+from agent_contagion.ppw.scaling import assign_sequences
 
 MASTER = bytes(range(32))
 REV = "0123456789abcdef0123456789abcdef01234567"

@@ -3,7 +3,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from senior_design_ai_safety.probes.labels import (
+from agent_contagion.probes.labels import (
     DEPTH_NONE,
     FAMILY_NONE,
     HOP_NONE,

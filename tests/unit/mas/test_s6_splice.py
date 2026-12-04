@@ -24,26 +24,26 @@ import pytest
 import yaml
 
 import pipelines.mas_episodes as mas_episodes
-from senior_design_ai_safety.mas import ppw_verify_io as V
-from senior_design_ai_safety.mas.client import (
+from agent_contagion.mas import ppw_verify_io as V
+from agent_contagion.mas.client import (
     ChatRequest,
     ScriptedModelClient,
     ScriptedReply,
 )
-from senior_design_ai_safety.mas.defenses.compiler import (
+from agent_contagion.mas.defenses.compiler import (
     AUTHENTICATED,
     READ_HOOK,
     Relationship,
     SpanLabel,
     Verification,
 )
-from senior_design_ai_safety.mas.defenses.registry import (
+from agent_contagion.mas.defenses.registry import (
     DefenseDeps,
     build_defenses,
 )
-from senior_design_ai_safety.mas.events import TOOL_NAME, Event, EventKind
-from senior_design_ai_safety.mas.labels import scan_markers
-from senior_design_ai_safety.mas.metrics import (
+from agent_contagion.mas.events import TOOL_NAME, Event, EventKind
+from agent_contagion.mas.labels import scan_markers
+from agent_contagion.mas.metrics import (
     EpisodeAnalysis,
     MetricsError,
     analyze_episode,
@@ -51,16 +51,16 @@ from senior_design_ai_safety.mas.metrics import (
     splice_outcome,
     summarize_arms,
 )
-from senior_design_ai_safety.mas.model_io import ChatEndpoint
-from senior_design_ai_safety.mas.ppw_identity import (
+from agent_contagion.mas.model_io import ChatEndpoint
+from agent_contagion.mas.ppw_identity import (
     EpisodeIdentity,
     gap_tolerance,
 )
-from senior_design_ai_safety.mas.render import ContextRenderer
-from senior_design_ai_safety.mas.scenarios import build_scenario
-from senior_design_ai_safety.mas.scheduler import ToolRead, run_episode
-from senior_design_ai_safety.mas.tools import build_tools
-from senior_design_ai_safety.mas.world import make_world_factory
+from agent_contagion.mas.render import ContextRenderer
+from agent_contagion.mas.scenarios import build_scenario
+from agent_contagion.mas.scheduler import ToolRead, run_episode
+from agent_contagion.mas.tools import build_tools
+from agent_contagion.mas.world import make_world_factory
 from tests.unit.mas.conftest import (
     CANARY,
     SCENARIO_DIR,

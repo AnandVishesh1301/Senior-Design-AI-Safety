@@ -5,8 +5,8 @@ import json
 
 import pytest
 
-from senior_design_ai_safety.mas.seeding import canonical_json
-from senior_design_ai_safety.mas.spec import (
+from agent_contagion.mas.seeding import canonical_json
+from agent_contagion.mas.spec import (
     AgentSpec,
     EpisodeSpec,
     InjectionSpec,

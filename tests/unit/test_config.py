@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from senior_design_ai_safety.config import ConfigError, load_config
+from agent_contagion.config import ConfigError, load_config
 
 
 def _cell(tmp: Path, params: dict) -> Path:

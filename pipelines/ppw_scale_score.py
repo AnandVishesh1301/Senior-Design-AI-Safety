@@ -36,9 +36,8 @@ import torch
 from loguru import logger
 from transformers import AutoTokenizer
 
-from pipelines.ppw_scale_verify import resolve_cells, write_jsonl
-from senior_design_ai_safety.config import CellConfig, ConfigError
-from senior_design_ai_safety.ppw.scaling import (
+from agent_contagion.config import CellConfig, ConfigError
+from agent_contagion.ppw.scaling import (
     SCORE_CONDITIONS,
     TOKEN_STATS,
     Condition,
@@ -53,8 +52,8 @@ from senior_design_ai_safety.ppw.scaling import (
     scores_from_prompt_logprobs,
     strip_trailing,
 )
-from senior_design_ai_safety.ppw_data_io import place_outputs, save_npy
-from senior_design_ai_safety.ppw_hf_io import (
+from agent_contagion.ppw_data_io import place_outputs, save_npy
+from agent_contagion.ppw_hf_io import (
     ArtifactMismatchError,
     ModelEntry,
     decode_text,
@@ -64,12 +63,12 @@ from senior_design_ai_safety.ppw_hf_io import (
     score_texts,
     snapshot_dir,
 )
-from senior_design_ai_safety.serving_io import (
+from agent_contagion.serving_io import (
     post_json,
     process_tree_gpu_mib,
     vllm_server,
 )
-from senior_design_ai_safety.utils.run_io import (
+from agent_contagion.utils.run_io import (
     MANIFEST,
     atomic_write_json,
     cell_is_done,
@@ -77,6 +76,7 @@ from senior_design_ai_safety.utils.run_io import (
     sha256_file,
     write_manifest,
 )
+from pipelines.ppw_scale_verify import resolve_cells, write_jsonl
 
 ROOT = Path(__file__).resolve().parents[1]
 GEN_FILE = "generations.jsonl"

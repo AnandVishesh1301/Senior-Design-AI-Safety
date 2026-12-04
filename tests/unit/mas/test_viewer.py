@@ -6,15 +6,15 @@ from html.parser import HTMLParser
 
 import pytest
 
-from senior_design_ai_safety.mas.bus import Pipeline
-from senior_design_ai_safety.mas.client import table_responder
-from senior_design_ai_safety.mas.metrics import (
+from agent_contagion.mas.bus import Pipeline
+from agent_contagion.mas.client import table_responder
+from agent_contagion.mas.metrics import (
     FlagRule,
     analyze_episode,
     episode_metrics,
     summarize_arms,
 )
-from senior_design_ai_safety.mas.viewer import (
+from agent_contagion.mas.viewer import (
     campaign_html,
     campaign_view,
     episode_html,

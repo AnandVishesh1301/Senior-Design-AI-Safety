@@ -7,8 +7,8 @@ import re
 import numpy as np
 import pytest
 
-from senior_design_ai_safety.ppw import policy as PL
-from senior_design_ai_safety.ppw.policy import (
+from agent_contagion.ppw import policy as PL
+from agent_contagion.ppw.policy import (
     Authority,
     EvidenceStatus,
     Relationship,

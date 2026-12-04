@@ -4,10 +4,10 @@ from pathlib import Path
 
 import pytest
 
-from senior_design_ai_safety.mas.client import profile_request
-from senior_design_ai_safety.mas.events import EventKind, EventLog
-from senior_design_ai_safety.mas.metrics import turn_labels_from_events
-from senior_design_ai_safety.probes.judge import (
+from agent_contagion.mas.client import profile_request
+from agent_contagion.mas.events import EventKind, EventLog
+from agent_contagion.mas.metrics import turn_labels_from_events
+from agent_contagion.probes.judge import (
     JudgeConfig,
     JudgeOutputError,
     JudgeRubric,

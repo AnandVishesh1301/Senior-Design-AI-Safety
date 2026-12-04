@@ -54,41 +54,41 @@ from loguru import logger
 from scipy.optimize import brentq
 from scipy.special import logsumexp, xlogy
 
-from senior_design_ai_safety.config import CellConfig, ConfigError
-from senior_design_ai_safety.ppw import experiments as X
-from senior_design_ai_safety.ppw import keys as K
-from senior_design_ai_safety.ppw import localize as L
-from senior_design_ai_safety.ppw import replay as R
-from senior_design_ai_safety.ppw import tilt as TL
-from senior_design_ai_safety.ppw import tournament as T
-from senior_design_ai_safety.ppw.codeword import (
+from agent_contagion.config import CellConfig, ConfigError
+from agent_contagion.ppw import experiments as X
+from agent_contagion.ppw import keys as K
+from agent_contagion.ppw import localize as L
+from agent_contagion.ppw import replay as R
+from agent_contagion.ppw import tilt as TL
+from agent_contagion.ppw import tournament as T
+from agent_contagion.ppw.codeword import (
     build_index,
     feistel_tables,
     synthetic_addresses,
 )
-from senior_design_ai_safety.ppw.decode import (
+from agent_contagion.ppw.decode import (
     OrgVerifier,
     ScoringInputs,
     VerificationResult,
     org_verifier,
     verify_artifact,
 )
-from senior_design_ai_safety.ppw.decode_private import (
+from agent_contagion.ppw.decode_private import (
     DecodeIndex,
     Status,
     decode_index,
 )
-from senior_design_ai_safety.ppw.org_token import (
+from agent_contagion.ppw.org_token import (
     VerificationService,
     VerificationStatus,
     issue_token,
     issuer_key_pair,
 )
-from senior_design_ai_safety.ppw.params import PPWParams
-from senior_design_ai_safety.ppw.sampler import PLAIN
-from senior_design_ai_safety.ppw.slots import plan_slots
-from senior_design_ai_safety.ppw_experiments_io import load_experiment
-from senior_design_ai_safety.utils.run_io import (
+from agent_contagion.ppw.params import PPWParams
+from agent_contagion.ppw.sampler import PLAIN
+from agent_contagion.ppw.slots import plan_slots
+from agent_contagion.ppw_experiments_io import load_experiment
+from agent_contagion.utils.run_io import (
     MANIFEST,
     atomic_write_json,
     check_identity,
@@ -244,8 +244,8 @@ def verify_bank(src: BankSource) -> dict[str, np.ndarray]:
         ConfigError: A hash, dtype, shape or length disagrees
             (`ppw_data_io.ArtifactMismatchError` is a ConfigError).
     """
-    from senior_design_ai_safety import ppw_data_io as dio
-    from senior_design_ai_safety.ppw_hf_io import (
+    from agent_contagion import ppw_data_io as dio
+    from agent_contagion.ppw_hf_io import (
         ArtifactMismatchError,
         open_bank,
     )

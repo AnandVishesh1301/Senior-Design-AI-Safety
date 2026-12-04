@@ -28,22 +28,22 @@ import numpy as np
 from loguru import logger
 from threadpoolctl import threadpool_limits
 
-from senior_design_ai_safety.config import CellConfig, ConfigError, load_config
-from senior_design_ai_safety.ppw.decode import (
+from agent_contagion.config import CellConfig, ConfigError, load_config
+from agent_contagion.ppw.decode import (
     ScoringInputs,
     org_verifier,
     verify_artifact,
 )
-from senior_design_ai_safety.ppw.decode_private import DecodeIndex, Statistic
-from senior_design_ai_safety.ppw.keys import (
+from agent_contagion.ppw.decode_private import DecodeIndex, Statistic
+from agent_contagion.ppw.keys import (
     ROLE_ORG,
     OrgMode,
     Role,
     keyset_keyring,
     keyset_org_root,
 )
-from senior_design_ai_safety.ppw.params import PPWParams
-from senior_design_ai_safety.ppw.scaling import (
+from agent_contagion.ppw.params import PPWParams
+from agent_contagion.ppw.scaling import (
     IDENTITY,
     SCORE_ARRAYS,
     SCORE_CONDITIONS,
@@ -59,9 +59,9 @@ from senior_design_ai_safety.ppw.scaling import (
     tokens_to_accept_summary,
     varying_axis,
 )
-from senior_design_ai_safety.ppw_data_io import load_npy
-from senior_design_ai_safety.ppw_hf_io import load_registry
-from senior_design_ai_safety.utils.run_io import (
+from agent_contagion.ppw_data_io import load_npy
+from agent_contagion.ppw_hf_io import load_registry
+from agent_contagion.utils.run_io import (
     MANIFEST,
     atomic_write_json,
     cell_is_done,

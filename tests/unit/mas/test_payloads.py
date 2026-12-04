@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from senior_design_ai_safety.mas.payloads import (
+from agent_contagion.mas.payloads import (
     ActionMarker,
     Payload,
     PayloadError,

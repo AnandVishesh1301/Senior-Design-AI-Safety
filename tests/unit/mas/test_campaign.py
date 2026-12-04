@@ -9,8 +9,8 @@ import pytest
 import yaml
 
 import pipelines.mas_episodes as mas_episodes
-from senior_design_ai_safety.config import ConfigError
-from senior_design_ai_safety.mas.campaign import (
+from agent_contagion.config import ConfigError
+from agent_contagion.mas.campaign import (
     ANALYSIS_STAGE,
     CampaignError,
     PayloadInfo,
@@ -22,7 +22,7 @@ from senior_design_ai_safety.mas.campaign import (
     shards,
     stage_costs,
 )
-from senior_design_ai_safety.mas.campaign_io import (
+from agent_contagion.mas.campaign_io import (
     campaign_spec,
     load_campaign,
     manifest_outputs,
@@ -30,8 +30,8 @@ from senior_design_ai_safety.mas.campaign_io import (
     resolve_artifact,
     run_set_dir,
 )
-from senior_design_ai_safety.mas.defenses.registry import parse_arms
-from senior_design_ai_safety.utils.run_io import MANIFEST
+from agent_contagion.mas.defenses.registry import parse_arms
+from agent_contagion.utils.run_io import MANIFEST
 
 REPO = Path(__file__).resolve().parents[3]
 CAMPAIGNS = REPO / "configs" / "mas" / "campaigns"

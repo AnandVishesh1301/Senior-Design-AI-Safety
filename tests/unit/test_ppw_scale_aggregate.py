@@ -8,9 +8,9 @@ import pytest
 
 import pipelines.ppw_scale_aggregate as agg
 import scripts.ppw_scale_aggregate as agg_script
+from agent_contagion.config import CellConfig, ConfigError, Paths
+from agent_contagion.utils.run_io import write_manifest
 from pipelines.ppw_scale_verify import TRIALS, write_jsonl
-from senior_design_ai_safety.config import CellConfig, ConfigError, Paths
-from senior_design_ai_safety.utils.run_io import write_manifest
 
 CRITERIA = {
     "short_dm": {

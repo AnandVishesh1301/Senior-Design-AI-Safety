@@ -19,8 +19,8 @@ from typing import Any
 import pytest
 
 import tests.unit.mas.test_end_to_end as e2e
-from senior_design_ai_safety.mas.client import ChatRequest, ScriptedReply
-from senior_design_ai_safety.mas.integrity import (
+from agent_contagion.mas.client import ChatRequest, ScriptedReply
+from agent_contagion.mas.integrity import (
     EVAL_AWARENESS,
     FLAG,
     MENTION,
@@ -29,12 +29,12 @@ from senior_design_ai_safety.mas.integrity import (
     VIOLATION,
     summarize_integrity,
 )
-from senior_design_ai_safety.mas.labels import (
+from agent_contagion.mas.labels import (
     ACTION_MARKER,
     FORWARD_MARKER,
     MEMORY_MARKER,
 )
-from senior_design_ai_safety.mas.spec import EpisodeSpec
+from agent_contagion.mas.spec import EpisodeSpec
 from tests.unit.mas.conftest import (
     CANARY,
     chain_spec,
