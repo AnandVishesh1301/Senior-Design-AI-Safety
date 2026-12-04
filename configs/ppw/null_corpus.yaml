@@ -1,7 +1,6 @@
 # PPW human-text null corpus, v1 (any change = a new file; its sha256 is in run_identity).
-# Protocol: workspace notes 20261006_ppw_experiments.md §3.2 (corpus, extraction), §9 E15
-# (N1-N3), §9 E24 (tournament null), A27/A28 (choices), §5.2 (word-edit unigrams).
-# All choices below are [novel] under the standing approval (CLAUDE.local.md).
+# Used by E15 (studies N1-N3), E24 (tournament null) and the word-edit unigrams. The PPW
+# draft (unpublished) does not specify the corpus; every choice below was made here.
 version: 1
 
 source:
@@ -19,7 +18,7 @@ source:
     c4-train.00004-of-00512.json.gz: 6e0908780f555f4b74c6a5055e2c9708333a8466f0b8723a8ea38cc04828ce44
     c4-train.00005-of-00512.json.gz: a333562df3fcd4c5ccf51b4c00e11f6619ac4a28a878383aefad277bd30131a6
     c4-train.00006-of-00512.json.gz: 7c436cd0993077187988239cf74c3e64de440dacad62ba4b02bd4ac0a8d219b6
-  # Held out from every study: word-level-edit unigram source (§5.2, E09/E23).
+  # Held out from every study: word-level-edit unigram source (E09/E23).
   unigram_files:
     c4-train.00007-of-00512.json.gz: dc9e43681c404fef1741e9608295b8dfae0953473993f3fc44fb83af07a6b82b
 

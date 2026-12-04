@@ -1,14 +1,14 @@
-# E12: regeneration linkability and the prompt-skip bug (in-text L251, T35-T38; notes §9 E12).
+# E12: regeneration linkability and the prompt-skip bug (T35-T38).
 experiment: E12
 table: in-text L251 (T35-T38)
 regime: real
-codeword: 4x12            # [novel] real-Qwen config (A15); does not affect first tokens
+codeword: 4x12            # real-Qwen config; does not affect first tokens
 shares: [0.25, 0.25, 0.5]
 k_P: 8
 h: 2
 N: 100000
 keysets: 20
-verifiers: []             # metrics on token ids: first-token agreement, common prefix, AUC (A32)
+verifiers: []             # metrics on token ids: first-token agreement, common prefix, AUC
 lengths: [32]
 trials_per_cell: 70       # one pair per prompt; bug arms 20 key sets x 70 pairs
 prefixes: []

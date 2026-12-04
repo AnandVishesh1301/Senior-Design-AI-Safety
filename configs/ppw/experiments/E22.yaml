@@ -1,6 +1,6 @@
 # E22 tab:content-ablation (T67, T68): tournament default on per-class replay sub-banks
 # (prose = C1-C3 pooled; structured C5, math C6, code C7; extensions agent C4, C1 alone).
-# Protocol: notes §9 E22. Class entropies (mean, median) are in the cell metrics.
+# Class entropies (mean, median) are in the cell metrics.
 experiment: E22
 table: "tab:content-ablation"
 regime: replay

@@ -1,9 +1,8 @@
-# Smoke of the PPW prep stages (plan .claude/plans/ppw_replication.plan.md, phase 2 gate):
+# Smoke of the PPW prep stages:
 # S0 nullprep (full shard scan, 8 passages per (study, L) group), S1 bank (Qwen2.5-0.5B fp32,
 # 3 prompts per class x 100 positions), S6 nullscore (2 shards). GPU stages take the A100
-# holds on tars (label `probes`; plan R9) and record peak GPU memory (memory probe for
-# 20261007_ppw-prep). Protocol: workspace notes 20261006_ppw_experiments.md §3.2, §5.1.2,
-# §6.4, E15.
+# holds on tars (label `probes`) and record peak GPU memory (memory probe for
+# 20261007_ppw-prep).
 run_set_id: 20261007_ppw-prep_smoke1
 project: senior-design-ai-safety
 smoke: true
@@ -32,7 +31,7 @@ stages:
       max_samples_per_prompt: 3
       seed: 0
       batch_size: 21
-      gates:  # §6.4 gates rescaled to 100 positions
+      gates:  # bank gates rescaled to 100 positions
         prose_classes: [C1, C2, C3]
         prose_min_tokens: 50
         prose_min_fraction: 0.9

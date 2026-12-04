@@ -1,5 +1,5 @@
 # E01 tab:replay (T1-T5): replay verifier comparison, whole-text verification.
-# Protocol: workspace notes 20261006_ppw_experiments.md §9 E01; main bank (A4), C3x16 (A15).
+# Main bank, C3x16.
 # Common random numbers: each trial's text is verified by all four statistics.
 experiment: E01
 table: "tab:replay"

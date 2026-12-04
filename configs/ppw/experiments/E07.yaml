@@ -1,5 +1,5 @@
 # E07 tab:edits (T16-T19): replay mixed token edits, likelihood, C4x12, h in {1, 2}.
-# Protocol: notes §9 E07, §5.1.6 (A8, A9). Each (h, n, trial) text is drawn once and edited at
+# Each (h, n, trial) text is drawn once and edited at
 # every rate (edit_rate paired; edits independent per rate). n is the pre-edit length.
 experiment: E07
 table: "tab:edits"

@@ -1,9 +1,9 @@
-# E17 cost (T52, T53; notes §9 E17, A33, A34). Stage S10 cost, one cell per GPU class.
+# E17 cost (T52, T53). Stage S10 cost, one cell per GPU class.
 # Sampler overhead: Qwen2.5-0.5B fp32 manual HF loop (ppw_hf_io.decode_batch), plain vs PPW
 # chooser (ppw_gen_io.PPWChooser, C3x16), batch 1 and 32, `lengths` new tokens without EOS;
 # CUDA-synchronized chooser time vs the rest of the step; plain/PPW sessions alternate
-# (ABBA) over `options.repeats`. Exclusive GPU required for absolute numbers (critic B6:
-# otherwise flagged `contended`). Verification cost: single-thread NumPy (OMP=1, CPU model
+# (ABBA) over `options.repeats`. Exclusive GPU required for absolute numbers
+# (otherwise flagged `contended`). Verification cost: single-thread NumPy (OMP=1, CPU model
 # recorded), replay messages from the prep bank (prose classes), per private slot tables and
 # end-to-end verify_artifact at 100/200/300 scored tokens, scorer pass excluded.
 experiment: E17

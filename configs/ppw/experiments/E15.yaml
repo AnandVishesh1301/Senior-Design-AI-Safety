@@ -1,11 +1,11 @@
-# E15 PPW calibration nulls (T44-T50; notes §9 E15, A27-A29, §12.3) and the null criteria.
+# E15 PPW calibration nulls (T44-T50) and the null criteria.
 # Arms n1-n3 = the draft's human-text null studies N1-N3 on disjoint C4 realnewslike passages
 # of the prep run-set (nullprep study tables; p_hat = Qwen2.5 under the generic prefix, nullscore;
 # top-64 for N3). Every passage is verified under the recipient owner of key set
 # `row mod keysets` (shared-key org R, E = 1, N synthetic records); stage S8 nullverify.
-# [novel] lengths and modes (A28); "invalid private outputs" (A29) = NaN/overflow in a bound,
+# Lengths and modes are chosen here; "invalid private outputs" = NaN/overflow in a bound,
 # an accepted record outside the DB, or brute force != threshold algorithm on the audit sample.
-# options.null_criteria drives §12.3 in the aggregate stage (ppw/targets.parse_null_spec).
+# options.null_criteria drives the null criteria of the aggregate stage (ppw/targets.parse_null_spec).
 experiment: E15
 table: "calibration nulls and misattribution tally (L273-275)"
 regime: "null"
@@ -35,9 +35,9 @@ arms:
     trials_per_cell: 4020
 options:
   studies: {n1: N1, n2: N2, n3: N3}   # arm -> nullprep study
-  audit: {n1: 200, n2: 200, n3: 200}  # brute-force audited passages per study (§9 E15)
+  audit: {n1: 200, n2: 200, n3: 200}  # brute-force audited passages per study
   null_criteria:
-    alphas:                           # nominal levels tested per study (§12.3)
+    alphas:                           # nominal levels tested per study
       N1: [0.1, 0.01, 0.001]
       N2: [0.1, 0.01, 0.001, 0.0001]
       N3: [0.1, 0.01, 0.001]

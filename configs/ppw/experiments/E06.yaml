@@ -1,4 +1,4 @@
-# E06: match-win diagnostic (in-text L193, T15; notes §9 E06).
+# E06: match-win diagnostic (T15).
 # No new texts: the E03 generations (`generations: E03`) at n = 200 are scored by the score
 # stage (top-64, generic and true prefixes) and the verify stage pools the general-layer race
 # wins over scored slots (records: verifier match_win, fields mw_slots / mw_wins / mw_null_sum;

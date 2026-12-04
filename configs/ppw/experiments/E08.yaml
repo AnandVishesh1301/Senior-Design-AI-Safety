@@ -1,4 +1,4 @@
-# E08: real h = 1 vs h = 2, clean (in-text L196, T20; notes §9 E08).
+# E08: real h = 1 vs h = 2, clean (T20).
 experiment: E08
 table: in-text L196 (T20)
 regime: real

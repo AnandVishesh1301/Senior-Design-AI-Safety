@@ -1,5 +1,5 @@
 # E13q25: Qwen2.5-0.5B in the tab:models protocol (3x16, dual, generic prefix). Not a draft
-# target: anchors the scaling study on a replication-checked cell (research critic B5, G-A8).
+# target: anchors the scaling study on a replication-checked cell.
 experiment: E13q25
 table: scaling anchor (critic B5); not a draft target
 regime: real

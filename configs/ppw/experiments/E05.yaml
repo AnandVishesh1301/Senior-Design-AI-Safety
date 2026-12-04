@@ -1,7 +1,7 @@
-# E05: entropy profile (in-text L174, L254; T13, T39, T40; notes §9 E05).
+# E05: entropy profile (T13, T39, T40).
 # Only part (b)'s plain check is generated here. (a) bank entropy and (c)/(d) model prose
 # entropies and evidence come from the 20261007_ppw-prep bank cells' metrics; (b) openings =
-# mean H over the first 100 generated tokens of the E03 PPW generations (A40), checked
+# mean H over the first 100 generated tokens of the E03 PPW generations, checked
 # against the plain T=1 generations below (the race is distribution-preserving).
 experiment: E05
 table: in-text L174, L254 (T13, T39, T40)
@@ -21,7 +21,7 @@ scan: false
 hmm: false
 edits: null
 analyses: [entropy]
-openings: 100             # A40
+openings: 100
 seed: 5
 notes: >-
   Evidence (bits/token) = mean (H - 1 + sum p^2) / ln 2 [inference on the definition]; if
