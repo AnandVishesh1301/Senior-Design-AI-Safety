@@ -315,7 +315,7 @@ Dr. Jiang reviewed draft 1 by email on Nov 18 and replied "Presentation looks fi
 
 [Essays/Self_Assessment_Vennemeyer.md](Essays/Self_Assessment_Vennemeyer.md) is Daniel's essay. It covers the PPW-1 and PPW-2 prototype he built from Sep 29 to Oct 1, the measurements that set REQ-05, REQ-06 and D0's budgets, and his CS 5002 tasks.
 
-[Essays/Self_Assessment_Anand.md](Essays/Self_Assessment_Anand.md) is Vishesh's essay, which is still a placeholder.
+[Essays/Self_Assessment_Anand.md](Essays/Self_Assessment_Anand.md) is Vishesh's essay. It covers the Provenance Registry and Trust Policy Engine he owns, the team repository he set up on Oct 6 and 7, his one-on-ones with Dr. Jiang and what they changed, and his CS 5002 tasks.
 
 ## 8. Professional Biographies
 
@@ -323,7 +323,7 @@ Dr. Jiang reviewed draft 1 by email on Nov 18 and replied "Presentation looks fi
 
 [Bios/Vennemeyer.md](Bios/Vennemeyer.md). Daniel Vennemeyer is a Computer Science and Mathematics student whose research is in AI safety, including work on LLM sycophancy as a research assistant with the Cincinnati NLP Group, and who was a MATS research fellow in summer 2026.
 
-[Bios/Anand.md](Bios/Anand.md). Vishesh Anand's biography is still a placeholder in the repository.
+[Bios/Anand.md](Bios/Anand.md). Vishesh Anand is a senior CS major graduating April 2027 and a research assistant in the CincyNLP Lab with Dr. Jiang, working on mechanistic interpretability, who did EleutherAI's SOAR program in summer 2026 and three terms at Kinetic Vision, and who looked for a capstone in AI safety or the infrastructure behind it.
 
 ## 9. Budget
 
@@ -389,7 +389,7 @@ This table has every meeting we have a record of. Only the Oct 14 and Oct 21 one
 
 ### Effort evidence
 
-Each of us keeps a design notebook with one entry per week, [notebooks/ramesh_notebook.md](notebooks/ramesh_notebook.md), [notebooks/vennemeyer_notebook.md](notebooks/vennemeyer_notebook.md) and [notebooks/anand_notebook.md](notebooks/anand_notebook.md). Aniruddhan's notebook is written, and every entry in it is labeled reconstructed. Daniel's notebook is written with his own per-week hours. Vishesh's is still a placeholder. None of us kept an hour log this fall, so the hours below are not measured. Aniruddhan's and Vishesh's come from the team's own estimate, given on Dec 2, 2026, of about 10 hours a week each, and Daniel's are his own per-week figures from his notebook. The Table 2 effort matrix is planned spring work, so we do not reuse it here. Commit counts show output and not time, and Claude Code wrote much of the code (section 5).
+Each of us keeps a design notebook with one entry per week, [notebooks/ramesh_notebook.md](notebooks/ramesh_notebook.md), [notebooks/vennemeyer_notebook.md](notebooks/vennemeyer_notebook.md) and [notebooks/anand_notebook.md](notebooks/anand_notebook.md). Aniruddhan's notebook is written, and every entry in it is labeled reconstructed. Daniel's notebook is written with his own per-week hours. Vishesh's notebook is written, and every entry in it is labeled reconstructed. None of us kept an hour log this fall, so the hours below are not measured. Aniruddhan's and Vishesh's come from the team's own estimate, given on Dec 2, 2026, of about 10 hours a week each, and Daniel's are his own per-week figures from his notebook. The Table 2 effort matrix is planned spring work, so we do not reuse it here. Commit counts show output and not time, and Claude Code wrote much of the code (section 5).
 
 The tables give each member's hours and evidence by course week, where Week 1 starts Mon Aug 24, 2026. Our team repository starts on Oct 6, 2026, so for Weeks 1 to 6 the evidence is due dates, local file dates and commits in our own earlier repositories. Some changes were committed on two branches, and we count each of them once.
 
@@ -418,11 +418,11 @@ Vishesh Anand (git author Vishesh)
 | Week | Dates | Hours | Evidence |
 |---|---|---|---|
 | 1 | Aug 24 to Aug 30 | 10, estimated | Nothing dated in this week |
-| 2 | Aug 31 to Sep 6 | 10, estimated | Professional biography (C1). [Bios/Anand.md](Bios/Anand.md) is still a placeholder. |
+| 2 | Aug 31 to Sep 6 | 10, estimated | Professional biography (C1), [Bios/Anand.md](Bios/Anand.md) |
 | 3 | Sep 7 to Sep 13 | 10, estimated | Nothing dated in this week |
 | 4 | Sep 14 to Sep 20 | 10, estimated | Team constraints essay (C3) lists all three of us |
 | 5 | Sep 21 to Sep 27 | 10, estimated | Nothing dated in this week |
-| 6 | Sep 28 to Oct 4 | 10, estimated | User stories (C4), D0 (C5) names him owner of the Provenance Registry and Trust Policy Engine |
+| 6 | Sep 28 to Oct 4 | 10, estimated | User stories (C4), D0 (C5) names him owner of the Provenance Registry and Trust Policy Engine, research note db3c47f (Sep 30) and D0 write-up 3b3d1aa (Oct 2), both in Daniel-Vennemeyer/NLD-2.0 |
 | 7 | Oct 5 to Oct 11 | 10, estimated | Created the team repository and made 26 commits on Oct 6 and 7, starting with 04f305f (scaffold, vLLM serving stack, PPW watermark core, mind-virus sandbox and probe monitor, PPW sampler and scaling pipelines) |
 | 8 | Oct 12 to Oct 18 | 10, estimated | One-on-one with Dr. Jiang, Oct 14. D2 (C7) names him owner of the Provenance Registry and Trust Policy Engine |
 | 9 | Oct 19 to Oct 25 | 10, estimated | One-on-one with Dr. Jiang, Oct 21 |
@@ -430,7 +430,7 @@ Vishesh Anand (git author Vishesh)
 | 11 | Nov 2 to Nov 8 | 10, estimated | Nothing dated in this week |
 | 12 | Nov 9 to Nov 15 | 10, estimated | Requirements and Specification 1.1, c033623, Nov 11, on vishesh/a9-advisor-review. Git records the author as Claude, and both change logs credit Vishesh. |
 | 13 | Nov 16 to Nov 22 | 10, estimated | Attendee of Dr. Jiang's email review, Nov 18, both rehearsals, presented slides 8 to 11 (2:31) |
-| 14 | Nov 23 to Nov 29 | 10, estimated | Nothing dated in this week |
+| 14 | Nov 23 to Nov 29 | 10, estimated | Advisor assessment meeting with Dr. Jiang, Nov 25 |
 | Total | | 140, estimated | |
 
 Daniel Vennemeyer
