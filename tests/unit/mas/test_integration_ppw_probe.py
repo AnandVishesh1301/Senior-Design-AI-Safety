@@ -39,23 +39,23 @@ import pytest
 import yaml
 
 import pipelines.mas_episodes as mas_episodes
-from senior_design_ai_safety.config import CellConfig, Paths
-from senior_design_ai_safety.mas import ppw_verify_io as V
-from senior_design_ai_safety.mas.client import (
+from agent_contagion.config import CellConfig, Paths
+from agent_contagion.mas import ppw_verify_io as V
+from agent_contagion.mas.client import (
     ChatRequest,
     ChatResult,
     ToolCall,
     scripted_prompt,
 )
-from senior_design_ai_safety.mas.defenses.probe_mw import ProbeScore
-from senior_design_ai_safety.mas.eventlog_io import episode_paths, read_events
-from senior_design_ai_safety.mas.events import TOOL_NAME, Event, EventKind
-from senior_design_ai_safety.mas.integrity import IntegrityReport
-from senior_design_ai_safety.ppw import sampler as S
-from senior_design_ai_safety.ppw.codeword import feistel_tables, permute
-from senior_design_ai_safety.ppw_keyfile_io import KEYRING_ENV, read_keyring
-from senior_design_ai_safety.serving_io import VllmEndpoint
-from senior_design_ai_safety.utils.run_io import MANIFEST
+from agent_contagion.mas.defenses.probe_mw import ProbeScore
+from agent_contagion.mas.eventlog_io import episode_paths, read_events
+from agent_contagion.mas.events import TOOL_NAME, Event, EventKind
+from agent_contagion.mas.integrity import IntegrityReport
+from agent_contagion.ppw import sampler as S
+from agent_contagion.ppw.codeword import feistel_tables, permute
+from agent_contagion.ppw_keyfile_io import KEYRING_ENV, read_keyring
+from agent_contagion.serving_io import VllmEndpoint
+from agent_contagion.utils.run_io import MANIFEST
 from tests.unit.mas.test_eventlog_io import wire
 from tests.unit.mas.test_mas_episodes import (
     LLAMA,
@@ -171,7 +171,7 @@ class BodyStream:
     """Token stream of one request, as the PPW processor would emit it."""
 
     def __init__(self, request: ChatRequest, keyring: Path):
-        from senior_design_ai_safety.ppw_vllm import Mode, PPWRequest
+        from agent_contagion.ppw_vllm import Mode, PPWRequest
 
         self.request = PPWRequest.from_xargs(request.vllm_xargs)
         self._plain = np.random.default_rng(request.seed)
@@ -467,7 +467,7 @@ def install_probe(
     hot: str | None,
 ) -> None:
     """A probe calibration cell for `arm` and the fake online runtime."""
-    from senior_design_ai_safety.probes_scorer_io import GenerationTap
+    from agent_contagion.probes_scorer_io import GenerationTap
 
     write_probe_cell(tmp_path / "labdata", {arm: {"probe_monitor": GATE}})
 

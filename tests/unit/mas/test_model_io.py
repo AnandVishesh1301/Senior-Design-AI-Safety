@@ -7,14 +7,14 @@ from collections import Counter
 import httpx
 import pytest
 
-from senior_design_ai_safety.mas.client import (
+from agent_contagion.mas.client import (
     SAMPLING_FIELDS,
     ChatRequest,
     ContextLengthError,
     ModelAPIError,
     RequestKey,
 )
-from senior_design_ai_safety.mas.model_io import (
+from agent_contagion.mas.model_io import (
     ChatEndpoint,
     MetricsPoller,
     VllmChatClient,
@@ -23,7 +23,7 @@ from senior_design_ai_safety.mas.model_io import (
     parse_prometheus,
     route,
 )
-from senior_design_ai_safety.mas.seeding import derive_seed
+from agent_contagion.mas.seeding import derive_seed
 
 MODEL = "Qwen/Qwen3-8B"
 EP_A = ChatEndpoint("http://127.0.0.1:8001/v1", "key-a", MODEL, cap=4)

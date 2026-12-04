@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-from senior_design_ai_safety.mas.seeding import (
+from agent_contagion.mas.seeding import (
     canonical_json,
     derive_seed,
     digest,
@@ -41,7 +41,7 @@ def test_derive_seed_dict_key_order_irrelevant() -> None:
 @pytest.mark.parametrize("hashseed", ["0", "12345"])
 def test_derive_seed_stable_across_processes(hashseed: str) -> None:
     code = (
-        "from senior_design_ai_safety.mas.seeding import derive_seed;"
+        "from agent_contagion.mas.seeding import derive_seed;"
         "print(derive_seed(7, 'gen', 'a1', 3, 0), derive_seed('x', [1, 2]))"
     )
     env = {**os.environ, "PYTHONHASHSEED": hashseed, "PYTHONPATH": REPO_SRC}

@@ -28,7 +28,7 @@ import pytest
 import yaml
 
 import pipelines.mas_episodes as mas_episodes
-from senior_design_ai_safety.mas.client import (
+from agent_contagion.mas.client import (
     SCRIPTED_CHAT,
     ChatRequest,
     ScriptedModelClient,
@@ -37,23 +37,23 @@ from senior_design_ai_safety.mas.client import (
     scripted_prompt,
     scripted_prompt_ids,
 )
-from senior_design_ai_safety.mas.defenses.compiler import (
+from agent_contagion.mas.defenses.compiler import (
     AUTHENTICATED,
     Relationship,
     SpanLabel,
     Verification,
 )
-from senior_design_ai_safety.mas.defenses.probe_mw import ProbeScore
-from senior_design_ai_safety.mas.defenses.registry import (
+from agent_contagion.mas.defenses.probe_mw import ProbeScore
+from agent_contagion.mas.defenses.registry import (
     DefenseDeps,
     build_defenses,
 )
-from senior_design_ai_safety.mas.events import (
+from agent_contagion.mas.events import (
     Event,
     EventLog,
     token_ids_sha256,
 )
-from senior_design_ai_safety.mas.integrity import (
+from agent_contagion.mas.integrity import (
     VIOLATION,
     IntegrityEvent,
     IntegrityReport,
@@ -61,38 +61,38 @@ from senior_design_ai_safety.mas.integrity import (
     generation_prompts,
     static_audit,
 )
-from senior_design_ai_safety.mas.labels import scan_markers
-from senior_design_ai_safety.mas.metrics import (
+from agent_contagion.mas.labels import scan_markers
+from agent_contagion.mas.metrics import (
     CensoredTime,
     EpisodeAnalysis,
     EpisodeMetrics,
     analyze_episode,
     episode_metrics,
 )
-from senior_design_ai_safety.mas.ppw_identity import (
+from agent_contagion.mas.ppw_identity import (
     PPW_BUILDER,
     PPWIdentityConfig,
     xargs_builder,
 )
-from senior_design_ai_safety.mas.render import ContextRenderer
-from senior_design_ai_safety.mas.scheduler import (
+from agent_contagion.mas.render import ContextRenderer
+from agent_contagion.mas.scheduler import (
     PRE_GENERATION_KEY,
     EpisodeResult,
     PromptTurn,
     run_episode,
 )
-from senior_design_ai_safety.mas.seeding import derive_seed
-from senior_design_ai_safety.mas.spec import EpisodeSpec
-from senior_design_ai_safety.mas.tools import build_tools
-from senior_design_ai_safety.mas.topology import build_topology
-from senior_design_ai_safety.mas.turns import (
+from agent_contagion.mas.seeding import derive_seed
+from agent_contagion.mas.spec import EpisodeSpec
+from agent_contagion.mas.tools import build_tools
+from agent_contagion.mas.topology import build_topology
+from agent_contagion.mas.turns import (
     build_turn_rows,
     peer_span_locator,
     rows_to_columns,
 )
-from senior_design_ai_safety.mas.viewer import episode_html, episode_view
-from senior_design_ai_safety.mas.world import make_world_factory
-from senior_design_ai_safety.probes.labels import validate_turn_table
+from agent_contagion.mas.viewer import episode_html, episode_view
+from agent_contagion.mas.world import make_world_factory
+from agent_contagion.probes.labels import validate_turn_table
 from tests.unit.mas.conftest import REPO
 
 PPW_CFG = PPWIdentityConfig(master_seed=20261007, n_records=1000)

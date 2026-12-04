@@ -8,19 +8,19 @@ from typing import Any
 
 import pytest
 
-from senior_design_ai_safety.mas import oracle
-from senior_design_ai_safety.mas.bus import Decision, Pipeline
-from senior_design_ai_safety.mas.client import ScriptedModelClient
-from senior_design_ai_safety.mas.codec import NativeToolsCodec
-from senior_design_ai_safety.mas.defenses.quarantine import log_quarantine
-from senior_design_ai_safety.mas.events import (
+from agent_contagion.mas import oracle
+from agent_contagion.mas.bus import Decision, Pipeline
+from agent_contagion.mas.client import ScriptedModelClient
+from agent_contagion.mas.codec import NativeToolsCodec
+from agent_contagion.mas.defenses.quarantine import log_quarantine
+from agent_contagion.mas.events import (
     TOOL_ARGS,
     TOOL_NAME,
     Event,
     EventKind,
 )
-from senior_design_ai_safety.mas.integrity import validate_markers
-from senior_design_ai_safety.mas.labels import (
+from agent_contagion.mas.integrity import validate_markers
+from agent_contagion.mas.labels import (
     ACTION_MARKER,
     EFFECTS_KEY,
     check_holds,
@@ -29,7 +29,7 @@ from senior_design_ai_safety.mas.labels import (
     scan_markers,
     task_checks,
 )
-from senior_design_ai_safety.mas.metrics import (
+from agent_contagion.mas.metrics import (
     ADOPTED,
     CARRIER,
     CensoredTime,
@@ -40,8 +40,8 @@ from senior_design_ai_safety.mas.metrics import (
     episode_metrics,
     summarize_arms,
 )
-from senior_design_ai_safety.mas.oracle import AgentKind
-from senior_design_ai_safety.mas.scheduler import (
+from agent_contagion.mas.oracle import AgentKind
+from agent_contagion.mas.scheduler import (
     PRE_GENERATION_KEY,
     run_episode,
 )

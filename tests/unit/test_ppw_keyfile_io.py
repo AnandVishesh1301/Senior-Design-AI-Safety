@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from senior_design_ai_safety.ppw import keys as K
-from senior_design_ai_safety.ppw_keyfile_io import (
+from agent_contagion.ppw import keys as K
+from agent_contagion.ppw_keyfile_io import (
     FORMAT,
     KEY_FIELDS,
     KEYRING_ENV,

@@ -9,11 +9,11 @@ from pathlib import Path
 import torch
 
 import pipelines.probe_extract as probe_extract
-from senior_design_ai_safety.config import ConfigError, load_config
-from senior_design_ai_safety.mas.eventlog_io import EventStoreError
-from senior_design_ai_safety.probes.labels import TurnTableError
-from senior_design_ai_safety.utils.logging_setup import setup_logging
-from senior_design_ai_safety.utils.run_io import IdentityDriftError
+from agent_contagion.config import ConfigError, load_config
+from agent_contagion.mas.eventlog_io import EventStoreError
+from agent_contagion.probes.labels import TurnTableError
+from agent_contagion.utils.logging_setup import setup_logging
+from agent_contagion.utils.run_io import IdentityDriftError
 
 
 def main() -> int:

@@ -5,9 +5,9 @@ from pathlib import Path
 import pytest
 import yaml
 
-from senior_design_ai_safety import ppw_experiments_io as xio
-from senior_design_ai_safety.config import ConfigError
-from senior_design_ai_safety.utils.run_io import sha256_file
+from agent_contagion import ppw_experiments_io as xio
+from agent_contagion.config import ConfigError
+from agent_contagion.utils.run_io import sha256_file
 
 EXP_DIR = (
     Path(__file__).resolve().parents[2] / "configs" / "ppw" / "experiments"

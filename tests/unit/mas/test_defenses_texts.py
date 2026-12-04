@@ -5,14 +5,14 @@ import re
 
 import pytest
 
-from senior_design_ai_safety.mas.defenses.static import WARNING_TEMPLATE
-from senior_design_ai_safety.mas.defenses.texts import (
+from agent_contagion.mas.defenses.static import WARNING_TEMPLATE
+from agent_contagion.mas.defenses.texts import (
     AgentTexts,
     MonitorTexts,
     fragment_key,
     parse_sections,
 )
-from senior_design_ai_safety.mas.tools import UNAVAILABLE
+from agent_contagion.mas.tools import UNAVAILABLE
 from tests.unit.mas.defense_fakes import DEFENSES, agent_texts, monitor_texts
 from tests.unit.mas.fakes import REPO
 

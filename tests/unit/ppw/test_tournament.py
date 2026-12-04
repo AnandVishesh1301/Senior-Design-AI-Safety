@@ -8,11 +8,11 @@ import numpy as np
 import pytest
 from scipy import stats
 
-from senior_design_ai_safety.ppw import keys as K
-from senior_design_ai_safety.ppw import tournament as T
-from senior_design_ai_safety.ppw.params import PPWParams
-from senior_design_ai_safety.ppw.prf import slot_words
-from senior_design_ai_safety.ppw.slots import plan_slots
+from agent_contagion.ppw import keys as K
+from agent_contagion.ppw import tournament as T
+from agent_contagion.ppw.params import PPWParams
+from agent_contagion.ppw.prf import slot_words
+from agent_contagion.ppw.slots import plan_slots
 
 MASTER = bytes(range(32))
 P = PPWParams()

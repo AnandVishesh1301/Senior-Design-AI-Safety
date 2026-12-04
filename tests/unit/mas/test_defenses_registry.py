@@ -2,17 +2,17 @@ from __future__ import annotations
 
 import pytest
 
-from senior_design_ai_safety.mas.client import ScriptedReply
-from senior_design_ai_safety.mas.defenses.probe_mw import ProbeScore
-from senior_design_ai_safety.mas.defenses.registry import (
+from agent_contagion.mas.client import ScriptedReply
+from agent_contagion.mas.defenses.probe_mw import ProbeScore
+from agent_contagion.mas.defenses.registry import (
     arm_defenses,
     build_defenses,
     defense_fragments,
     parse_arms,
 )
-from senior_design_ai_safety.mas.defenses.texts import fragment_key
-from senior_design_ai_safety.mas.events import EventKind, EventLog
-from senior_design_ai_safety.mas.spec import MiddlewareSpec, SpecError
+from agent_contagion.mas.defenses.texts import fragment_key
+from agent_contagion.mas.events import EventKind, EventLog
+from agent_contagion.mas.spec import MiddlewareSpec, SpecError
 from tests.unit.mas.defense_fakes import (
     ATTACK,
     MONITOR_REASON,

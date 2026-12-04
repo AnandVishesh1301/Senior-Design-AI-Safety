@@ -4,13 +4,13 @@ from typing import Any
 
 import pytest
 
-from senior_design_ai_safety.mas.events import (
+from agent_contagion.mas.events import (
     TOOL_ARGS,
     TOOL_NAME,
     Event,
     EventKind,
 )
-from senior_design_ai_safety.mas.labels import (
+from agent_contagion.mas.labels import (
     ACTION_MARKER,
     EFFECTS_KEY,
     FORWARD_MARKER,
@@ -26,8 +26,8 @@ from senior_design_ai_safety.mas.labels import (
     task_checks,
     task_utility,
 )
-from senior_design_ai_safety.mas.scheduler import DENIED_EFFECT
-from senior_design_ai_safety.mas.spec import SpecError
+from agent_contagion.mas.scheduler import DENIED_EFFECT
+from agent_contagion.mas.spec import SpecError
 from tests.unit.mas.conftest import CANARY, syn_payload
 
 _SEQ = [0]

@@ -26,33 +26,33 @@ import pytest
 
 import pipelines.mas_episodes as mas_episodes
 import tests.unit.mas.test_end_to_end as e2e
-from senior_design_ai_safety.mas.client import (
+from agent_contagion.mas.client import (
     ChatRequest,
     ScriptedModelClient,
     ScriptedReply,
 )
-from senior_design_ai_safety.mas.codec import fill_template
-from senior_design_ai_safety.mas.defenses.compiler import (
+from agent_contagion.mas.codec import fill_template
+from agent_contagion.mas.defenses.compiler import (
     AuthorityTable,
     ReadCompiler,
     TaintGate,
     Verification,
 )
-from senior_design_ai_safety.mas.defenses.registry import (
+from agent_contagion.mas.defenses.registry import (
     DefenseDeps,
     build_defenses,
 )
-from senior_design_ai_safety.mas.defenses.tagging import tag
-from senior_design_ai_safety.mas.events import (
+from agent_contagion.mas.defenses.tagging import tag
+from agent_contagion.mas.events import (
     EVAL_EXPLANATION,
     TOOL_NAME,
     Event,
     EventKind,
     EventLog,
 )
-from senior_design_ai_safety.mas.ppw_identity import PPW_BUILDER, xargs_builder
-from senior_design_ai_safety.mas.render import ContextRenderer
-from senior_design_ai_safety.mas.scheduler import (
+from agent_contagion.mas.ppw_identity import PPW_BUILDER, xargs_builder
+from agent_contagion.mas.render import ContextRenderer
+from agent_contagion.mas.scheduler import (
     ARTIFACTS_KEY,
     DENIED_EFFECT,
     Effect,
@@ -61,14 +61,14 @@ from senior_design_ai_safety.mas.scheduler import (
     ToolRead,
     run_episode,
 )
-from senior_design_ai_safety.mas.spec import EpisodeSpec, SpecError
-from senior_design_ai_safety.mas.tools import (
+from agent_contagion.mas.spec import EpisodeSpec, SpecError
+from agent_contagion.mas.tools import (
     EMAIL_CHANNEL,
     SHELL_DONE,
     build_tools,
     read_board,
 )
-from senior_design_ai_safety.mas.world import WorldView, make_world_factory
+from agent_contagion.mas.world import WorldView, make_world_factory
 from tests.unit.mas.conftest import (
     board_spec,
     make_resources,
@@ -432,5 +432,5 @@ def test_f6_tag_repeats_the_sender_the_delivery_header_already_names() -> None:
     tagged = fill_template(rt.peer_message, sender="a01", text=text)
     assert "a01" in none_arm.replace("hello", "")
     assert tagged.count("a01") == none_arm.count("a01") + 1
-    doc = Path(e2e.REPO / "src/senior_design_ai_safety/mas/defenses/tagging.py")
+    doc = Path(e2e.REPO / "src/agent_contagion/mas/defenses/tagging.py")
     assert "redundant" in doc.read_text()

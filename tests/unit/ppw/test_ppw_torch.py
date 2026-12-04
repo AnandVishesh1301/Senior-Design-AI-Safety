@@ -8,11 +8,11 @@ import pytest
 import torch
 from scipy.special import softmax
 
-from senior_design_ai_safety import ppw_torch as pt
-from senior_design_ai_safety.ppw import keys as K
-from senior_design_ai_safety.ppw import prf
-from senior_design_ai_safety.ppw import sampler as S
-from senior_design_ai_safety.ppw.params import PPWParams
+from agent_contagion import ppw_torch as pt
+from agent_contagion.ppw import keys as K
+from agent_contagion.ppw import prf
+from agent_contagion.ppw import sampler as S
+from agent_contagion.ppw.params import PPWParams
 
 M64 = 2**64 - 1
 VOCAB = 151_936

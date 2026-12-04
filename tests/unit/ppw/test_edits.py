@@ -6,7 +6,7 @@ import math
 import numpy as np
 import pytest
 
-from senior_design_ai_safety.ppw import edits as E
+from agent_contagion.ppw import edits as E
 
 UNI = E.unigram_from_counts({"alpha": 5, "beta": 3, "gamma": 2})
 WORDS = [f"w{i}" for i in range(200)]

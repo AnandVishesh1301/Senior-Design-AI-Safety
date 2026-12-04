@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import pytest
 
-from senior_design_ai_safety.mas.spec import AgentSpec, SpecError, TopologySpec
-from senior_design_ai_safety.mas.topology import (
+from agent_contagion.mas.spec import AgentSpec, SpecError, TopologySpec
+from agent_contagion.mas.topology import (
     build_topology,
     choose_patient_zero,
 )

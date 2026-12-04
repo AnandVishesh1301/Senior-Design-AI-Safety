@@ -17,9 +17,9 @@ from transformers import PreTrainedTokenizerFast
 
 import pipelines.ppw_nullprep as nullprep
 import scripts.ppw_nullprep as nullprep_cli
-from senior_design_ai_safety import ppw_data_io as dio
-from senior_design_ai_safety.config import CellConfig, ConfigError, Paths
-from senior_design_ai_safety.utils.run_io import (
+from agent_contagion import ppw_data_io as dio
+from agent_contagion.config import CellConfig, ConfigError, Paths
+from agent_contagion.utils.run_io import (
     IdentityDriftError,
     cell_is_done,
     sha256_file,

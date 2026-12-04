@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from senior_design_ai_safety.utils.run_io import (
+from agent_contagion.utils.run_io import (
     IdentityDriftError,
     cell_is_done,
     check_identity,

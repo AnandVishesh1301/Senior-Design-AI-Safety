@@ -1,4 +1,4 @@
-# CLAUDE.md — senior-design-ai-safety (router)
+# CLAUDE.md — agent-contagion (router)
 
 Read `docs/STATUS.md` first and update it at the end of every session. Implement in the
 existing code with the smallest correct change; every change ships with tests

@@ -1,4 +1,4 @@
-# Papers index — senior-design-ai-safety
+# Papers index — agent-contagion
 
 | Paper | Summary | Why it matters here |
 |---|---|---|

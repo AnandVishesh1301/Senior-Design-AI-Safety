@@ -7,15 +7,15 @@ import math
 import numpy as np
 import pytest
 
-from senior_design_ai_safety.ppw import decode as D
-from senior_design_ai_safety.ppw import keys as K
-from senior_design_ai_safety.ppw import localize as L
-from senior_design_ai_safety.ppw import policy as Pol
-from senior_design_ai_safety.ppw import replay as R
-from senior_design_ai_safety.ppw.codeword import build_index
-from senior_design_ai_safety.ppw.decode_private import Status, decode_index
-from senior_design_ai_safety.ppw.params import PPWParams
-from senior_design_ai_safety.ppw.slots import plan_slots
+from agent_contagion.ppw import decode as D
+from agent_contagion.ppw import keys as K
+from agent_contagion.ppw import localize as L
+from agent_contagion.ppw import policy as Pol
+from agent_contagion.ppw import replay as R
+from agent_contagion.ppw.codeword import build_index
+from agent_contagion.ppw.decode_private import Status, decode_index
+from agent_contagion.ppw.params import PPWParams
+from agent_contagion.ppw.slots import plan_slots
 
 MASTER = bytes(range(32))
 P12 = PPWParams(K=4, width=12)

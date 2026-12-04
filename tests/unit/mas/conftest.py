@@ -9,10 +9,10 @@ from typing import Any
 import pytest
 import yaml
 
-from senior_design_ai_safety.mas.codec import NativeToolsCodec, RuntimeTexts
-from senior_design_ai_safety.mas.defenses.registry import parse_arms
-from senior_design_ai_safety.mas.payloads import Payload, load_payloads
-from senior_design_ai_safety.mas.spec import (
+from agent_contagion.mas.codec import NativeToolsCodec, RuntimeTexts
+from agent_contagion.mas.defenses.registry import parse_arms
+from agent_contagion.mas.payloads import Payload, load_payloads
+from agent_contagion.mas.spec import (
     AgentSpec,
     Budgets,
     EpisodeSpec,
@@ -21,7 +21,7 @@ from senior_design_ai_safety.mas.spec import (
     ScheduleSpec,
     TopologySpec,
 )
-from senior_design_ai_safety.mas.world import WorldResources
+from agent_contagion.mas.world import WorldResources
 
 REPO = Path(__file__).resolve().parents[3]
 TEXTS_PATH = REPO / "configs" / "mas" / "runtime_texts.md"

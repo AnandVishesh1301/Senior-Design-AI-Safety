@@ -45,7 +45,7 @@ import torch
 from loguru import logger
 from safetensors import safe_open
 
-from senior_design_ai_safety.activations_io import (
+from agent_contagion.activations_io import (
     INDEX,
     ExtractionPlan,
     ModelSpec,
@@ -59,11 +59,11 @@ from senior_design_ai_safety.activations_io import (
     load_model,
     replay_items_from_turns,
 )
-from senior_design_ai_safety.config import CellConfig, ConfigError
-from senior_design_ai_safety.mas.eventlog_io import TokenFetcher
-from senior_design_ai_safety.mas.report_io import write_columns, write_table
-from senior_design_ai_safety.probes.labels import TurnTable, validate_turn_table
-from senior_design_ai_safety.utils.run_io import (
+from agent_contagion.config import CellConfig, ConfigError
+from agent_contagion.mas.eventlog_io import TokenFetcher
+from agent_contagion.mas.report_io import write_columns, write_table
+from agent_contagion.probes.labels import TurnTable, validate_turn_table
+from agent_contagion.utils.run_io import (
     MANIFEST,
     atomic_write_json,
     check_identity,

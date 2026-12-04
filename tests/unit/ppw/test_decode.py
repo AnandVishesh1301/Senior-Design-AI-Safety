@@ -7,25 +7,25 @@ from typing import NamedTuple
 import numpy as np
 import pytest
 
-from senior_design_ai_safety.ppw import decode as D
-from senior_design_ai_safety.ppw import keys as K
-from senior_design_ai_safety.ppw import sampler as S
-from senior_design_ai_safety.ppw.codeword import build_index
-from senior_design_ai_safety.ppw.decode_private import (
+from agent_contagion.ppw import decode as D
+from agent_contagion.ppw import keys as K
+from agent_contagion.ppw import sampler as S
+from agent_contagion.ppw.codeword import build_index
+from agent_contagion.ppw.decode_private import (
     Statistic,
     Status,
     decode_index,
 )
-from senior_design_ai_safety.ppw.org_token import (
+from agent_contagion.ppw.org_token import (
     VerificationService,
     VerificationStatus,
     issue_token,
     issuer_key_pair,
 )
-from senior_design_ai_safety.ppw.params import PPWParams
-from senior_design_ai_safety.ppw.prf import slot_uniforms
-from senior_design_ai_safety.ppw.slots import eta_chunk, plan_slots
-from senior_design_ai_safety.ppw.stats import (
+from agent_contagion.ppw.params import PPWParams
+from agent_contagion.ppw.prf import slot_uniforms
+from agent_contagion.ppw.slots import eta_chunk, plan_slots
+from agent_contagion.ppw.stats import (
     log_p_dual,
     lr_coefficients,
     match_weights,

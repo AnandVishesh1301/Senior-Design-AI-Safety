@@ -9,7 +9,7 @@ import pytest
 import torch
 from transformers import Gemma2Config, Qwen3Config, Qwen3ForCausalLM
 
-from senior_design_ai_safety.activations_io import (
+from agent_contagion.activations_io import (
     INDEX,
     ActivationContractError,
     ExtractionPlan,
@@ -30,8 +30,8 @@ from senior_design_ai_safety.activations_io import (
     plan_batches,
     replay_items_from_turns,
 )
-from senior_design_ai_safety.probes.linear import LinearProbe
-from senior_design_ai_safety.probes.torch_probes import linear_logits
+from agent_contagion.probes.linear import LinearProbe
+from agent_contagion.probes.torch_probes import linear_logits
 
 SHA = "0123456789abcdef0123456789abcdef01234567"
 QWEN3_NOTHINK = SiteRule(
@@ -571,7 +571,7 @@ QWEN3_06B = ("Qwen/Qwen3-0.6B", "c1899de289a04d12100db370d81485cdf75e47ca")
 def test_real_qwen3_template_rule_and_hidden_state_convention() -> None:
     from huggingface_hub import try_to_load_from_cache
 
-    from senior_design_ai_safety.activations_io import (
+    from agent_contagion.activations_io import (
         load_tokenizer,
         verify_site_rule,
     )

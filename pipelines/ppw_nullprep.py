@@ -9,8 +9,8 @@ from pathlib import Path
 
 from loguru import logger
 
-from senior_design_ai_safety.config import CellConfig, ConfigError
-from senior_design_ai_safety.ppw_data_io import (
+from agent_contagion.config import CellConfig, ConfigError
+from agent_contagion.ppw_data_io import (
     count_unigrams,
     download_shards,
     load_null_corpus_config,
@@ -21,7 +21,7 @@ from senior_design_ai_safety.ppw_data_io import (
     write_passage_table,
     write_unigram_table,
 )
-from senior_design_ai_safety.utils.run_io import (
+from agent_contagion.utils.run_io import (
     atomic_write_json,
     check_identity,
     write_manifest,

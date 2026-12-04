@@ -9,7 +9,7 @@ import pytest
 from scipy.stats import binomtest
 from sklearn.metrics import roc_auc_score
 
-from senior_design_ai_safety import evalstats as es
+from agent_contagion import evalstats as es
 
 Z95 = 1.959963984540054
 

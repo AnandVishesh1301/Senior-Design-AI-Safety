@@ -6,14 +6,14 @@ import math
 import numpy as np
 import pytest
 
-from senior_design_ai_safety import evalstats
-from senior_design_ai_safety.ppw import codeword as C
-from senior_design_ai_safety.ppw import decode as D
-from senior_design_ai_safety.ppw import decode_private as DP
-from senior_design_ai_safety.ppw import keys as K
-from senior_design_ai_safety.ppw import sampler as S
-from senior_design_ai_safety.ppw import scaling as SC
-from senior_design_ai_safety.ppw.params import PPWParams
+from agent_contagion import evalstats
+from agent_contagion.ppw import codeword as C
+from agent_contagion.ppw import decode as D
+from agent_contagion.ppw import decode_private as DP
+from agent_contagion.ppw import keys as K
+from agent_contagion.ppw import sampler as S
+from agent_contagion.ppw import scaling as SC
+from agent_contagion.ppw.params import PPWParams
 
 MASTER = bytes(range(32))
 P = PPWParams()

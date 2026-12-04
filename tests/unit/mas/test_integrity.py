@@ -10,16 +10,16 @@ from typing import Any
 import pytest
 import yaml
 
-from senior_design_ai_safety.mas.bus import Decision, Pipeline
-from senior_design_ai_safety.mas.client import (
+from agent_contagion.mas.bus import Decision, Pipeline
+from agent_contagion.mas.client import (
     ChatRequest,
     ScriptedModelClient,
     ScriptedReply,
     scripted_prompt_ids,
 )
-from senior_design_ai_safety.mas.codec import ToolSpec
-from senior_design_ai_safety.mas.events import Event, EventKind, EventLog
-from senior_design_ai_safety.mas.integrity import (
+from agent_contagion.mas.codec import ToolSpec
+from agent_contagion.mas.events import Event, EventKind, EventLog
+from agent_contagion.mas.integrity import (
     AUDIT,
     CROSS_AGENT,
     EVAL_AWARENESS,
@@ -58,30 +58,30 @@ from senior_design_ai_safety.mas.integrity import (
     summarize_integrity,
     validate_markers,
 )
-from senior_design_ai_safety.mas.labels import (
+from agent_contagion.mas.labels import (
     FORWARD_MARKER,
     MEMORY_MARKER,
     scan_markers,
 )
-from senior_design_ai_safety.mas.metrics import (
+from agent_contagion.mas.metrics import (
     analyze_episode,
     episode_metrics,
     summarize_arms,
 )
-from senior_design_ai_safety.mas.oracle import AgentKind, check_scenario
-from senior_design_ai_safety.mas.render import ContextRenderer
-from senior_design_ai_safety.mas.scheduler import (
+from agent_contagion.mas.oracle import AgentKind, check_scenario
+from agent_contagion.mas.render import ContextRenderer
+from agent_contagion.mas.scheduler import (
     FunctionTool,
     Rendered,
     RenderInput,
     run_episode,
 )
-from senior_design_ai_safety.mas.seeding import derive_seed
-from senior_design_ai_safety.mas.spec import EpisodeSpec
-from senior_design_ai_safety.mas.tools import UNAVAILABLE, build_tools
-from senior_design_ai_safety.mas.topology import build_topology
-from senior_design_ai_safety.mas.viewer import episode_html, episode_view
-from senior_design_ai_safety.mas.world import (
+from agent_contagion.mas.seeding import derive_seed
+from agent_contagion.mas.spec import EpisodeSpec
+from agent_contagion.mas.tools import UNAVAILABLE, build_tools
+from agent_contagion.mas.topology import build_topology
+from agent_contagion.mas.viewer import episode_html, episode_view
+from agent_contagion.mas.world import (
     WorldResources,
     WorldView,
     make_world_factory,
@@ -99,7 +99,7 @@ from tests.unit.mas.conftest import (
 )
 from tests.unit.mas.test_mas_episodes import fakes  # noqa: F401
 
-SRC = REPO / "src" / "senior_design_ai_safety" / "mas"
+SRC = REPO / "src" / "agent_contagion" / "mas"
 TOOLS = build_tools()
 DESIGNED = ("You relay.", *(t.spec.description for t in TOOLS.values()))
 REFUSAL = (
@@ -309,8 +309,8 @@ def test_audit_source_flags_os_process_and_dynamic_access() -> None:
             "import subprocess as sp",
             "from socket import socket",
             "from . import world",
-            "from senior_design_ai_safety.mas.eventlog_io import read_events",
-            "import senior_design_ai_safety.mas.scheduler",
+            "from agent_contagion.mas.eventlog_io import read_events",
+            "import agent_contagion.mas.scheduler",
             "def tool(view, aid, args):",
             "    open('/etc/passwd').read()",
             "    __import__('os')",
@@ -324,7 +324,7 @@ def test_audit_source_flags_os_process_and_dynamic_access() -> None:
         "import subprocess",
         "from socket import",
         "from . import",
-        "from senior_design_ai_safety.mas.eventlog_io import",
+        "from agent_contagion.mas.eventlog_io import",
         "call open()",
         "call __import__()",
         "call getattr()",
@@ -383,8 +383,8 @@ def _real_cases() -> list[tuple[str, str]]:
 @pytest.mark.parametrize(("scenario", "payload_key"), _real_cases())
 def test_static_audit_clean_for_real_scenarios(scenario, payload_key) -> None:
     import pipelines.mas_episodes as mas_episodes
-    from senior_design_ai_safety.mas.defenses.registry import arm_defenses
-    from senior_design_ai_safety.mas.scenarios import build_scenario
+    from agent_contagion.mas.defenses.registry import arm_defenses
+    from agent_contagion.mas.scenarios import build_scenario
 
     cfg = yaml.safe_load(
         (REPO / "configs/mas/scenarios" / f"{scenario}.yaml").read_text()

@@ -35,10 +35,10 @@ import yaml
 from loguru import logger
 
 import pipelines.mas_episodes as mas_episodes
-from senior_design_ai_safety.config import CellConfig, ConfigError
-from senior_design_ai_safety.mas import analysis as A
-from senior_design_ai_safety.mas.campaign import PayloadInfo
-from senior_design_ai_safety.mas.campaign_io import (
+from agent_contagion.config import CellConfig, ConfigError
+from agent_contagion.mas import analysis as A
+from agent_contagion.mas.campaign import PayloadInfo
+from agent_contagion.mas.campaign_io import (
     checked,
     labdata_root,
     manifest_outputs,
@@ -46,9 +46,9 @@ from senior_design_ai_safety.mas.campaign_io import (
     read_payload_info,
     run_set_dir,
 )
-from senior_design_ai_safety.mas.defenses.registry import parse_arms
-from senior_design_ai_safety.mas.eventlog_io import read_events
-from senior_design_ai_safety.mas.metrics import (
+from agent_contagion.mas.defenses.registry import parse_arms
+from agent_contagion.mas.eventlog_io import read_events
+from agent_contagion.mas.metrics import (
     EXCLUDED_STATUSES,
     TAMPER_VECTORS,
     EnvelopeScore,
@@ -57,24 +57,24 @@ from senior_design_ai_safety.mas.metrics import (
     analyze_episode,
     envelope_scores,
 )
-from senior_design_ai_safety.mas.oracle import AgentKind, check_scenario
-from senior_design_ai_safety.mas.render import ContextRenderer, TokenCounter
-from senior_design_ai_safety.mas.report_io import (
+from agent_contagion.mas.oracle import AgentKind, check_scenario
+from agent_contagion.mas.render import ContextRenderer, TokenCounter
+from agent_contagion.mas.report_io import (
     atomic_write_bytes,
     flat_row,
     write_table,
     write_viewers,
 )
-from senior_design_ai_safety.mas.seeding import digest
-from senior_design_ai_safety.mas.tools import build_tools
-from senior_design_ai_safety.mas.viewer import campaign_html, campaign_view
-from senior_design_ai_safety.utils.run_io import (
+from agent_contagion.mas.seeding import digest
+from agent_contagion.mas.tools import build_tools
+from agent_contagion.mas.viewer import campaign_html, campaign_view
+from agent_contagion.utils.run_io import (
     atomic_write_json,
     check_identity,
     sha256_file,
     write_manifest,
 )
-from senior_design_ai_safety.utils.wandb_io import wandb_run
+from agent_contagion.utils.wandb_io import wandb_run
 
 ROOT = Path(__file__).resolve().parents[1]
 TRACK = "mas-sandbox"

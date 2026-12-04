@@ -7,7 +7,7 @@ from pathlib import Path
 import pyarrow.parquet as pq
 import pytest
 
-from senior_design_ai_safety.mas.report_io import (
+from agent_contagion.mas.report_io import (
     flat_row,
     write_columns,
     write_table,

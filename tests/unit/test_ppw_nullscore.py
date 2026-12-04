@@ -17,10 +17,10 @@ import pipelines.ppw_bank as ppw_bank
 import pipelines.ppw_nullprep as nullprep
 import pipelines.ppw_nullscore as nullscore
 import scripts.ppw_nullscore as nullscore_cli
-from senior_design_ai_safety import ppw_data_io as dio
-from senior_design_ai_safety import ppw_hf_io as io
-from senior_design_ai_safety.config import CellConfig, ConfigError, Paths
-from senior_design_ai_safety.utils.run_io import (
+from agent_contagion import ppw_data_io as dio
+from agent_contagion import ppw_hf_io as io
+from agent_contagion.config import CellConfig, ConfigError, Paths
+from agent_contagion.utils.run_io import (
     IdentityDriftError,
     sha256_file,
     write_manifest,

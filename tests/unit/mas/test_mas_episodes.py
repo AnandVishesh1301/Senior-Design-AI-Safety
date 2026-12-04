@@ -10,8 +10,8 @@ import pytest
 import yaml
 
 import pipelines.mas_episodes as mas_episodes
-from senior_design_ai_safety.config import CellConfig, ConfigError, Paths
-from senior_design_ai_safety.mas.client import (
+from agent_contagion.config import CellConfig, ConfigError, Paths
+from agent_contagion.mas.client import (
     SCRIPTED_CHAT,
     ChatRequest,
     ChatResult,
@@ -19,9 +19,9 @@ from senior_design_ai_safety.mas.client import (
     ScriptedReply,
     scripted_encode,
 )
-from senior_design_ai_safety.mas.spec import MiddlewareSpec
-from senior_design_ai_safety.serving_io import VllmEndpoint
-from senior_design_ai_safety.utils.run_io import IdentityDriftError
+from agent_contagion.mas.spec import MiddlewareSpec
+from agent_contagion.serving_io import VllmEndpoint
+from agent_contagion.utils.run_io import IdentityDriftError
 from tests.unit.mas.conftest import syn_payload
 from tests.unit.mas.test_eventlog_io import wire
 
@@ -331,7 +331,7 @@ def test_strip_template_drops_leading_comments() -> None:
 def test_episode_done_reruns_errors_and_raises_on_drift(tmp_path: Path) -> None:
     out = tmp_path / "x.bin"
     out.write_bytes(b"x")
-    from senior_design_ai_safety.utils.run_io import sha256_file
+    from agent_contagion.utils.run_io import sha256_file
 
     row = {
         "identity": "id1",

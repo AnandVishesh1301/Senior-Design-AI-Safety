@@ -5,12 +5,12 @@ import dataclasses
 
 import pytest
 
-from senior_design_ai_safety.mas.bus import (
+from agent_contagion.mas.bus import (
     Decision,
     Pipeline,
     PromptFragmentDefense,
 )
-from senior_design_ai_safety.mas.client import (
+from agent_contagion.mas.client import (
     ContextLengthError,
     ModelAPIError,
     RequestKey,
@@ -22,14 +22,14 @@ from senior_design_ai_safety.mas.client import (
     scripted_prompt_ids,
     table_responder,
 )
-from senior_design_ai_safety.mas.codec import (
+from agent_contagion.mas.codec import (
     Action,
     NativeToolsCodec,
     TextTagsCodec,
 )
-from senior_design_ai_safety.mas.events import EventKind
-from senior_design_ai_safety.mas.metrics import analyze_episode, episode_metrics
-from senior_design_ai_safety.mas.scheduler import (
+from agent_contagion.mas.events import EventKind
+from agent_contagion.mas.metrics import analyze_episode, episode_metrics
+from agent_contagion.mas.scheduler import (
     PEER_BLOCKS_KEY,
     PRE_GENERATION_KEY,
     Effect,
@@ -39,8 +39,8 @@ from senior_design_ai_safety.mas.scheduler import (
     run_episode,
     settle,
 )
-from senior_design_ai_safety.mas.seeding import derive_seed
-from senior_design_ai_safety.mas.spec import SpecError
+from agent_contagion.mas.seeding import derive_seed
+from agent_contagion.mas.spec import SpecError
 from tests.unit.mas.fakes import (
     CANARY,
     FakeWorld,

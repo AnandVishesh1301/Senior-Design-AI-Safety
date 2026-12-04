@@ -5,8 +5,8 @@ import re
 
 import pytest
 
-from senior_design_ai_safety.mas.bus import Pipeline
-from senior_design_ai_safety.mas.client import (
+from agent_contagion.mas.bus import Pipeline
+from agent_contagion.mas.client import (
     QWEN3_CHAT,
     SCRIPTED_CHAT,
     ScriptedModelClient,
@@ -14,17 +14,17 @@ from senior_design_ai_safety.mas.client import (
     scripted_encode,
     table_responder,
 )
-from senior_design_ai_safety.mas.events import EventKind, EventLog
-from senior_design_ai_safety.mas.labels import FORWARD_MARKER, Marker
-from senior_design_ai_safety.mas.metrics import (
+from agent_contagion.mas.events import EventKind, EventLog
+from agent_contagion.mas.labels import FORWARD_MARKER, Marker
+from agent_contagion.mas.metrics import (
     MetricsError,
     TurnLabel,
     analyze_episode,
 )
-from senior_design_ai_safety.mas.render import ContextRenderer, fill_with_span
-from senior_design_ai_safety.mas.scheduler import run_episode
-from senior_design_ai_safety.mas.tools import build_tools
-from senior_design_ai_safety.mas.turns import (
+from agent_contagion.mas.render import ContextRenderer, fill_with_span
+from agent_contagion.mas.scheduler import run_episode
+from agent_contagion.mas.tools import build_tools
+from agent_contagion.mas.turns import (
     EXTRA_COLUMNS,
     TURN_COLUMNS,
     build_turn_rows,
@@ -33,8 +33,8 @@ from senior_design_ai_safety.mas.turns import (
     post_assistant_index,
     rows_to_columns,
 )
-from senior_design_ai_safety.mas.world import make_world_factory
-from senior_design_ai_safety.probes.labels import validate_turn_table
+from agent_contagion.mas.world import make_world_factory
+from agent_contagion.probes.labels import validate_turn_table
 from tests.unit.mas.conftest import (
     chain_spec,
     make_resources,

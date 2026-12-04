@@ -43,21 +43,20 @@ import yaml
 from loguru import logger
 from threadpoolctl import threadpool_limits
 
-from pipelines.ppw_scale_verify import ScoreCell, load_score_cell, write_jsonl
-from senior_design_ai_safety.config import CellConfig, ConfigError
-from senior_design_ai_safety.ppw import realeval as RE
-from senior_design_ai_safety.ppw.codeword import build_synthetic_index
-from senior_design_ai_safety.ppw.decode import (
+from agent_contagion.config import CellConfig, ConfigError
+from agent_contagion.ppw import realeval as RE
+from agent_contagion.ppw.codeword import build_synthetic_index
+from agent_contagion.ppw.decode import (
     MAX_ACCUMULATED,
     OrgVerifier,
     extract_evidence,
     org_verifier,
     verify_artifact,
 )
-from senior_design_ai_safety.ppw.decode_private import DecodeIndex, decode_index
-from senior_design_ai_safety.ppw.edits import Unigram, unigram_from_counts
-from senior_design_ai_safety.ppw.experiments import master_secret
-from senior_design_ai_safety.ppw.keys import (
+from agent_contagion.ppw.decode_private import DecodeIndex, decode_index
+from agent_contagion.ppw.edits import Unigram, unigram_from_counts
+from agent_contagion.ppw.experiments import master_secret
+from agent_contagion.ppw.keys import (
     ROLE_ORG,
     KeyRing,
     OrgMode,
@@ -65,15 +64,15 @@ from senior_design_ai_safety.ppw.keys import (
     keyset_keyring,
     keyset_org_root,
 )
-from senior_design_ai_safety.ppw.scaling import IDENTITY, strip_trailing
-from senior_design_ai_safety.ppw.slots import layer_of
-from senior_design_ai_safety.ppw_data_io import (
+from agent_contagion.ppw.scaling import IDENTITY, strip_trailing
+from agent_contagion.ppw.slots import layer_of
+from agent_contagion.ppw_data_io import (
     ArtifactMismatchError,
     read_unigram_table,
 )
-from senior_design_ai_safety.ppw_experiments_io import load_real_experiment
-from senior_design_ai_safety.ppw_hf_io import load_registry
-from senior_design_ai_safety.utils.run_io import (
+from agent_contagion.ppw_experiments_io import load_real_experiment
+from agent_contagion.ppw_hf_io import load_registry
+from agent_contagion.utils.run_io import (
     MANIFEST,
     atomic_write_json,
     cell_is_done,
@@ -81,6 +80,7 @@ from senior_design_ai_safety.utils.run_io import (
     sha256_file,
     write_manifest,
 )
+from pipelines.ppw_scale_verify import ScoreCell, load_score_cell, write_jsonl
 
 ROOT = Path(__file__).resolve().parents[1]
 TRIALS = "trials.jsonl"

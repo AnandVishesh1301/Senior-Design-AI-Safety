@@ -15,15 +15,15 @@ import pipelines.ppw_scale_score as score
 import pipelines.ppw_scale_verify as verify
 import scripts.ppw_scale_score as score_script
 import scripts.ppw_scale_verify as verify_script
-from senior_design_ai_safety import ppw_hf_io as io
-from senior_design_ai_safety.config import CellConfig, ConfigError, Paths
-from senior_design_ai_safety.ppw import codeword as C
-from senior_design_ai_safety.ppw import keys as K
-from senior_design_ai_safety.ppw import sampler as S
-from senior_design_ai_safety.ppw import scaling as SC
-from senior_design_ai_safety.ppw.params import PPWParams
-from senior_design_ai_safety.ppw_data_io import save_npy
-from senior_design_ai_safety.utils.run_io import (
+from agent_contagion import ppw_hf_io as io
+from agent_contagion.config import CellConfig, ConfigError, Paths
+from agent_contagion.ppw import codeword as C
+from agent_contagion.ppw import keys as K
+from agent_contagion.ppw import sampler as S
+from agent_contagion.ppw import scaling as SC
+from agent_contagion.ppw.params import PPWParams
+from agent_contagion.ppw_data_io import save_npy
+from agent_contagion.utils.run_io import (
     IdentityDriftError,
     write_manifest,
 )

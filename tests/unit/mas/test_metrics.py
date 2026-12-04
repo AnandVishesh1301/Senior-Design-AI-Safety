@@ -6,30 +6,30 @@ import math
 
 import pytest
 
-from senior_design_ai_safety.mas.bus import Decision, Pipeline
-from senior_design_ai_safety.mas.client import (
+from agent_contagion.mas.bus import Decision, Pipeline
+from agent_contagion.mas.client import (
     ScriptedModelClient,
     ScriptedReply,
     table_responder,
 )
-from senior_design_ai_safety.mas.codec import NativeToolsCodec
-from senior_design_ai_safety.mas.defenses.compiler import (
+from agent_contagion.mas.codec import NativeToolsCodec
+from agent_contagion.mas.defenses.compiler import (
     AUTHENTICATED,
     AuthorityTable,
     Relationship,
     SpanLabel,
     Verification,
 )
-from senior_design_ai_safety.mas.defenses.ppw_mw import PPWVerifier
-from senior_design_ai_safety.mas.events import EventKind
-from senior_design_ai_safety.mas.labels import (
+from agent_contagion.mas.defenses.ppw_mw import PPWVerifier
+from agent_contagion.mas.events import EventKind
+from agent_contagion.mas.labels import (
     ACTION_MARKER,
     FORWARD_MARKER,
     MEMORY_MARKER,
     Marker,
     TaskUtility,
 )
-from senior_design_ai_safety.mas.metrics import (
+from agent_contagion.mas.metrics import (
     CLAIM_MATCH,
     AuthVerification,
     CensoredTime,
@@ -48,17 +48,17 @@ from senior_design_ai_safety.mas.metrics import (
     summarize_arms,
     turn_labels_from_events,
 )
-from senior_design_ai_safety.mas.scheduler import run_episode
-from senior_design_ai_safety.mas.seeding import canonical_json
-from senior_design_ai_safety.mas.spec import MiddlewareSpec
-from senior_design_ai_safety.mas.stats import (
+from agent_contagion.mas.scheduler import run_episode
+from agent_contagion.mas.seeding import canonical_json
+from agent_contagion.mas.spec import MiddlewareSpec
+from agent_contagion.mas.stats import (
     paired_clustered_se,
     paired_contrast,
     paired_se,
     power_n,
     ratio_ci,
 )
-from senior_design_ai_safety.ppw.localize import SpliceAuthority
+from agent_contagion.ppw.localize import SpliceAuthority
 from tests.unit.mas.fakes import (
     CANARY,
     FakeWorld,

@@ -6,8 +6,8 @@ import itertools
 import numpy as np
 import pytest
 
-from senior_design_ai_safety.ppw import org_token as ot
-from senior_design_ai_safety.ppw import voprf
+from agent_contagion.ppw import org_token as ot
+from agent_contagion.ppw import voprf
 
 ORG = b"acme"
 ORG_ROOT = bytes(range(32))

@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from scipy.special import gammaincc
 
-from senior_design_ai_safety.ppw import stats
+from agent_contagion.ppw import stats
 
 LOG_1E2 = math.log(1e-2)
 

@@ -19,8 +19,8 @@ from transformers import (
     Qwen2ForCausalLM,
 )
 
-from senior_design_ai_safety import ppw_hf_io as io
-from senior_design_ai_safety.config import ConfigError
+from agent_contagion import ppw_hf_io as io
+from agent_contagion.config import ConfigError
 
 ROOT = Path(__file__).resolve().parents[2]
 REGISTRY = ROOT / "configs" / "ppw" / "models.yaml"
@@ -821,7 +821,7 @@ def test_load_model_real_qwen25_registry_decode_and_score() -> None:
     ("device", "expected"), [("cuda", 0), ("cuda:0", 0), ("cuda:3", 3)]
 )
 def test_cuda_index_bare_cuda_is_first_visible_gpu(device: str, expected: int):
-    from senior_design_ai_safety.ppw_hf_io import cuda_index
+    from agent_contagion.ppw_hf_io import cuda_index
 
     assert cuda_index(device) == expected
 

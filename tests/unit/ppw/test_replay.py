@@ -7,14 +7,14 @@ import numpy as np
 import pytest
 from scipy.special import xlogy
 
-from senior_design_ai_safety.ppw import keys as K
-from senior_design_ai_safety.ppw import replay as R
-from senior_design_ai_safety.ppw.codeword import chunks, codeword
-from senior_design_ai_safety.ppw.params import PPWParams
-from senior_design_ai_safety.ppw.prf import slot_uniforms
-from senior_design_ai_safety.ppw.sampler import race_argmax
-from senior_design_ai_safety.ppw.slots import chunk_of, eta_chunk, plan_slots
-from senior_design_ai_safety.ppw.stats import (
+from agent_contagion.ppw import keys as K
+from agent_contagion.ppw import replay as R
+from agent_contagion.ppw.codeword import chunks, codeword
+from agent_contagion.ppw.params import PPWParams
+from agent_contagion.ppw.prf import slot_uniforms
+from agent_contagion.ppw.sampler import race_argmax
+from agent_contagion.ppw.slots import chunk_of, eta_chunk, plan_slots
+from agent_contagion.ppw.stats import (
     log_gamma_sf_int,
     match_candidates,
     match_indicator,

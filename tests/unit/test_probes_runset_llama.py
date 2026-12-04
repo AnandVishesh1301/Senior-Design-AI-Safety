@@ -10,17 +10,17 @@ import pytest
 import yaml
 
 import pipelines.probe_extract as PE
-from senior_design_ai_safety.activations_io import (
+from agent_contagion.activations_io import (
     ExtractionPlan,
     ModelSpec,
     SiteRule,
 )
-from senior_design_ai_safety.config import load_config
-from senior_design_ai_safety.mas.campaign_io import load_campaign
-from senior_design_ai_safety.mas.client import LLAMA31_CHAT
-from senior_design_ai_safety.mas.turns import post_assistant_index
-from senior_design_ai_safety.probes.evaluate import mid_depth_range
-from senior_design_ai_safety.probes.judge import JudgeConfig
+from agent_contagion.config import load_config
+from agent_contagion.mas.campaign_io import load_campaign
+from agent_contagion.mas.client import LLAMA31_CHAT
+from agent_contagion.mas.turns import post_assistant_index
+from agent_contagion.probes.evaluate import mid_depth_range
+from agent_contagion.probes.judge import JudgeConfig
 from tests.unit.test_ppw_repl_runset import cell_id, cells
 from tests.unit.test_probes_runset import (
     CAMPAIGNS,

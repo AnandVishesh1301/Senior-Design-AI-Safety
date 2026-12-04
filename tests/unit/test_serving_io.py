@@ -7,8 +7,8 @@ from pathlib import Path
 import psutil
 import pytest
 
-from senior_design_ai_safety import serving_io
-from senior_design_ai_safety.serving_io import (
+from agent_contagion import serving_io
+from agent_contagion.serving_io import (
     GpuContendedError,
     ServerStartupError,
     post_json,

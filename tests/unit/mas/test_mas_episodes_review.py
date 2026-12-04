@@ -10,18 +10,18 @@ from types import SimpleNamespace
 import pytest
 
 import pipelines.mas_episodes as mas_episodes
-from senior_design_ai_safety.mas.client import (
+from agent_contagion.mas.client import (
     ChatRequest,
     ChatResult,
     ModelAPIError,
 )
-from senior_design_ai_safety.mas.eventlog_io import (
+from agent_contagion.mas.eventlog_io import (
     EpisodeRecorder,
     Reconciliation,
     episode_paths,
 )
-from senior_design_ai_safety.mas.spec import MiddlewareSpec
-from senior_design_ai_safety.utils.run_io import atomic_write_json
+from agent_contagion.mas.spec import MiddlewareSpec
+from agent_contagion.utils.run_io import atomic_write_json
 from tests.unit.mas.test_mas_episodes import (  # noqa: F401 (fixture)
     FakeClient,
     cell,

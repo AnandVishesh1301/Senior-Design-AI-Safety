@@ -29,12 +29,11 @@ import pyarrow.parquet as pq
 import yaml
 from loguru import logger
 
-from pipelines.ppw_replay import run_set_dir
-from senior_design_ai_safety.config import CellConfig, ConfigError
-from senior_design_ai_safety.evalstats import Estimate
-from senior_design_ai_safety.ppw import targets as T
-from senior_design_ai_safety.ppw_experiments_io import load_experiment
-from senior_design_ai_safety.utils.run_io import (
+from agent_contagion.config import CellConfig, ConfigError
+from agent_contagion.evalstats import Estimate
+from agent_contagion.ppw import targets as T
+from agent_contagion.ppw_experiments_io import load_experiment
+from agent_contagion.utils.run_io import (
     MANIFEST,
     atomic_write_json,
     cell_is_done,
@@ -42,7 +41,8 @@ from senior_design_ai_safety.utils.run_io import (
     sha256_file,
     write_manifest,
 )
-from senior_design_ai_safety.utils.wandb_io import wandb_run
+from agent_contagion.utils.wandb_io import wandb_run
+from pipelines.ppw_replay import run_set_dir
 
 ROOT = Path(__file__).resolve().parents[1]
 TRACK = "ppw-replication"

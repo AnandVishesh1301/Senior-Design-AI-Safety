@@ -10,13 +10,13 @@ import pytest
 import yaml
 
 import pipelines.ppw_replay as PR
-from senior_design_ai_safety.config import CellConfig, ConfigError, Paths
-from senior_design_ai_safety.ppw import experiments as X
-from senior_design_ai_safety.ppw import keys as K
-from senior_design_ai_safety.ppw import replay as R
-from senior_design_ai_safety.ppw import tournament as T
-from senior_design_ai_safety.ppw.params import PPWParams
-from senior_design_ai_safety.utils.run_io import write_manifest
+from agent_contagion.config import CellConfig, ConfigError, Paths
+from agent_contagion.ppw import experiments as X
+from agent_contagion.ppw import keys as K
+from agent_contagion.ppw import replay as R
+from agent_contagion.ppw import tournament as T
+from agent_contagion.ppw.params import PPWParams
+from agent_contagion.utils.run_io import write_manifest
 
 ROOT = Path(__file__).resolve().parents[2]
 BANK_RS = "20991231_ppw-prep_smoke1"

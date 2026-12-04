@@ -4,7 +4,7 @@ import asyncio
 
 import pytest
 
-from senior_design_ai_safety.mas.client import (
+from agent_contagion.mas.client import (
     QWEN3_CHAT,
     SAMPLING_FIELDS,
     SCRIPTED_CHAT,
@@ -19,7 +19,7 @@ from senior_design_ai_safety.mas.client import (
     scripted_prompt,
     table_responder,
 )
-from senior_design_ai_safety.mas.spec import ModelProfile, SpecError
+from agent_contagion.mas.spec import ModelProfile, SpecError
 
 REV = "0123456789abcdef0123456789abcdef01234567"
 

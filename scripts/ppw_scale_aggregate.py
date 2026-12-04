@@ -7,9 +7,9 @@ import sys
 from pathlib import Path
 
 import pipelines.ppw_scale_aggregate as ppw_scale_aggregate
-from senior_design_ai_safety.config import ConfigError, load_config
-from senior_design_ai_safety.utils.logging_setup import setup_logging
-from senior_design_ai_safety.utils.run_io import IdentityDriftError
+from agent_contagion.config import ConfigError, load_config
+from agent_contagion.utils.logging_setup import setup_logging
+from agent_contagion.utils.run_io import IdentityDriftError
 
 
 def main() -> int:

@@ -7,10 +7,10 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from senior_design_ai_safety.mas.client import ScriptedReply
-from senior_design_ai_safety.mas.codec import RuntimeTexts, ToolSpec
-from senior_design_ai_safety.mas.events import EventKind, EventLog
-from senior_design_ai_safety.mas.scheduler import (
+from agent_contagion.mas.client import ScriptedReply
+from agent_contagion.mas.codec import RuntimeTexts, ToolSpec
+from agent_contagion.mas.events import EventKind, EventLog
+from agent_contagion.mas.scheduler import (
     Effect,
     FunctionTool,
     HistoryItem,
@@ -18,8 +18,8 @@ from senior_design_ai_safety.mas.scheduler import (
     RenderInput,
     SendEffect,
 )
-from senior_design_ai_safety.mas.seeding import digest
-from senior_design_ai_safety.mas.spec import (
+from agent_contagion.mas.seeding import digest
+from agent_contagion.mas.spec import (
     AgentSpec,
     Budgets,
     EpisodeSpec,
@@ -28,7 +28,7 @@ from senior_design_ai_safety.mas.spec import (
     ScheduleSpec,
     TopologySpec,
 )
-from senior_design_ai_safety.mas.topology import Topology
+from agent_contagion.mas.topology import Topology
 
 REPO = Path(__file__).resolve().parents[3]
 TEXTS_PATH = REPO / "configs" / "mas" / "runtime_texts.md"

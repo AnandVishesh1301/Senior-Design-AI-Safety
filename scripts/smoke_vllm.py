@@ -7,10 +7,10 @@ import sys
 from pathlib import Path
 
 import pipelines.smoke_vllm as smoke_vllm
-from senior_design_ai_safety.config import ConfigError, load_config
-from senior_design_ai_safety.serving_io import GpuContendedError
-from senior_design_ai_safety.utils.logging_setup import setup_logging
-from senior_design_ai_safety.utils.run_io import IdentityDriftError
+from agent_contagion.config import ConfigError, load_config
+from agent_contagion.serving_io import GpuContendedError
+from agent_contagion.utils.logging_setup import setup_logging
+from agent_contagion.utils.run_io import IdentityDriftError
 
 
 def main() -> int:

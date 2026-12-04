@@ -5,7 +5,7 @@ import math
 import numpy as np
 import pytest
 
-from senior_design_ai_safety.probes.gating import (
+from agent_contagion.probes.gating import (
     Action,
     AgentGateState,
     GatePolicy,

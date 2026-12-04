@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import pytest
 
-from senior_design_ai_safety.mas.bus import MiddlewareContractError
-from senior_design_ai_safety.mas.client import ScriptedReply
-from senior_design_ai_safety.mas.codec import ToolSpec
-from senior_design_ai_safety.mas.defenses.compiler import (
+from agent_contagion.mas.bus import MiddlewareContractError
+from agent_contagion.mas.client import ScriptedReply
+from agent_contagion.mas.codec import ToolSpec
+from agent_contagion.mas.defenses.compiler import (
     Authority,
     AuthorityTable,
     Block,
@@ -13,8 +13,8 @@ from senior_design_ai_safety.mas.defenses.compiler import (
     Relationship,
     TaintGate,
 )
-from senior_design_ai_safety.mas.events import TOOL_NAME, EventKind, EventLog
-from senior_design_ai_safety.mas.scheduler import (
+from agent_contagion.mas.events import TOOL_NAME, EventKind, EventLog
+from agent_contagion.mas.scheduler import (
     DENIED_EFFECT,
     Effect,
     FunctionTool,

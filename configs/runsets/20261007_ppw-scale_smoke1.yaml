@@ -167,7 +167,7 @@ stages:
       tp: 1
       arms:
         v1_none: {engine: vllm, runner: v1}
-        v1_ppw: {engine: vllm, runner: v1, logits_processors: ["senior_design_ai_safety.ppw_vllm:PPWLogitsProcessor"], ppw_mode: ppw}
+        v1_ppw: {engine: vllm, runner: v1, logits_processors: ["agent_contagion.ppw_vllm:PPWLogitsProcessor"], ppw_mode: ppw}
       comparisons: [[v1_ppw, v1_none]]
       batches: [1, 8]
       input_len: 32

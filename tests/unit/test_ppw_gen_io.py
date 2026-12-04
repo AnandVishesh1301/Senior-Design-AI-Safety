@@ -20,22 +20,22 @@ from transformers import Qwen2Config
 
 import pipelines.ppw_realgen as rg
 import scripts.ppw_realgen as rg_script
-from senior_design_ai_safety import ppw_gen_io as gio
-from senior_design_ai_safety import ppw_hf_io as io
-from senior_design_ai_safety.config import CellConfig, ConfigError, Paths
-from senior_design_ai_safety.ppw import realeval as RE
-from senior_design_ai_safety.ppw import sampler, tilt, tournament
-from senior_design_ai_safety.ppw.codeword import feistel_tables, permute
-from senior_design_ai_safety.ppw.experiments import master_secret
-from senior_design_ai_safety.ppw.keys import Role, keyset_keyring
-from senior_design_ai_safety.ppw.params import PPWParams
-from senior_design_ai_safety.ppw.slots import chunk_of, layer_of
-from senior_design_ai_safety.ppw.tournament import (
+from agent_contagion import ppw_gen_io as gio
+from agent_contagion import ppw_hf_io as io
+from agent_contagion.config import CellConfig, ConfigError, Paths
+from agent_contagion.ppw import realeval as RE
+from agent_contagion.ppw import sampler, tilt, tournament
+from agent_contagion.ppw.codeword import feistel_tables, permute
+from agent_contagion.ppw.experiments import master_secret
+from agent_contagion.ppw.keys import Role, keyset_keyring
+from agent_contagion.ppw.params import PPWParams
+from agent_contagion.ppw.slots import chunk_of, layer_of
+from agent_contagion.ppw.tournament import (
     TournamentConfig,
     TournamentState,
 )
-from senior_design_ai_safety.serving_io import GpuContendedError
-from senior_design_ai_safety.utils.run_io import (
+from agent_contagion.serving_io import GpuContendedError
+from agent_contagion.utils.run_io import (
     IdentityDriftError,
     sha256_file,
     write_manifest,

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-SRC = Path(__file__).resolve().parents[2] / "src" / "senior_design_ai_safety"
+SRC = Path(__file__).resolve().parents[2] / "src" / "agent_contagion"
 BANNED = {"torch", "transformers", "datasets", "peft", "trl", "vllm", "wandb"}
 NO_DISK_OR_NETWORK = {
     "os",

@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from senior_design_ai_safety.config import CellConfig, ConfigError, Paths
-from senior_design_ai_safety.utils import wandb_io
+from agent_contagion.config import CellConfig, ConfigError, Paths
+from agent_contagion.utils import wandb_io
 
 
 def _cfg(params: dict, local: Path | None = None) -> CellConfig:

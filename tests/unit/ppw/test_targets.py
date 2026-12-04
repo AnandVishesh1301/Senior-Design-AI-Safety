@@ -9,8 +9,8 @@ import numpy as np
 import pytest
 import yaml
 
-from senior_design_ai_safety.evalstats import Estimate
-from senior_design_ai_safety.ppw import targets as T
+from agent_contagion.evalstats import Estimate
+from agent_contagion.ppw import targets as T
 
 ROOT = Path(__file__).resolve().parents[3]
 TARGETS = ROOT / "configs" / "ppw" / "targets.yaml"

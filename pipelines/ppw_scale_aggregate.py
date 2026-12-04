@@ -36,10 +36,9 @@ from typing import Any
 
 from loguru import logger
 
-from pipelines.ppw_scale_verify import TRIALS, resolve_cells
-from senior_design_ai_safety.config import CellConfig, ConfigError
-from senior_design_ai_safety.ppw.params import PPWParams
-from senior_design_ai_safety.ppw.scaling import (
+from agent_contagion.config import CellConfig, ConfigError
+from agent_contagion.ppw.params import PPWParams
+from agent_contagion.ppw.scaling import (
     IDENTITY,
     TOKEN_STATS,
     check_gates,
@@ -50,7 +49,7 @@ from senior_design_ai_safety.ppw.scaling import (
     tokens_to_accept_summary,
     viability,
 )
-from senior_design_ai_safety.utils.run_io import (
+from agent_contagion.utils.run_io import (
     MANIFEST,
     atomic_write_json,
     cell_is_done,
@@ -58,7 +57,8 @@ from senior_design_ai_safety.utils.run_io import (
     sha256_file,
     write_manifest,
 )
-from senior_design_ai_safety.utils.wandb_io import wandb_run
+from agent_contagion.utils.wandb_io import wandb_run
+from pipelines.ppw_scale_verify import TRIALS, resolve_cells
 
 TRACK = "ppw-scaling"
 BENCH_ROWS = "bench_throughput.jsonl"

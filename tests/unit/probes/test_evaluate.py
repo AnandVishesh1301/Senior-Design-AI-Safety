@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from sklearn.metrics import roc_auc_score
 
-from senior_design_ai_safety.probes.evaluate import (
+from agent_contagion.probes.evaluate import (
     agent_sequences,
     alarm_rate,
     auroc,
@@ -25,12 +25,12 @@ from senior_design_ai_safety.probes.evaluate import (
     shuffled_label_auroc,
     threshold_at_fpr,
 )
-from senior_design_ai_safety.probes.labels import (
+from agent_contagion.probes.labels import (
     in_family_split,
     partition_pairs,
     validate_turn_table,
 )
-from senior_design_ai_safety.probes.linear import fit_dom
+from agent_contagion.probes.linear import fit_dom
 from tests.unit.probes.conftest import build_rows, to_columns
 
 

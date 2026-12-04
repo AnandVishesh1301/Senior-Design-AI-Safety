@@ -14,11 +14,11 @@ from transformers import PreTrainedTokenizerFast
 from vllm import SamplingParams
 
 import pipelines.ppw_scale_gen as gen
-from senior_design_ai_safety import ppw_scale_data_io as m
-from senior_design_ai_safety.config import ConfigError, load_config
-from senior_design_ai_safety.ppw.scaling import parse_gen_row
-from senior_design_ai_safety.ppw_hf_io import ArtifactMismatchError
-from senior_design_ai_safety.ppw_vllm import (
+from agent_contagion import ppw_scale_data_io as m
+from agent_contagion.config import ConfigError, load_config
+from agent_contagion.ppw.scaling import parse_gen_row
+from agent_contagion.ppw_hf_io import ArtifactMismatchError
+from agent_contagion.ppw_vllm import (
     Mode,
     PPWRequest,
     sampling_violations,
@@ -578,7 +578,7 @@ def test_open_engine_tp_disables_custom_all_reduce(
     import sys
     import types
 
-    from senior_design_ai_safety import ppw_scale_data_io as sdio
+    from agent_contagion import ppw_scale_data_io as sdio
 
     seen: dict = {}
     fake = types.ModuleType("vllm")

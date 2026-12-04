@@ -1,11 +1,11 @@
-# Architecture — senior-design-ai-safety
+# Architecture — agent-contagion
 
 ## Layers
 
 | Layer | Path | Rule |
 |---|---|---|
-| Domain | every module under `src/senior_design_ai_safety/` not named `*_io.py` | pure logic + frozen dataclasses; no torch/HF/disk/network (enforced by `tests/unit/test_layering.py`). Named exceptions: `config.py` (the only YAML reader), `ppw_torch.py` and `probes/torch_probes.py` (tensor math), `ppw_vllm.py` (vLLM plugin entry point whose import path is recorded in run configs), `utils/logging_setup.py` (log sink setup) |
-| IO | `src/senior_design_ai_safety/*_io.py` | models, Hub, disk, GPU; returns domain dataclasses |
+| Domain | every module under `src/agent_contagion/` not named `*_io.py` | pure logic + frozen dataclasses; no torch/HF/disk/network (enforced by `tests/unit/test_layering.py`). Named exceptions: `config.py` (the only YAML reader), `ppw_torch.py` and `probes/torch_probes.py` (tensor math), `ppw_vllm.py` (vLLM plugin entry point whose import path is recorded in run configs), `utils/logging_setup.py` (log sink setup) |
+| IO | `src/agent_contagion/*_io.py` | models, Hub, disk, GPU; returns domain dataclasses |
 | Workflow | `pipelines/<name>.py` | one `run(cfg)`; resumable; manifest written last |
 | Access | `scripts/<name>.py` | `--cell` -> `load_config()` -> `pipelines.<name>.run(cfg)`; exit 2 on contract errors, 75 on GPU contention |
 

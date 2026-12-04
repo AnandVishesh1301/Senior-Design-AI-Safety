@@ -12,9 +12,9 @@ import pytest
 import yaml
 
 import pipelines.ppw_realgen as rg
-from senior_design_ai_safety import ppw_experiments_io as xio
-from senior_design_ai_safety.ppw import targets as T
-from senior_design_ai_safety.ppw_hf_io import load_registry
+from agent_contagion import ppw_experiments_io as xio
+from agent_contagion.ppw import targets as T
+from agent_contagion.ppw_hf_io import load_registry
 
 ROOT = Path(__file__).resolve().parents[2]
 RUNSETS = ROOT / "configs" / "runsets"

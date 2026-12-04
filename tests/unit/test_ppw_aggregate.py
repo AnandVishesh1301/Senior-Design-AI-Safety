@@ -11,13 +11,13 @@ import pytest
 import yaml
 
 import pipelines.ppw_aggregate as agg
-from pipelines.ppw_replay import write_records
-from senior_design_ai_safety.config import CellConfig, ConfigError, Paths
-from senior_design_ai_safety.evalstats import Estimate
-from senior_design_ai_safety.utils.run_io import (
+from agent_contagion.config import CellConfig, ConfigError, Paths
+from agent_contagion.evalstats import Estimate
+from agent_contagion.utils.run_io import (
     IdentityDriftError,
     write_manifest,
 )
+from pipelines.ppw_replay import write_records
 
 ROOT = Path(__file__).resolve().parents[2]
 PROJECT = "senior-design-ai-safety"

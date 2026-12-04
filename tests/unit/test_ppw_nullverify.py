@@ -8,10 +8,10 @@ import numpy as np
 import pytest
 
 import pipelines.ppw_nullverify as nv
+from agent_contagion import ppw_data_io as dio
+from agent_contagion.config import CellConfig, ConfigError, Paths
+from agent_contagion.utils.run_io import write_manifest
 from pipelines.ppw_replay import _identity_sha
-from senior_design_ai_safety import ppw_data_io as dio
-from senior_design_ai_safety.config import CellConfig, ConfigError, Paths
-from senior_design_ai_safety.utils.run_io import write_manifest
 from tests.unit.test_ppw_hf_io import SPECIALS, make_tokenizer
 from tests.unit.test_ppw_nullscore import REV, _registry
 

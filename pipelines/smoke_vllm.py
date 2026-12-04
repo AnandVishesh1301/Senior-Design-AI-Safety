@@ -11,13 +11,13 @@ import time
 import torch
 from loguru import logger
 
-from senior_design_ai_safety.config import CellConfig
-from senior_design_ai_safety.serving_io import (
+from agent_contagion.config import CellConfig
+from agent_contagion.serving_io import (
     post_json,
     process_tree_gpu_mib,
     vllm_server,
 )
-from senior_design_ai_safety.utils.run_io import check_identity, write_manifest
+from agent_contagion.utils.run_io import check_identity, write_manifest
 
 COMPAT_MARKERS = (
     "unsupported toolchain",

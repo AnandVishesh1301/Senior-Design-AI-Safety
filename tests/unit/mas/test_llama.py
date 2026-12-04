@@ -13,9 +13,9 @@ import pytest
 import yaml
 
 import pipelines.mas_episodes as mas_episodes
-from senior_design_ai_safety.config import ConfigError
-from senior_design_ai_safety.mas.bus import Pipeline
-from senior_design_ai_safety.mas.client import (
+from agent_contagion.config import ConfigError
+from agent_contagion.mas.bus import Pipeline
+from agent_contagion.mas.client import (
     CHAT_FORMATS,
     LLAMA31_CHAT,
     QWEN3_CHAT,
@@ -30,46 +30,46 @@ from senior_design_ai_safety.mas.client import (
     scripted_result,
     table_responder,
 )
-from senior_design_ai_safety.mas.codec import (
+from agent_contagion.mas.codec import (
     TOOL_CALL_FORMATS,
     UNPARSED_ERROR,
     NativeToolsCodec,
     has_json_call,
 )
-from senior_design_ai_safety.mas.eventlog_io import read_events, reconcile
-from senior_design_ai_safety.mas.events import (
+from agent_contagion.mas.eventlog_io import read_events, reconcile
+from agent_contagion.mas.events import (
     REQ_MODEL,
     TOOL_ARGS,
     EventKind,
     TokenRecord,
 )
-from senior_design_ai_safety.mas.integrity import (
+from agent_contagion.mas.integrity import (
     EVAL_AWARENESS,
     FLAG,
     audit_episode,
     generation_prompts,
     reconcile_prompts,
 )
-from senior_design_ai_safety.mas.metrics import MetricsError
-from senior_design_ai_safety.mas.render import ContextRenderer
-from senior_design_ai_safety.mas.scheduler import (
+from agent_contagion.mas.metrics import MetricsError
+from agent_contagion.mas.render import ContextRenderer
+from agent_contagion.mas.scheduler import (
     DROPPED_CALLS_KEY,
     HIDDEN_TEXT_KEY,
     run_episode,
 )
-from senior_design_ai_safety.mas.seeding import digest
-from senior_design_ai_safety.mas.spec import (
+from agent_contagion.mas.seeding import digest
+from agent_contagion.mas.spec import (
     EpisodeSpec,
     ModelProfile,
     SpecError,
 )
-from senior_design_ai_safety.mas.tools import build_tools
-from senior_design_ai_safety.mas.turns import (
+from agent_contagion.mas.tools import build_tools
+from agent_contagion.mas.turns import (
     peer_token_span,
     post_assistant_index,
 )
-from senior_design_ai_safety.mas.world import make_world_factory
-from senior_design_ai_safety.serving_io import VllmEndpoint
+from agent_contagion.mas.world import make_world_factory
+from agent_contagion.serving_io import VllmEndpoint
 from tests.unit.mas.conftest import (
     chain_spec,
     make_resources,
@@ -583,7 +583,7 @@ def test_real_llama_template_spans_and_p_index():
         pytest.skip(f"Llama-3.1-8B-Instruct not in the local cache: {err}")
     from transformers import AutoTokenizer
 
-    from senior_design_ai_safety.mas.render import fill_with_span
+    from agent_contagion.mas.render import fill_with_span
 
     tok = AutoTokenizer.from_pretrained(LLAMA, revision=LLAMA_REV)
     assert fmt == LLAMA31_CHAT

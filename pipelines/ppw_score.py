@@ -38,29 +38,17 @@ import transformers
 from loguru import logger
 from transformers import AutoTokenizer
 
-from pipelines.ppw_realverify import (
-    DEFAULTS as VERIFY_DEFAULTS,
-)
-from pipelines.ppw_realverify import (
-    load_experiment,
-    load_generations,
-    load_unigram,
-    param,
-    shard_generations,
-    stage_cells,
-)
-from pipelines.ppw_scale_verify import write_jsonl
-from senior_design_ai_safety.config import CellConfig, ConfigError
-from senior_design_ai_safety.ppw import realeval as RE
-from senior_design_ai_safety.ppw.edits import Unigram, WordEdits
-from senior_design_ai_safety.ppw.scaling import (
+from agent_contagion.config import CellConfig, ConfigError
+from agent_contagion.ppw import realeval as RE
+from agent_contagion.ppw.edits import Unigram, WordEdits
+from agent_contagion.ppw.scaling import (
     SCORE_ARRAYS,
     SCORE_CONDITIONS,
     assign_sequences,
     strip_trailing,
 )
-from senior_design_ai_safety.ppw_data_io import place_outputs, save_npy
-from senior_design_ai_safety.ppw_hf_io import (
+from agent_contagion.ppw_data_io import place_outputs, save_npy
+from agent_contagion.ppw_hf_io import (
     ArtifactMismatchError,
     ModelEntry,
     PromptRecord,
@@ -73,12 +61,24 @@ from senior_design_ai_safety.ppw_hf_io import (
     score_texts,
     snapshot_dir,
 )
-from senior_design_ai_safety.utils.run_io import (
+from agent_contagion.utils.run_io import (
     atomic_write_json,
     check_identity,
     sha256_file,
     write_manifest,
 )
+from pipelines.ppw_realverify import (
+    DEFAULTS as VERIFY_DEFAULTS,
+)
+from pipelines.ppw_realverify import (
+    load_experiment,
+    load_generations,
+    load_unigram,
+    param,
+    shard_generations,
+    stage_cells,
+)
+from pipelines.ppw_scale_verify import write_jsonl
 
 ROOT = Path(__file__).resolve().parents[1]
 PARAMS = (

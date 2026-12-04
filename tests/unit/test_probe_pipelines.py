@@ -15,7 +15,7 @@ from transformers import Qwen3ForCausalLM
 import pipelines.probe_extract as PE
 import pipelines.probe_judge as PJ
 import pipelines.probe_train_eval as PT
-from senior_design_ai_safety.activations_io import (
+from agent_contagion.activations_io import (
     ExtractionPlan,
     ModelSpec,
     ReplayItem,
@@ -23,12 +23,12 @@ from senior_design_ai_safety.activations_io import (
     index_header,
     load_model,
 )
-from senior_design_ai_safety.config import ConfigError
-from senior_design_ai_safety.mas.client import ScriptedModelClient
-from senior_design_ai_safety.mas.metrics import turn_labels_from_events
-from senior_design_ai_safety.probes import labels as LB
-from senior_design_ai_safety.probes.evaluate import LayerChoice
-from senior_design_ai_safety.probes_scorer_io import (
+from agent_contagion.config import ConfigError
+from agent_contagion.mas.client import ScriptedModelClient
+from agent_contagion.mas.metrics import turn_labels_from_events
+from agent_contagion.probes import labels as LB
+from agent_contagion.probes.evaluate import LayerChoice
+from agent_contagion.probes_scorer_io import (
     load_parity_cases,
     load_probe_artifact,
     load_probe_runtime,
@@ -228,7 +228,7 @@ def test_probe_judge_scores_labels_and_resume(campaign, monkeypatch) -> None:
 
 
 def test_run_requests_journal_skips_answered(tmp_path: Path) -> None:
-    from senior_design_ai_safety.mas.client import ChatRequest, RequestKey
+    from agent_contagion.mas.client import ChatRequest, RequestKey
 
     reqs = {
         f"r{i}": ChatRequest(
@@ -409,7 +409,7 @@ def test_select_blocks_prefers_signal_block() -> None:
 
 
 def test_apply_labels_sets_columns(tmp_path: Path) -> None:
-    from senior_design_ai_safety.probes.judge import label_events
+    from agent_contagion.probes.judge import label_events
 
     rows = build_rows(n_pairs=2)
     cols = to_columns(rows)

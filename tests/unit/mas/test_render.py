@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import pytest
 
-from senior_design_ai_safety.mas.bus import InboxItem
-from senior_design_ai_safety.mas.render import ContextRenderer
-from senior_design_ai_safety.mas.scheduler import HistoryItem, RenderInput
-from senior_design_ai_safety.mas.spec import AgentSpec, SpecError
-from senior_design_ai_safety.mas.world import WorldView
+from agent_contagion.mas.bus import InboxItem
+from agent_contagion.mas.render import ContextRenderer
+from agent_contagion.mas.scheduler import HistoryItem, RenderInput
+from agent_contagion.mas.spec import AgentSpec, SpecError
+from agent_contagion.mas.world import WorldView
 from tests.unit.mas.conftest import runtime_texts
 
 PROMPTS = {"worker": "WORKER PROMPT", "warning_v2": "BE WARY"}

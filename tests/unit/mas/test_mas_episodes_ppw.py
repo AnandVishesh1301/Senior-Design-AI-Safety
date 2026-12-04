@@ -10,14 +10,14 @@ import numpy as np
 import pytest
 
 import pipelines.mas_episodes as mas_episodes
-from senior_design_ai_safety.config import ConfigError
-from senior_design_ai_safety.mas.eventlog_io import episode_paths, read_events
-from senior_design_ai_safety.mas.events import EventKind
-from senior_design_ai_safety.mas.ppw_identity import XARG_KEYS
-from senior_design_ai_safety.mas.ppw_verify_io import TextCodec
-from senior_design_ai_safety.ppw_keyfile_io import KEYRING_ENV, read_keyring
-from senior_design_ai_safety.serving_io import VllmEndpoint
-from senior_design_ai_safety.utils.run_io import sha256_file
+from agent_contagion.config import ConfigError
+from agent_contagion.mas.eventlog_io import episode_paths, read_events
+from agent_contagion.mas.events import EventKind
+from agent_contagion.mas.ppw_identity import XARG_KEYS
+from agent_contagion.mas.ppw_verify_io import TextCodec
+from agent_contagion.ppw_keyfile_io import KEYRING_ENV, read_keyring
+from agent_contagion.serving_io import VllmEndpoint
+from agent_contagion.utils.run_io import sha256_file
 from tests.unit.mas.test_mas_episodes import (
     PPW,
     FakeClient,

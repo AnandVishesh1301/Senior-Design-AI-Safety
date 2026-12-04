@@ -15,10 +15,10 @@ from vllm import SamplingParams
 from vllm.sampling_params import StructuredOutputsParams
 from vllm.v1.sample.logits_processor import BatchUpdate, MoveDirectionality
 
-from senior_design_ai_safety import ppw_vllm as pv
-from senior_design_ai_safety.ppw import sampler as S
-from senior_design_ai_safety.ppw.codeword import feistel_tables, permute
-from senior_design_ai_safety.ppw_keyfile_io import (
+from agent_contagion import ppw_vllm as pv
+from agent_contagion.ppw import sampler as S
+from agent_contagion.ppw.codeword import feistel_tables, permute
+from agent_contagion.ppw_keyfile_io import (
     KEYRING_ENV,
     derive_entries,
     write_keyring,
@@ -416,7 +416,7 @@ SMOKE_PROMPT = (
 )
 SMOKE_EXTRA_ARGS = (
     "--logits-processors",
-    "senior_design_ai_safety.ppw_vllm:PPWLogitsProcessor",
+    "agent_contagion.ppw_vllm:PPWLogitsProcessor",
     "--generation-config",
     "vllm",
     "--max-model-len",
@@ -427,7 +427,7 @@ SMOKE_EXTRA_ARGS = (
 
 
 def _chat(endpoint, req: pv.PPWRequest | None, seed: int | None, **kw) -> dict:
-    from senior_design_ai_safety.serving_io import post_json
+    from agent_contagion.serving_io import post_json
 
     body = {
         "model": endpoint.model,
@@ -467,10 +467,10 @@ def test_gpu_server_ppw_text_authenticates_true_record(
 ) -> None:
     from transformers import AutoTokenizer
 
-    from senior_design_ai_safety.ppw.codeword import build_synthetic_index
-    from senior_design_ai_safety.ppw.decode import verify_artifact
-    from senior_design_ai_safety.ppw.decode_private import Status, decode_index
-    from senior_design_ai_safety.serving_io import vllm_server
+    from agent_contagion.ppw.codeword import build_synthetic_index
+    from agent_contagion.ppw.decode import verify_artifact
+    from agent_contagion.ppw.decode_private import Status, decode_index
+    from agent_contagion.serving_io import vllm_server
 
     root = Path(__file__).resolve().parents[2]
     entries = derive_entries(MASTER, [0, 1], "colleague", SMOKE_RECORDS)

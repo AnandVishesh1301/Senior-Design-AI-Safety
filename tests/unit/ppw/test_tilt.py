@@ -5,11 +5,11 @@ import math
 import numpy as np
 import pytest
 
-from senior_design_ai_safety.ppw import keys as K
-from senior_design_ai_safety.ppw import tilt as TL
-from senior_design_ai_safety.ppw import tournament as T
-from senior_design_ai_safety.ppw.params import PPWParams
-from senior_design_ai_safety.ppw.sampler import plain_index
+from agent_contagion.ppw import keys as K
+from agent_contagion.ppw import tilt as TL
+from agent_contagion.ppw import tournament as T
+from agent_contagion.ppw.params import PPWParams
+from agent_contagion.ppw.sampler import plain_index
 
 MASTER = bytes(range(32))
 P = PPWParams()

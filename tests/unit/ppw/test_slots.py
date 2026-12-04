@@ -5,10 +5,10 @@ import dataclasses
 import numpy as np
 import pytest
 
-from senior_design_ai_safety.ppw import slots
-from senior_design_ai_safety.ppw.keys import derive_keyring, kdf
-from senior_design_ai_safety.ppw.params import PPWParams
-from senior_design_ai_safety.ppw.prf import ctx_seed
+from agent_contagion.ppw import slots
+from agent_contagion.ppw.keys import derive_keyring, kdf
+from agent_contagion.ppw.params import PPWParams
+from agent_contagion.ppw.prf import ctx_seed
 
 MASTER = bytes(range(32))
 KEYS = derive_keyring(kdf(MASTER, b"A"), MASTER)

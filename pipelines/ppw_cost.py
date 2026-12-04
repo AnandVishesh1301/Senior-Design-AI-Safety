@@ -40,6 +40,44 @@ import transformers
 from loguru import logger
 from threadpoolctl import threadpool_limits
 
+from agent_contagion.config import CellConfig, ConfigError
+from agent_contagion.ppw import experiments as X
+from agent_contagion.ppw.benchstats import (
+    matched_overhead,
+    summarize_timings,
+    tokens_per_s,
+)
+from agent_contagion.ppw.codeword import build_synthetic_index
+from agent_contagion.ppw.decode import (
+    extract_evidence,
+    org_verifier,
+    private_tables,
+    verify_artifact,
+)
+from agent_contagion.ppw.decode_private import Statistic, decode_index
+from agent_contagion.ppw.keys import (
+    ROLE_ORG,
+    OrgMode,
+    Role,
+    keyset_keyring,
+    keyset_org_root,
+)
+from agent_contagion.ppw.params import PPWParams
+from agent_contagion.ppw_experiments_io import load_experiment
+from agent_contagion.ppw_gen_io import PPWChooser, TimedChooser
+from agent_contagion.ppw_hf_io import (
+    decode_batch,
+    load_prompts,
+    model_entry,
+    multinomial_chooser,
+    render_prompt_ids,
+)
+from agent_contagion.utils.run_io import (
+    atomic_write_json,
+    check_identity,
+    sha256_file,
+    write_manifest,
+)
 from pipelines.ppw_quality import load_on_budget
 from pipelines.ppw_replay import resolve_bank, verify_bank
 from pipelines.ppw_throughput import (
@@ -49,44 +87,6 @@ from pipelines.ppw_throughput import (
     replay_bank,
     replay_messages,
     time_verify,
-)
-from senior_design_ai_safety.config import CellConfig, ConfigError
-from senior_design_ai_safety.ppw import experiments as X
-from senior_design_ai_safety.ppw.benchstats import (
-    matched_overhead,
-    summarize_timings,
-    tokens_per_s,
-)
-from senior_design_ai_safety.ppw.codeword import build_synthetic_index
-from senior_design_ai_safety.ppw.decode import (
-    extract_evidence,
-    org_verifier,
-    private_tables,
-    verify_artifact,
-)
-from senior_design_ai_safety.ppw.decode_private import Statistic, decode_index
-from senior_design_ai_safety.ppw.keys import (
-    ROLE_ORG,
-    OrgMode,
-    Role,
-    keyset_keyring,
-    keyset_org_root,
-)
-from senior_design_ai_safety.ppw.params import PPWParams
-from senior_design_ai_safety.ppw_experiments_io import load_experiment
-from senior_design_ai_safety.ppw_gen_io import PPWChooser, TimedChooser
-from senior_design_ai_safety.ppw_hf_io import (
-    decode_batch,
-    load_prompts,
-    model_entry,
-    multinomial_chooser,
-    render_prompt_ids,
-)
-from senior_design_ai_safety.utils.run_io import (
-    atomic_write_json,
-    check_identity,
-    sha256_file,
-    write_manifest,
 )
 
 ROOT = Path(__file__).resolve().parents[1]

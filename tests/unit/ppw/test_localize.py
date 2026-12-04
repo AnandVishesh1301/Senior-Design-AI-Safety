@@ -6,13 +6,13 @@ import math
 import numpy as np
 import pytest
 
-from senior_design_ai_safety.ppw import localize as L
-from senior_design_ai_safety.ppw import sampler as S
-from senior_design_ai_safety.ppw.codeword import chunks, codeword
-from senior_design_ai_safety.ppw.keys import derive_keyring, kdf
-from senior_design_ai_safety.ppw.params import PPWParams
-from senior_design_ai_safety.ppw.prf import ctx_seed, uniforms
-from senior_design_ai_safety.ppw.slots import eta_chunk, plan_slots
+from agent_contagion.ppw import localize as L
+from agent_contagion.ppw import sampler as S
+from agent_contagion.ppw.codeword import chunks, codeword
+from agent_contagion.ppw.keys import derive_keyring, kdf
+from agent_contagion.ppw.params import PPWParams
+from agent_contagion.ppw.prf import ctx_seed, uniforms
+from agent_contagion.ppw.slots import eta_chunk, plan_slots
 
 MASTER = bytes(range(32))
 KEYS = derive_keyring(kdf(MASTER, b"A"), MASTER)

@@ -3,8 +3,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from senior_design_ai_safety.mas.defenses.quarantine import ema_update
-from senior_design_ai_safety.probes.deploy import (
+from agent_contagion.mas.defenses.quarantine import ema_update
+from agent_contagion.probes.deploy import (
     calibrate_gate,
     ema_path,
     fit_norm,
@@ -13,8 +13,8 @@ from senior_design_ai_safety.probes.deploy import (
     norm_from_dict,
     norm_to_dict,
 )
-from senior_design_ai_safety.probes.features import TurnIndexNorm
-from senior_design_ai_safety.probes.gating import (
+from agent_contagion.probes.features import TurnIndexNorm
+from agent_contagion.probes.gating import (
     Action,
     AgentGateState,
     GatePolicy,

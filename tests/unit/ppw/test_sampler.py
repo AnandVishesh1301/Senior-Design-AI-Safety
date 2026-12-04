@@ -7,12 +7,12 @@ import numpy as np
 import pytest
 from scipy import stats
 
-from senior_design_ai_safety.ppw import keys as K
-from senior_design_ai_safety.ppw import sampler as S
-from senior_design_ai_safety.ppw.codeword import chunks, codeword
-from senior_design_ai_safety.ppw.params import PPWParams
-from senior_design_ai_safety.ppw.prf import ctx_seed, slot_uniforms, uniforms
-from senior_design_ai_safety.ppw.slots import chunk_of, eta_chunk, plan_slots
+from agent_contagion.ppw import keys as K
+from agent_contagion.ppw import sampler as S
+from agent_contagion.ppw.codeword import chunks, codeword
+from agent_contagion.ppw.params import PPWParams
+from agent_contagion.ppw.prf import ctx_seed, slot_uniforms, uniforms
+from agent_contagion.ppw.slots import chunk_of, eta_chunk, plan_slots
 
 MASTER = bytes(range(32))
 P = PPWParams()

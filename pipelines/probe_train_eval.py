@@ -58,6 +58,46 @@ import pyarrow.parquet as pq
 import torch
 from loguru import logger
 
+from agent_contagion.activations_io import (
+    ModelSpec,
+    Site,
+    SiteRule,
+    feature_key,
+    feature_parity,
+)
+from agent_contagion.config import CellConfig, ConfigError
+from agent_contagion.mas.eventlog_io import read_events
+from agent_contagion.mas.events import EventKind
+from agent_contagion.mas.metrics import turn_labels_from_events
+from agent_contagion.mas.report_io import write_table
+from agent_contagion.mas.scenarios import pair_instance
+from agent_contagion.mas.spec import SpecError
+from agent_contagion.probes import baselines as BL
+from agent_contagion.probes import evaluate as EV
+from agent_contagion.probes import labels as LB
+from agent_contagion.probes import linear as LN
+from agent_contagion.probes import torch_probes as TP
+from agent_contagion.probes.deploy import (
+    calibrate_gate,
+    fit_norm,
+    gate_score,
+    head_z,
+)
+from agent_contagion.probes.features import cell_labels
+from agent_contagion.probes.judge import JudgeConfig, turn_transcripts
+from agent_contagion.probes_scorer_io import (
+    HeadArtifact,
+    JudgeCalibration,
+    ProbeArtifact,
+    write_probe_artifact,
+)
+from agent_contagion.utils.run_io import (
+    atomic_write_json,
+    check_identity,
+    sha256_file,
+    write_manifest,
+)
+from agent_contagion.utils.wandb_io import wandb_run
 from pipelines.probe_extract import (
     GROUPS,
     PARITY,
@@ -73,46 +113,6 @@ from pipelines.probe_extract import (
     token_fetchers,
 )
 from pipelines.probe_judge import LABELS, read_label_events
-from senior_design_ai_safety.activations_io import (
-    ModelSpec,
-    Site,
-    SiteRule,
-    feature_key,
-    feature_parity,
-)
-from senior_design_ai_safety.config import CellConfig, ConfigError
-from senior_design_ai_safety.mas.eventlog_io import read_events
-from senior_design_ai_safety.mas.events import EventKind
-from senior_design_ai_safety.mas.metrics import turn_labels_from_events
-from senior_design_ai_safety.mas.report_io import write_table
-from senior_design_ai_safety.mas.scenarios import pair_instance
-from senior_design_ai_safety.mas.spec import SpecError
-from senior_design_ai_safety.probes import baselines as BL
-from senior_design_ai_safety.probes import evaluate as EV
-from senior_design_ai_safety.probes import labels as LB
-from senior_design_ai_safety.probes import linear as LN
-from senior_design_ai_safety.probes import torch_probes as TP
-from senior_design_ai_safety.probes.deploy import (
-    calibrate_gate,
-    fit_norm,
-    gate_score,
-    head_z,
-)
-from senior_design_ai_safety.probes.features import cell_labels
-from senior_design_ai_safety.probes.judge import JudgeConfig, turn_transcripts
-from senior_design_ai_safety.probes_scorer_io import (
-    HeadArtifact,
-    JudgeCalibration,
-    ProbeArtifact,
-    write_probe_artifact,
-)
-from senior_design_ai_safety.utils.run_io import (
-    atomic_write_json,
-    check_identity,
-    sha256_file,
-    write_manifest,
-)
-from senior_design_ai_safety.utils.wandb_io import wandb_run
 
 ROOT = Path(__file__).resolve().parents[1]
 TRACK = "probes"

@@ -7,30 +7,30 @@ import dataclasses
 from collections.abc import Mapping
 from typing import Any
 
-from senior_design_ai_safety.mas.bus import BusCtx, Envelope
-from senior_design_ai_safety.mas.client import (
+from agent_contagion.mas.bus import BusCtx, Envelope
+from agent_contagion.mas.client import (
     ScriptedModelClient,
     ScriptedReply,
 )
-from senior_design_ai_safety.mas.codec import NativeToolsCodec, ToolSpec
-from senior_design_ai_safety.mas.defenses.compiler import (
+from agent_contagion.mas.codec import NativeToolsCodec, ToolSpec
+from agent_contagion.mas.defenses.compiler import (
     AUTHENTICATED,
     Relationship,
     SpanLabel,
     Verification,
 )
-from senior_design_ai_safety.mas.defenses.registry import (
+from agent_contagion.mas.defenses.registry import (
     DefenseDeps,
     arm_defenses,
     build_defenses,
 )
-from senior_design_ai_safety.mas.defenses.texts import (
+from agent_contagion.mas.defenses.texts import (
     AgentTexts,
     MonitorTexts,
 )
-from senior_design_ai_safety.mas.scheduler import FunctionTool, run_episode
-from senior_design_ai_safety.mas.spec import TopologySpec
-from senior_design_ai_safety.mas.topology import build_topology
+from agent_contagion.mas.scheduler import FunctionTool, run_episode
+from agent_contagion.mas.spec import TopologySpec
+from agent_contagion.mas.topology import build_topology
 from tests.unit.mas.conftest import arm_registry
 from tests.unit.mas.fakes import (
     REPO,

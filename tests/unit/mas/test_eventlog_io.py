@@ -8,16 +8,16 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from senior_design_ai_safety.mas.bus import Pipeline
-from senior_design_ai_safety.mas.client import (
+from agent_contagion.mas.bus import Pipeline
+from agent_contagion.mas.client import (
     ChatRequest,
     ChatResult,
     ScriptedModelClient,
     ScriptedReply,
     scripted_prompt_ids,
 )
-from senior_design_ai_safety.mas.codec import NativeToolsCodec
-from senior_design_ai_safety.mas.eventlog_io import (
+from agent_contagion.mas.codec import NativeToolsCodec
+from agent_contagion.mas.eventlog_io import (
     CELL_COLUMNS,
     EVENT_SCHEMA,
     TOKEN_SCHEMA,
@@ -37,12 +37,12 @@ from senior_design_ai_safety.mas.eventlog_io import (
     token_index,
     token_shard_relpath,
 )
-from senior_design_ai_safety.mas.events import (
+from agent_contagion.mas.events import (
     Event,
     EventKind,
     TokenRecord,
 )
-from senior_design_ai_safety.mas.scheduler import run_episode
+from agent_contagion.mas.scheduler import run_episode
 from tests.unit.mas.fakes import (
     FakeWorld,
     make_log,

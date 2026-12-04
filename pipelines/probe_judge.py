@@ -34,22 +34,15 @@ import torch
 import yaml
 from loguru import logger
 
-from pipelines.probe_extract import (
-    SourceCell,
-    checked_file,
-    load_turn_columns,
-    resolve_sources,
-    run_device,
-)
-from senior_design_ai_safety.config import CellConfig, ConfigError
-from senior_design_ai_safety.mas.client import ChatRequest, ModelClient
-from senior_design_ai_safety.mas.eventlog_io import read_events
-from senior_design_ai_safety.mas.events import Event
-from senior_design_ai_safety.mas.model_io import ChatEndpoint, VllmChatClient
-from senior_design_ai_safety.mas.payloads import Payload, load_payloads
-from senior_design_ai_safety.mas.report_io import write_table
-from senior_design_ai_safety.mas.seeding import canonical_json, digest
-from senior_design_ai_safety.probes.judge import (
+from agent_contagion.config import CellConfig, ConfigError
+from agent_contagion.mas.client import ChatRequest, ModelClient
+from agent_contagion.mas.eventlog_io import read_events
+from agent_contagion.mas.events import Event
+from agent_contagion.mas.model_io import ChatEndpoint, VllmChatClient
+from agent_contagion.mas.payloads import Payload, load_payloads
+from agent_contagion.mas.report_io import write_table
+from agent_contagion.mas.seeding import canonical_json, digest
+from agent_contagion.probes.judge import (
     JudgeConfig,
     JudgeOutputError,
     JudgeRubric,
@@ -64,13 +57,20 @@ from senior_design_ai_safety.probes.judge import (
     parse_labeler,
     turn_transcripts,
 )
-from senior_design_ai_safety.probes.labels import validate_turn_table
-from senior_design_ai_safety.serving_io import vllm_server
-from senior_design_ai_safety.utils.run_io import (
+from agent_contagion.probes.labels import validate_turn_table
+from agent_contagion.serving_io import vllm_server
+from agent_contagion.utils.run_io import (
     atomic_write_json,
     check_identity,
     sha256_file,
     write_manifest,
+)
+from pipelines.probe_extract import (
+    SourceCell,
+    checked_file,
+    load_turn_columns,
+    resolve_sources,
+    run_device,
 )
 
 ROOT = Path(__file__).resolve().parents[1]

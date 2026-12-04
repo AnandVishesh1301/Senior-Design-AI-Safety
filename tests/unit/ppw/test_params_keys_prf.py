@@ -9,10 +9,10 @@ import pytest
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from scipy import stats
 
-from senior_design_ai_safety.ppw import keys as K
-from senior_design_ai_safety.ppw import prf
-from senior_design_ai_safety.ppw.params import PPWParams, layer_thresholds
-from senior_design_ai_safety.ppw.slots import plan_slots
+from agent_contagion.ppw import keys as K
+from agent_contagion.ppw import prf
+from agent_contagion.ppw.params import PPWParams, layer_thresholds
+from agent_contagion.ppw.slots import plan_slots
 
 MASTER = bytes(range(32))
 M64 = 2**64 - 1

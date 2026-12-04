@@ -9,8 +9,8 @@ import torch
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score
 
-from senior_design_ai_safety.probes.linear import LinearProbe
-from senior_design_ai_safety.probes.torch_probes import (
+from agent_contagion.probes.linear import LinearProbe
+from agent_contagion.probes.torch_probes import (
     AttentionProbe,
     AttentionProbeConfig,
     AttnAggregation,

@@ -6,10 +6,10 @@ from pathlib import Path
 
 import pytest
 
-PKG = Path(__file__).resolve().parents[3] / "src" / "senior_design_ai_safety"
+PKG = Path(__file__).resolve().parents[3] / "src" / "agent_contagion"
 DOMAIN = sorted((PKG / "ppw").glob("*.py"))
 THIRD_PARTY = {"numpy", "scipy", "rbcl", "cryptography"}
-ROOT = "senior_design_ai_safety"
+ROOT = "agent_contagion"
 
 
 def _imports(path: Path) -> list[str]:
@@ -52,13 +52,13 @@ def test_ppw_module_imports_only_pure_dependencies(path: Path) -> None:
     [
         ("numpy", True),
         ("hashlib", True),
-        ("senior_design_ai_safety.ppw.stats", True),
-        ("senior_design_ai_safety.evalstats", True),
+        ("agent_contagion.ppw.stats", True),
+        ("agent_contagion.evalstats", True),
         ("torch", False),
         ("transformers.generation", False),
-        ("senior_design_ai_safety.ppw_hf_io", False),
-        ("senior_design_ai_safety.ppw_torch", False),
-        ("senior_design_ai_safety.utils.run_io", False),
+        ("agent_contagion.ppw_hf_io", False),
+        ("agent_contagion.ppw_torch", False),
+        ("agent_contagion.utils.run_io", False),
         (".decode", False),
     ],
 )

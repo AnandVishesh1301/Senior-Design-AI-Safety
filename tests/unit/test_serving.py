@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from senior_design_ai_safety.serving import (
+from agent_contagion.serving import (
     TRANSIENT_STARTUP_MARKERS,
     gpu_memory_utilization,
     is_transient_startup_failure,
