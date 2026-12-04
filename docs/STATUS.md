@@ -139,6 +139,23 @@ expire 2026-12-05 17:00 EST.
   by a Python script, not the Edit tool, so the integrity hook did not see that edit. It
   only adds a test and two helpers.
 
+**Phase 2 (G2 met 2026-12-04, branch `chore/rename`).** Package `senior_design_ai_safety`
+-> `agent_contagion`, distribution `agent-contagion`; one mechanical commit.
+
+- `git grep -n senior_design_ai_safety`: empty. `git grep -n senior-design-ai-safety`: only
+  `project:` keys, the tests that hold the project id, `docs/DATA_LAYOUT.md`, this file,
+  and two lab `bank_dir` paths in the `ppw-scale` run-sets (replaced in phase 4 item 4).
+- `uv.lock` differs from the previous lock only in the project's own name (sorted diff of
+  the other lines is empty).
+- Test files (118) were changed with the Edit tool, one string replacement each. The
+  integrity hook flagged two where the name sits inside test data:
+  `tests/unit/mas/test_integrity.py` (import-statement strings and the `SRC` path) and
+  `tests/unit/ppw/test_purity.py` (module names in a parametrize table); same cases, same
+  expected values. Three test files also had one import line moved to keep import order.
+- Unit suite, four standalone chunks: 1002 passed; 476 passed, 4 deselected; 1394 passed,
+  1 deselected; 917 passed, 16 deselected. Lint is at the phase 0 baseline.
+- The lab project id stays `senior-design-ai-safety` (run-set `project:` keys, W&B).
+
 ## Next steps
 
 1. Follow-ups from `REPORT.md` §7: prompt-only (spotlight) arm on Qwen S2; hop >= 2 adoption data for probes; 40 pair keys on Qwen S2 and Llama S1-L; integrity `org_member` FP; `mas_analyze` Llama kill-test gating per PREREG.
