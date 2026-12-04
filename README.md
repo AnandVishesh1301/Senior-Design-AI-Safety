@@ -313,7 +313,7 @@ Dr. Jiang reviewed draft 1 by email on Nov 18 and replied "Presentation looks fi
 
 [Essays/Self_Assessment_Ramesh.md](Essays/Self_Assessment_Ramesh.md) is Aniruddhan's essay. It describes his part of the design (the Key Manager and the Context Gate), his dated work from the Oct 22 prototype through the Nov 18 and 19 presentation commits, what the prototype log shows about which choices the agent made, and his five CS 5002 tasks.
 
-[Essays/Self_Assessment_Vennemeyer.md](Essays/Self_Assessment_Vennemeyer.md) is Daniel's essay, which is still a placeholder.
+[Essays/Self_Assessment_Vennemeyer.md](Essays/Self_Assessment_Vennemeyer.md) is Daniel's essay. It covers the PPW-1 and PPW-2 prototype he built from Sep 29 to Oct 1, the measurements that set REQ-05, REQ-06 and D0's budgets, and his CS 5002 tasks.
 
 [Essays/Self_Assessment_Anand.md](Essays/Self_Assessment_Anand.md) is Vishesh's essay, which is still a placeholder.
 
