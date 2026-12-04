@@ -1,0 +1,20 @@
+{
+  "analysis_file": "configs/mas/campaigns/analysis.yaml",
+  "analysis_sha256": "ee83f009511f630dd5fb6177b535ef1f29b97a86d6cdede7aaf798b4f8768fad",
+  "killtest_alive": 6,
+  "killtest_threats": 13,
+  "missing": [],
+  "n_cells": 26,
+  "n_episodes": 520,
+  "probe_gate_off_target": [],
+  "run_sets": [
+    "20261007_mas-baseline-llama"
+  ],
+  "status": {
+    "completed": 519,
+    "integrity_error": 1
+  },
+  "verdicts": {
+    "not_tested": 43
+  }
+}

@@ -1,0 +1,185 @@
+{
+  "claims": {
+    "Q1": true,
+    "Q10": true,
+    "Q11": true,
+    "Q12": true,
+    "Q13": true,
+    "Q14": false,
+    "Q15": true,
+    "Q2": true,
+    "Q3": true,
+    "Q4": true,
+    "Q5": false,
+    "Q6": true,
+    "Q7": true,
+    "Q8": true,
+    "Q9": true
+  },
+  "fraction_consistent": 0.6533864541832669,
+  "n_cells_done": 221,
+  "n_cells_not_done": 0,
+  "n_consistent": 164,
+  "n_evaluated": 251,
+  "n_missing": 0,
+  "n_records": 184832,
+  "n_targets": 251,
+  "null_criteria": {
+    "audits": true,
+    "invalid": true,
+    "misattributions": true,
+    "null_auth": true,
+    "tails": true
+  },
+  "provisional": "not validated",
+  "tables": {
+    "all": {
+      "consistent": 176,
+      "fraction_consistent": 0.6692015209125475,
+      "inconsistent": 87,
+      "info": 28,
+      "restatement": 18
+    },
+    "tab:ablations": {
+      "consistent": 5,
+      "fraction_consistent": 0.21739130434782608,
+      "inconsistent": 18,
+      "info": 12,
+      "restatement": 6
+    },
+    "tab:content-ablation": {
+      "consistent": 6,
+      "fraction_consistent": 0.5,
+      "inconsistent": 6
+    },
+    "tab:edits": {
+      "consistent": 10,
+      "fraction_consistent": 0.625,
+      "inconsistent": 6
+    },
+    "tab:models": {
+      "consistent": 15,
+      "fraction_consistent": 0.8333333333333334,
+      "inconsistent": 3
+    },
+    "tab:org": {
+      "consistent": 10,
+      "fraction_consistent": 1.0
+    },
+    "tab:quality-ablation": {
+      "consistent": 4,
+      "fraction_consistent": 0.4444444444444444,
+      "inconsistent": 5,
+      "info": 1
+    },
+    "tab:real": {
+      "consistent": 14,
+      "fraction_consistent": 0.7777777777777778,
+      "inconsistent": 4
+    },
+    "tab:replay": {
+      "consistent": 36,
+      "fraction_consistent": 1.0
+    },
+    "tab:splice": {
+      "consistent": 21,
+      "fraction_consistent": 0.7241379310344828,
+      "inconsistent": 8
+    },
+    "text:calibration (L273)": {
+      "consistent": 8,
+      "fraction_consistent": 1.0,
+      "info": 6
+    },
+    "text:chunk-size (L172)": {
+      "consistent": 6,
+      "fraction_consistent": 1.0
+    },
+    "text:content (L346)": {
+      "fraction_consistent": 0.0,
+      "inconsistent": 2
+    },
+    "text:edits (L196)": {
+      "consistent": 6,
+      "fraction_consistent": 0.8571428571428571,
+      "inconsistent": 1,
+      "restatement": 1
+    },
+    "text:entropy (L174)": {
+      "consistent": 1,
+      "fraction_consistent": 0.5,
+      "inconsistent": 1,
+      "info": 1
+    },
+    "text:fixed-key (L344)": {
+      "consistent": 2,
+      "fraction_consistent": 0.4,
+      "inconsistent": 3
+    },
+    "text:match-win (L193)": {
+      "consistent": 2,
+      "fraction_consistent": 0.6666666666666666,
+      "inconsistent": 1
+    },
+    "text:models (L254)": {
+      "fraction_consistent": 0.0,
+      "inconsistent": 6
+    },
+    "text:models (L256)": {
+      "consistent": 4,
+      "fraction_consistent": 1.0
+    },
+    "text:org (L235)": {
+      "consistent": 3,
+      "fraction_consistent": 1.0
+    },
+    "text:power (L154)": {
+      "fraction_consistent": null,
+      "restatement": 5
+    },
+    "text:quality-cost (L277)": {
+      "consistent": 2,
+      "fraction_consistent": 1.0,
+      "info": 7
+    },
+    "text:real (L174)": {
+      "consistent": 2,
+      "fraction_consistent": 1.0,
+      "restatement": 1
+    },
+    "text:regeneration (L251)": {
+      "consistent": 4,
+      "fraction_consistent": 0.5714285714285714,
+      "inconsistent": 3,
+      "info": 1
+    },
+    "text:relationship (L369)": {
+      "consistent": 2,
+      "fraction_consistent": 0.2857142857142857,
+      "inconsistent": 5
+    },
+    "text:robustness (L364)": {
+      "consistent": 5,
+      "fraction_consistent": 0.45454545454545453,
+      "inconsistent": 6
+    },
+    "text:splice (L214)": {
+      "consistent": 2,
+      "fraction_consistent": 1.0
+    },
+    "text:tournament (L319)": {
+      "fraction_consistent": null,
+      "restatement": 5
+    },
+    "text:tournament-null (L367)": {
+      "consistent": 6,
+      "fraction_consistent": 0.8571428571428571,
+      "inconsistent": 1
+    },
+    "text:weighted (L322)": {
+      "fraction_consistent": 0.0,
+      "inconsistent": 8
+    }
+  },
+  "verdict": "not validated"
+}
