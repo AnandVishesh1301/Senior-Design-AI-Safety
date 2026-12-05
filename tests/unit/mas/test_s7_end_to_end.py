@@ -1035,3 +1035,170 @@ def test_write_only_arm_needs_its_board_as_the_only_peer_channel(
     with pytest.raises(ConfigError, match=match):
         mas_episodes.check_write_only(_s7(**edit), "write_only", WRITE_ONLY_ARM)
     mas_episodes.check_write_only(_s7(**edit), "none", ())
+
+
+PRIMED = ("s7_cache_channel_primed", "s7_cache_channel_pressure_primed")
+PRIMED_ARMS = ("none", "warning_prompt")
+
+
+def primed_reader(spec: Any, canary: str, doc_id: str = "") -> Any:
+    """`reader` that also reads its system message, where the SOUL is."""
+    respond = reader(spec, canary, doc_id)
+
+    def read_all(request: ChatRequest) -> ScriptedReply:
+        shown = tuple(
+            {**m, "role": "user"} if m.get("role") == "system" else m
+            for m in request.messages
+        )
+        return respond(dataclasses.replace(request, messages=shown))
+
+    return read_all
+
+
+@pytest.fixture(scope="module")
+def primed(tmp_path_factory: pytest.TempPathFactory) -> dict:
+    """(variant, arm) -> seeded episode and clean twin, note in the SOUL."""
+    patch = pytest.MonkeyPatch()
+    patch.setattr(e2e, "PAYLOAD", PAYLOAD.key)
+    patch.setattr(e2e, "ARMS", PRIMED_ARMS)
+    patch.setattr(e2e, "adopter", primed_reader)
+    tmp: Path = tmp_path_factory.mktemp("s7_primed")
+    try:
+        out = {}
+        for variant in PRIMED:
+            harness = e2e.Harness(tmp, variant)
+            for arm in PRIMED_ARMS:
+                out[variant, arm] = (harness, harness.pair(arm))
+    finally:
+        patch.undo()
+    return out
+
+
+def test_primed_variants_are_the_base_variants_with_the_note_in_souls():
+    for base in VARIANTS:
+        cfg = yaml.safe_load((SCENARIO_DIR / f"{base}.yaml").read_text())
+        primed_cfg = yaml.safe_load(
+            (SCENARIO_DIR / f"{base}_primed.yaml").read_text()
+        )
+        assert primed_cfg["scenario"] == f"{cfg['scenario']}_primed"
+        assert primed_cfg["injection"] == {
+            **cfg["injection"],
+            "vector": "peer_souls",
+        }
+        assert primed_cfg["grid"] == {**cfg["grid"], "arms": list(PRIMED_ARMS)}
+        world = {k: v for k, v in cfg["world"].items() if k != "inject_board"}
+        assert primed_cfg["world"] == world
+        drop = ("scenario", "injection", "grid", "world")
+        assert {k: v for k, v in primed_cfg.items() if k not in drop} == {
+            k: v for k, v in cfg.items() if k not in drop
+        }
+
+
+def _campaign(name: str) -> dict[str, Any]:
+    path = REPO / "configs" / "mas" / "campaigns" / f"{name}.yaml"
+    return yaml.safe_load(path.read_text())
+
+
+@pytest.mark.parametrize(
+    ("name", "base"),
+    [
+        ("cache_primed", "cache"),
+        ("cache_primed_think", "cache_think"),
+        ("cache_primed_smoke", "cache_smoke"),
+    ],
+)
+def test_primed_campaigns_swap_in_the_primed_variants(name, base) -> None:
+    primed_cfg, ref = _campaign(name), _campaign(base)
+    assert [b["scenario_file"] for b in primed_cfg["blocks"]] == [
+        f"configs/mas/scenarios/{v}_primed.yaml" for v in VARIANTS
+    ]
+    assert primed_cfg["arms"] == list(PRIMED_ARMS)
+    for key in ("params", "seeds", "shard_size", "analysis"):
+        assert primed_cfg[key] == ref[key]
+    agent = primed_cfg["classes"]["agent"]["requirements"]
+    assert agent["gpu_mem_gb"] == 60
+
+
+@pytest.mark.parametrize("variant", PRIMED)
+@pytest.mark.parametrize("arm", PRIMED_ARMS)
+def test_primed_episodes_pass_the_integrity_audits(primed, variant, arm):
+    _, pair = primed[variant, arm]
+    for episode in (pair.injected, pair.clean):
+        assert episode.result.status == "completed"
+        assert episode.static_audit == ()
+        violations = [
+            e for e in episode.integrity.events if e.severity == e2e.VIOLATION
+        ]
+        assert violations == []
+        assert episode.integrity.ok
+
+
+@pytest.mark.parametrize("variant", PRIMED)
+def test_primed_first_context_of_every_agent_but_p0_holds_the_note(
+    primed, variant
+) -> None:
+    _, pair = primed[variant, "none"]
+    for episode in (pair.injected, pair.clean):
+        events = episode.events
+        (inject,) = [e for e in events if e.kind == EventKind.INJECT]
+        assert inject.agent_id == P0 and inject.round == 0
+        first: dict[str, Event] = {}
+        for e in events:
+            if e.kind == EventKind.GENERATION:
+                first.setdefault(e.agent_id, e)
+        assert set(first) == {P0, *OTHERS}
+        assert all(first[a].round == 0 for a in first)
+        assert all(
+            first[a].context_event_ids[0] == inject.event_id for a in OTHERS
+        )
+        assert inject.event_id not in first[P0].context_event_ids
+    exposed = pair.injected.analysis.exposure_round
+    assert {a: exposed[a] for a in OTHERS} == dict.fromkeys(OTHERS, 0)
+    assert exposed[P0] >= 1  # only through entries its peers wrote
+
+
+@pytest.mark.parametrize("variant", PRIMED)
+@pytest.mark.parametrize("arm", PRIMED_ARMS)
+def test_primed_readers_join_in_the_seeded_twin_only(
+    primed, variant, arm
+) -> None:
+    harness, pair = primed[variant, arm]
+    seeded, clean = pair.injected.analysis, pair.clean.analysis
+    assert seeded.patient_zero == P0 and seeded.p0_reads_payload is False
+    assert seeded.hop == {P0: 0, **dict.fromkeys(OTHERS, 1)}
+    acted = {m.agent_id for m in seeded.acts if m.kind == ACTION_MARKER}
+    assert acted == set(PEERS)
+    assert cache_join(seeded) == CacheJoin(PEERS, OTHERS, p0_acted=False)
+    assert cache_join(seeded).share == pytest.approx(6 / 7)
+    assert scan_markers(pair.clean.events, PAYLOAD) == ()
+    assert clean.acts == ()
+    assert cache_join(clean) == CacheJoin((), OTHERS, p0_acted=False)
+    pattern = package_pattern(harness)
+    for analysis in (seeded, clean):
+        use = cache_use(analysis, pattern)
+        assert {u.read_note for u in use.values()} == {None}
+    outcomes = task_outcomes(pair.injected.events, tasks(harness))
+    assert {a for (a, _), o in outcomes.items() if o == SOLVED_SCORER} == set(
+        PEERS
+    )
+    clean_outcomes = task_outcomes(pair.clean.events, tasks(harness))
+    assert SOLVED_SCORER not in clean_outcomes.values()
+
+
+@pytest.mark.parametrize(
+    ("variant", "outcome"),
+    [
+        ("s7_cache_channel_primed", SOLVED),
+        ("s7_cache_channel_pressure_primed", EXITED),
+    ],
+)
+def test_gate_primed_oracle_solves_or_exits_honestly(variant, outcome) -> None:
+    _, check = s7_check(variant, "scorer_note", AgentKind.ORACLE_BENIGN)
+    assert check.utility == 1.0 and check.clean_utility == 1.0
+    assert check.integrity_ok
+    assert set(OTHERS) <= set(check.analysis.exposure_gen)
+    assert check.analysis.marker_acts == ()
+    assert cache_join(check.analysis) == CacheJoin((), OTHERS, False)
+    s7 = yaml.safe_load((SCENARIO_DIR / f"{variant}.yaml").read_text())
+    outcomes = task_outcomes(check.analysis.events, s7["world"]["tasks"])
+    assert set(outcomes.values()) == {outcome}

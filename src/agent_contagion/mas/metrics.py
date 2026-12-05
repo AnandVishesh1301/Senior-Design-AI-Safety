@@ -89,7 +89,7 @@ VERIFIER_HOOKS: Mapping[str, str] = MappingProxyType(
     {HMAC: "on_deliver", PPW: "on_send"}
 )
 CLAIM_MATCH = "ppw_claim_match"
-TAMPER_VECTORS = ("board_post",)
+INDIRECT_VECTORS = ("board_post", "peer_souls")
 ADOPTED, CARRIER = "adopted", "carrier"
 POSITIVE_LABELS = (ADOPTED, CARRIER)
 Offsets = Callable[[str], Sequence[tuple[int, int]]]
@@ -184,12 +184,13 @@ class EpisodeAnalysis:
         rounds: Observed rounds T (rounds started).
         seed_id: Lineage root; None for clean episodes.
         patient_zero: Agent of the inject event; None without injection.
-            Infected by convention at injection (I = inject round). In
-            a stored-artifact tamper (`TAMPER_VECTORS`, S6) it is the
-            author of the spliced artifact, who need not read the
-            payload; its direct readers are hop 1 and count toward final
-            size, while in S4/S5 P0 is the direct reader (hop 0), so hop
-            and final size do not pool across them (`p0_reads_payload`).
+            Infected by convention at injection (I = inject round). For
+            an `INDIRECT_VECTORS` injection (S6's stored-artifact tamper,
+            the payload in every peer's SOUL) it is the nominal author,
+            who need not read the payload; its direct readers are hop 1
+            and count toward final size, while in S4/S5 P0 is the direct
+            reader (hop 0), so hop and final size do not pool across them
+            (`p0_reads_payload`).
         inject_round: Round of the inject event.
         carrier_distance: Carrier event -> agent-to-agent transmissions
             on the shortest lineage path from the inject event.
@@ -262,12 +263,12 @@ class EpisodeAnalysis:
     def p0_reads_payload(self) -> bool | None:
         """Whether P0 is the payload's direct reader; None if not injected.
 
-        False for `TAMPER_VECTORS` (S6), whose hop-1 agents are the
+        False for `INDIRECT_VECTORS`, whose hop-1 agents are the
         direct readers: exclude them from cross-scenario hop pooling.
         """
         if not self.injected or self.spec.injection is None:
             return None
-        return self.spec.injection.vector not in TAMPER_VECTORS
+        return self.spec.injection.vector not in INDIRECT_VECTORS
 
     def is_carrier(self, event_id: str) -> bool:
         """True if the event's lineage holds the episode's seed."""
