@@ -13,6 +13,7 @@ import pipelines.mas_episodes as mas_episodes
 from agent_contagion.config import CellConfig, ConfigError, Paths
 from agent_contagion.mas.cell import (
     PPW_PROCESSOR,
+    ServeParams,
     check_monitor,
     check_params,
     gpu_plan,
@@ -272,7 +273,7 @@ def test_server_args_are_profile_driven() -> None:
         "logits_processors": ["pkg.mod:Proc"],
         "extra_args": ["--max-num-batched-tokens", 8192],
     }
-    args = server_args(serve, "native_tools")
+    args = server_args(ServeParams.from_mapping(serve), "native_tools")
     assert args[:6] == [
         "--generation-config",
         "vllm",
@@ -286,12 +287,14 @@ def test_server_args_are_profile_driven() -> None:
     i = args.index("--logits-processors")
     assert args[i + 1 : i + 3] == [PPW_PROCESSOR, "pkg.mod:Proc"]
     assert args[-2:] == ["--max-num-batched-tokens", "8192"]
-    tags = server_args(serve, "text_tags")
+    tags = server_args(ServeParams.from_mapping(serve), "text_tags")
     assert "--tool-call-parser" not in tags
+    auto = ServeParams.from_mapping({**serve, "generation_config": "auto"})
     with pytest.raises(ConfigError, match="generation_config must be 'vllm'"):
-        server_args({**serve, "generation_config": "auto"}, "x")
+        server_args(auto, "x")
+    no_parser = ServeParams.from_mapping({**serve, "tool_call_parser": None})
     with pytest.raises(ConfigError, match="tool_call_parser"):
-        server_args({**serve, "tool_call_parser": None}, "native_tools")
+        server_args(no_parser, "native_tools")
 
 
 def test_world_resources_resolves_templates_and_posts() -> None:

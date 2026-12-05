@@ -16,6 +16,7 @@ from agent_contagion.mas.campaign_io import (
     load_campaign,
 )
 from agent_contagion.mas.cell import (
+    ServeParams,
     check_monitor,
     check_params,
     make_codec,
@@ -192,7 +193,7 @@ def test_llama_stage_configs_load(pair) -> None:
             inputs.plans, inputs.runtime_texts, p["serve"]["tool_call_parser"]
         )
         assert codec.tool_format.max_calls == 1
-        argv = server_args(p["serve"], codec.name)
+        argv = server_args(ServeParams.from_mapping(p["serve"]), codec.name)
         assert argv[argv.index("--tool-call-parser") + 1] == "llama3_json"
         one = {**sel, "seeds": sel["seeds"][:1]}
         mas_episodes.prevention_audit(

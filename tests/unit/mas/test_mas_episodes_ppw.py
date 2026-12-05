@@ -11,7 +11,12 @@ import pytest
 
 import pipelines.mas_episodes as mas_episodes
 from agent_contagion.config import ConfigError
-from agent_contagion.mas.cell import PPW_PROCESSOR, ppw_config, server_args
+from agent_contagion.mas.cell import (
+    PPW_PROCESSOR,
+    ServeParams,
+    ppw_config,
+    server_args,
+)
 from agent_contagion.mas.eventlog_io import episode_paths, read_events
 from agent_contagion.mas.events import EventKind
 from agent_contagion.mas.ppw_identity import XARG_KEYS
@@ -37,19 +42,22 @@ SERVE = {
 
 
 def test_server_args_always_load_the_ppw_processor() -> None:
-    args = server_args(SERVE, "native_tools")
+    args = server_args(ServeParams.from_mapping(SERVE), "native_tools")
     i = args.index("--logits-processors")
     assert args[i + 1] == PPW_PROCESSOR
     assert args[args.index("--max-logprobs") + 1] == "64"
     assert args[args.index("--generation-config") + 1] == "vllm"
-    again = server_args({**SERVE, "logits_processors": [PPW_PROCESSOR]}, "x")
+    listed = {**SERVE, "logits_processors": [PPW_PROCESSOR]}
+    again = server_args(ServeParams.from_mapping(listed), "x")
     assert again.count(PPW_PROCESSOR) == 1
+    low = ServeParams.from_mapping({**SERVE, "max_logprobs": 20})
     with pytest.raises(ConfigError, match="max_logprobs"):
-        server_args({**SERVE, "max_logprobs": 20}, "native_tools")
+        server_args(low, "native_tools")
+    extra = ServeParams.from_mapping(
+        {**SERVE, "extra_args": ["--logits-processors", "a:B"]}
+    )
     with pytest.raises(ConfigError, match="extra_args"):
-        server_args(
-            {**SERVE, "extra_args": ["--logits-processors", "a:B"]}, "x"
-        )
+        server_args(extra, "x")
 
 
 def test_server_env_sets_keyring_and_code_root_without_os_environ(
