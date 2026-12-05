@@ -1,0 +1,22 @@
+{
+  "analysis_file": "configs/mas/campaigns/analysis.yaml",
+  "analysis_sha256": "ee83f009511f630dd5fb6177b535ef1f29b97a86d6cdede7aaf798b4f8768fad",
+  "killtest_alive": 1,
+  "killtest_threats": 1,
+  "missing": [],
+  "n_cells": 7,
+  "n_episodes": 140,
+  "probe_gate_off_target": [],
+  "run_sets": [
+    "20261007_mas-defense-llama-s1"
+  ],
+  "status": {
+    "completed": 138,
+    "integrity_error": 2
+  },
+  "verdicts": {
+    "no_effect": 1,
+    "not_shown": 1,
+    "not_tested": 41
+  }
+}

@@ -1,0 +1,48 @@
+# Result files
+
+Aggregate outputs of the runs reported in `docs/RESULTS.md`, copied
+byte for byte from the run tree they were written to. The run outputs
+were produced on 2026-10-07 by pre-release code (commit `611508c` and
+its ancestors; each cell ran at the `code_sha` recorded in its
+`cell.yaml`). The files under `analysis/` were computed from those
+outputs on 2026-12-04. No file was edited after it was written.
+
+## Layout
+
+`results/<run_set_id>/<stage>/<cell>/...` is the file
+`runs/<run_set_id>/<stage>/<cell>/...` of the original run tree, and
+`results/analysis/<name>/<UTC timestamp>/...` is
+`analysis/<name>/<UTC timestamp>/...` of the same tree.
+
+| Path | Content |
+|---|---|
+| `20261007_ppw-repl/aggregate/all/` | PPW replication: `metrics.json` (counts per table, claims, null criteria), `results/verdict.json` (verdict, thresholds, failing targets, null tests), `results/target_table.csv` (one row per target) |
+| `20261007_ppw-scale/bench-*/<model>/metrics.json` | PPW scaling: serving throughput with and without the watermark, per batch size |
+| `20261007_mas-baseline{,-llama}/analysis/all/` | Sandbox baselines: `metrics.json`, `results/arms.csv` (one row per scenario, arm and injected / clean twin), `results/contrasts.csv` (paired contrasts), `results/hypotheses.csv` |
+| `20261007_mas-defense{,-llama,-llama-s1}/analysis/all/` | Sandbox defenses, same files |
+| `analysis/public_release/20261204T232530Z/` | `numbers.json`: values transcribed from the aggregate tables (`stored`) next to values recomputed from per-trial records, per-episode tables and event logs (`recomputed`); `recompute.py` wrote it and imports no project code |
+| `analysis/read_messages_impact/20261204T224554Z/numbers.json` | Effect of the `read_messages` defect on the stored sandbox tables |
+
+In `arms.csv`, interval cells are JSON objects with `value`, `lo` and
+`hi`. Ratios are stored as ratios.
+
+## Not included
+
+- `20261007_ppw-scale/aggregate/all/metrics.json`: 89 MB, and it embeds
+  absolute paths of the machines it ran on. Its verdict block is
+  transcribed under `ppw_scale.stored` in the `public_release` numbers
+  file.
+- Cell manifests, run-set cards and run-set specs: they record machine
+  names and absolute paths.
+- Per-trial records, generations, per-episode tables and event logs:
+  too large for the repository. `recompute.py` and the
+  `read_messages_impact` numbers were computed from them.
+- Tables of the analysis cells that `docs/RESULTS.md` does not use, the
+  Parquet twins of the CSV files and the generated `report.md` files.
+
+## Notes
+
+- `hypotheses.csv` lists every pre-registered hypothesis row. Rows whose
+  arm is not part of this repository are `not_tested` in these run-sets.
+- The runs predate the fix of the `read_messages` tool; see "Known
+  defect in the recorded runs" in `docs/RESULTS.md`.
