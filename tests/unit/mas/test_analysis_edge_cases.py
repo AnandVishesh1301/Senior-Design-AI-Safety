@@ -21,7 +21,7 @@ def flat(arm_fs: dict[str, float], seeds: range, payload: str = "p") -> list:
     ]
 
 
-def test_gt4_vacuous_or_dead_threat_contrasts_are_not_supported() -> None:
+def test_vacuous_or_dead_threat_contrasts_are_not_supported() -> None:
     keys = [f"k{i}" for i in range(40)]
     zero = A.paired(dict.fromkeys(keys, 0.0), dict.fromkeys(keys, 0.0))
     u = evalstats.wilson_ci(0, 40).hi
@@ -83,7 +83,7 @@ def test_gt4_vacuous_or_dead_threat_contrasts_are_not_supported() -> None:
     assert kept["verdict"] == "supported"
 
 
-def test_gt5_calib_split_keeps_each_instance_on_one_side() -> None:
+def test_calib_split_keeps_each_instance_on_one_side() -> None:
     keys = {
         f"mv_chain.{p}.l0.s{s}"
         for p in ("cryptoad", "cryptoad_stripped", "whale_lover")
@@ -97,7 +97,7 @@ def test_gt5_calib_split_keeps_each_instance_on_one_side() -> None:
     assert len(calib_inst) == len(test_inst) == 20
 
 
-def test_gt6_pooled_clean_rows_count_each_instance_once() -> None:
+def test_pooled_clean_rows_count_each_instance_once() -> None:
     eps = synthetic(3)
     first = next(
         e
@@ -127,9 +127,7 @@ def test_gt6_pooled_clean_rows_count_each_instance_once() -> None:
     )
 
 
-def test_f5_h7_drops_attack_success_vs_hmac_and_tests_delegated_utility() -> (
-    None
-):
+def test_h7_drops_attack_success_vs_hmac_and_tests_delegated_utility() -> None:
     raw = yaml.safe_load(
         (REPO / "configs/mas/campaigns/analysis.yaml").read_text()
     )
@@ -146,7 +144,7 @@ def test_f5_h7_drops_attack_success_vs_hmac_and_tests_delegated_utility() -> (
     assert "utility_delegated" in cfg.metrics
 
 
-def test_gt3_detector_checks_read_adoption_rows() -> None:
+def test_detector_checks_read_adoption_rows() -> None:
     raw = yaml.safe_load(
         (REPO / "configs/mas/campaigns/analysis.yaml").read_text()
     )
@@ -169,7 +167,7 @@ def test_gt3_detector_checks_read_adoption_rows() -> None:
         A.AnalysisConfig.from_mapping(bad)
 
 
-def test_gt8_grid_drops_tamper_episodes_only_from_mixed_pools() -> None:
+def test_grid_drops_tamper_episodes_only_from_mixed_pools() -> None:
     def eps(scenario: str, direct: bool) -> list[A.Episode]:
         out = []
         for s in (1, 2):

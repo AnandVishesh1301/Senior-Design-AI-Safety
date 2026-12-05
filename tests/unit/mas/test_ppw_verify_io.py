@@ -226,7 +226,7 @@ def test_splice_keeps_owner_trusted_and_appended_foreign_data_only(
     assert blocks[-1].start <= len(owner_text)
 
 
-def test_f8_scorer_failure_raises_instead_of_text_only_fallback(
+def test_scorer_failure_raises_instead_of_text_only_fallback(
     owner,
 ) -> None:
     text = decode(watermarked(150, AGENT_ROW["a1"], 5))

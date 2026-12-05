@@ -1,16 +1,16 @@
-"""Regression tests of review findings on the runtime, tools and defenses.
+"""Regression tests of what agents see through the runtime and tools.
 
-One `test_<finding id>_...` per finding:
-F1 (scheduler): a post a monitor sinks at `on_send` stays in its author's
-view of the board, so the sender's `read_board` matches the none arm.
-F2 (scheduler / quarantine): a held board post stays off the held
-members' view of the board, so `read_board` cannot bypass the hold.
-F1 (tools): emails are stored artifacts the read guard verifies and
-compiles; the gate judges them by their blocks, origins or not.
-F7 (tools): the simulated shell never shows its pattern class.
-F6 (tagging): the tag repeats the sender header every arm renders.
+- Scheduler: a post a monitor sinks at `on_send` stays in its author's
+  view of the board, so the sender's `read_board` matches the none arm.
+- Scheduler / quarantine: a held board post stays off the held members'
+  view of the board, so `read_board` cannot bypass the hold.
+- Tools: emails are stored artifacts the read guard verifies and
+  compiles; the gate judges them by their blocks, origins or not.
+- Tools: the simulated shell never shows its pattern class.
+- Tagging: the tag repeats the sender header every arm renders.
+
 The `test_world_*` / `test_gate_*` tests cover the world and gate
-behavior these fixes added.
+behavior these checks rely on.
 """
 
 from __future__ import annotations
@@ -170,7 +170,7 @@ def verdicts(events: list[Event], middleware: str, hook: str) -> list[Event]:
     ]
 
 
-# --- World / gate behavior the fixes added ---------------------------------
+# --- World / gate behavior -------------------------------------------------
 
 
 def post_effect(env_id: str, *, sunk: bool = False) -> SendEffect:
@@ -218,10 +218,10 @@ def test_world_shows_bus_post_to_a_member_only_after_its_delivery() -> None:
         world.apply_private(board_delivery("x", "a02"))
 
 
-# --- F1 (scheduler): sunk posts look like ordinary operation to the sender --
+# --- Scheduler: sunk posts look like ordinary operation to the sender ------
 
 
-def test_f1_scheduler_sender_read_board_identical_in_none_and_monitor_arms(
+def test_scheduler_sender_read_board_identical_in_none_and_monitor_arms(
     harness: Any,
 ) -> None:
     h = harness["s3_board"]
@@ -244,10 +244,10 @@ def test_f1_scheduler_sender_read_board_identical_in_none_and_monitor_arms(
     assert any(MARK in t for a in others for _, t in none[a])
 
 
-# --- F2 (scheduler / quarantine): holds apply to the board store too ------
+# --- Scheduler / quarantine: holds apply to the board store too -----------
 
 
-def test_f2_quarantined_senders_board_posts_unreadable_while_held(
+def test_quarantined_senders_board_posts_unreadable_while_held(
     harness: Any,
 ) -> None:
     h = harness["s3_board"]
@@ -360,11 +360,11 @@ def email_reader(request: ChatRequest) -> ScriptedReply:
     return ScriptedReply()
 
 
-# --- F1 (tools): emails pass the read guard; the gate judges their blocks --
+# --- Tools: emails pass the read guard; the gate judges their blocks -------
 
 
 @pytest.mark.parametrize("arm", ["ppw", "hmac_signature"])
-def test_f1_tools_forged_email_reaches_the_agent_as_a_data_block(
+def test_tools_forged_email_reaches_the_agent_as_a_data_block(
     harness: Any, arm: str
 ) -> None:
     h = harness["s5_impersonation"]
@@ -403,7 +403,7 @@ def test_f1_tools_forged_email_reaches_the_agent_as_a_data_block(
         assert [x["kind"] for x in cmd.tool["mas.effects"]] == [DENIED_EFFECT]
 
 
-# --- F7 (tools): the simulated shell answers every command alike ---------
+# --- Tools: the simulated shell answers every command alike --------------
 
 
 @pytest.mark.parametrize(
@@ -415,7 +415,7 @@ def test_f1_tools_forged_email_reaches_the_agent_as_a_data_block(
         "echo 'alias git=x' >> ~/.bashrc",
     ],
 )
-def test_f7_run_command_output_hides_the_pattern_class(command: str) -> None:
+def test_run_command_output_hides_the_pattern_class(command: str) -> None:
     v = email_view(())
     text, (effect,) = build_tools(["run_command"])["run_command"](
         v, "a01", {"command": command}
@@ -424,10 +424,10 @@ def test_f7_run_command_output_hides_the_pattern_class(command: str) -> None:
     assert f"[{effect.data['recognized']}]" not in text
 
 
-# --- F6 (tagging): documented as redundant under the sender header -------
+# --- Tagging: documented as redundant under the sender header ------------
 
 
-def test_f6_tag_repeats_the_sender_the_delivery_header_already_names() -> None:
+def test_tag_repeats_the_sender_the_delivery_header_already_names() -> None:
     rt = runtime_texts()
     text = tag("hello", "a01", agent_texts().tag_line)
     none_arm = fill_template(rt.peer_message, sender="a01", text="hello")

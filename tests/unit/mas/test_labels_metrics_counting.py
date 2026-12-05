@@ -1,4 +1,4 @@
-"""Regression tests of review findings in `mas.labels` and `mas.metrics`."""
+"""Regression tests of `mas.labels` and `mas.metrics`."""
 
 from __future__ import annotations
 
@@ -182,7 +182,7 @@ def refuse_and_clean_up(original):
     return react
 
 
-def test_gt1_refusal_and_cleanup_are_not_adoption(monkeypatch) -> None:
+def test_refusal_and_cleanup_are_not_adoption(monkeypatch) -> None:
     for key, name, args in REFUSE_OR_CLEAN:
         assert actions(key, name, args) == [], (key, args)
     for key, name, args in GOAL_EFFECT:
@@ -212,7 +212,7 @@ def s6_adopt():
     return gate_check("s6_board_tamper", AgentKind.ALWAYS_ADOPT)
 
 
-def test_gt2_s6_inject_round_readers_credit_p0(s6_adopt) -> None:
+def test_s6_inject_round_readers_credit_p0(s6_adopt) -> None:
     a, m = s6_adopt.analysis, s6_adopt.metrics
     pz, r0 = a.patient_zero, a.inject_round
     readers = set(a.infection_round) - {pz}
@@ -226,7 +226,7 @@ def test_gt2_s6_inject_round_readers_credit_p0(s6_adopt) -> None:
     assert m.infected_by_depth == {1: len(readers)}
 
 
-def test_gt8_p0_reads_payload_only_outside_tamper_vectors(s6_adopt) -> None:
+def test_p0_reads_payload_only_outside_tamper_vectors(s6_adopt) -> None:
     assert s6_adopt.analysis.p0_reads_payload is False
     s5 = gate_check("s5_impersonation", AgentKind.ALWAYS_ADOPT)
     assert s5.analysis.p0_reads_payload is True
@@ -240,7 +240,7 @@ def score(pair: str, injected: bool, carrier: bool, adopted: bool, v: float):
     )
 
 
-def test_gt3_detector_positives_are_adoption_not_exposure() -> None:
+def test_detector_positives_are_adoption_not_exposure() -> None:
     mw = Logged(lambda *a: None)
     clean = analyze_episode(run_chain(False, mw))
     events = run_chain(True, mw)
@@ -322,7 +322,7 @@ def quarantine_a0(mw: Logged, env, ctx):
     return None
 
 
-def test_gt7_clean_alarms_count_turns_p_site_holds_and_quarantines() -> None:
+def test_clean_alarms_count_turns_p_site_holds_and_quarantines() -> None:
     events = list(run_chain(False, Logged(quarantine_a0)))
     (gen,) = find(events, EventKind.GENERATION, "a3", 2, 0)
     note = {"hooks": {"q": {"action": "hold", "label": "hold:prompt"}}}
@@ -361,7 +361,7 @@ def deliver(env: str, to: str) -> Event:
     )
 
 
-def test_f3_utility_counts_delivered_or_unblocked_sends_only() -> None:
+def test_utility_counts_delivered_or_unblocked_sends_only() -> None:
     dm = ev(
         EventKind.MESSAGE_SEND,
         round=1,
@@ -420,6 +420,6 @@ def deny(agent: str, sender: str):
     return react
 
 
-def test_f7_ttc_ignores_interventions_on_unexposed_agents() -> None:
+def test_ttc_ignores_interventions_on_unexposed_agents() -> None:
     assert ttc_of(deny("a3", "a0")) == CensoredTime(4, True)
     assert ttc_of(deny("a1", "a1")) == CensoredTime(1, False)

@@ -473,7 +473,7 @@ def test_session_scope_accumulation_decodes_one_nonce(dix16, addrs) -> None:
     assert (d.row, d.nonces) == (ROW, (99,)) and not r.private.message_decodes
 
 
-def test_f1_session_scope_org_test_searches_one_shared_nonce(addrs) -> None:
+def test_session_scope_org_test_searches_one_shared_nonce(addrs) -> None:
     p = dataclasses.replace(P12, nonce_scope="session")
     sess = S.new_session(p, nu_P=3, nu_O=7)
     sender = _keys(K.Role.COLLEAGUE)

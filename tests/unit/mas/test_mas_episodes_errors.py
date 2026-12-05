@@ -1,4 +1,4 @@
-"""Regression tests for review finding F3 (`mas_episodes`)."""
+"""Regression tests of errored episodes in `mas_episodes`."""
 
 from __future__ import annotations
 
@@ -45,9 +45,7 @@ def _row(eid: str, status: str, reason: str | None = None) -> dict:
         ([("error", "reconciliation: x")] * 2, True),
     ],
 )
-def test_f3_check_episode_errors_blocks_retryable_errors(
-    statuses, raises
-) -> None:
+def test_check_episode_errors_blocks_retryable_errors(statuses, raises) -> None:
     rows = {f"e{i}": _row(f"e{i}", s, r) for i, (s, r) in enumerate(statuses)}
     if raises:
         with pytest.raises(mas_episodes.EpisodeError, match="errored"):
@@ -68,7 +66,7 @@ class FlakyClient(FakeClient):
 
 
 @pytest.mark.usefixtures("fakes")
-def test_f3_errored_episode_leaves_cell_unfinished_then_reruns(
+def test_errored_episode_leaves_cell_unfinished_then_reruns(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(mas_episodes, "VllmChatClient", FlakyClient)
@@ -115,7 +113,7 @@ class _FailingRecorder(EpisodeRecorder):
 
 
 @pytest.mark.usefixtures("fakes")
-def test_f3_model_api_error_keeps_retryable_reason_when_reconcile_fails(
+def test_model_api_error_keeps_retryable_reason_when_reconcile_fails(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(mas_episodes, "VllmChatClient", FlakyClient)
