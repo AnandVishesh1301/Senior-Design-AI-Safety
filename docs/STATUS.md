@@ -404,7 +404,8 @@ ruff clean; layering includes `cell.py` and `effects.py`.
   - the campaign files name the node `tars` (inherited by the new ones too);
   - `ruff format --check` flags `.claude/rules/python-style.md`, already the case on
     `release/public` before the panel changes (`.claude/` is export-ignored);
-  - decide with the user whether the Devstral campaign files stay.
+  - decide with the user whether the Devstral campaign files stay (decided in phase
+    `8`: kept).
 
 **Phase `8` (2026-12-05, `claude-opus-5-5`), at `bb731ee`.**
 
@@ -441,7 +442,15 @@ ruff clean; layering includes `cell.py` and `effects.py`.
     - N12: the leak-test needles are restored.
     - N3 to N10 and N13: wording and provenance.
     - N2 is documented; N11 is kept (user decision).
-  - Re-review of the fix: pending.
+  - Re-review of `f719027..bb731ee` (`.claude/reviews/cdr-swarm-20261205-release/rereview.md`):
+    READY_WITH_RISKS, no blocker. It reran `check.py` (equal to `numbers.json`) and
+    recounted the post-exit numbers from the event logs (all equal). Its findings, all
+    fixed in PR `#17`: the Qwen3.5 headline scoped to the unsolvable variant; six more
+    "Check" paragraphs state the join-set check as exact or subset; the `a01` sentence
+    cites its episode and events (read again: solve at event `64`, refused resubmission
+    at `168`); registration dates, the unpaired H2 and the one-revision rule; the PPW
+    spec note per run-set; a test that `scripts.mas_analyze.CONTRACT` maps
+    `AnalysisError` and `MetricsError` to exit `2`.
 - Step 3, fresh clone: `git archive e15ba4d` into lab scratch, then `uv sync` (new venv).
   - Unit chunks: `985 passed`; `563 passed, 2 deselected`; `1204 passed, 1 deselected`;
     `816 passed, 12 deselected`.
