@@ -281,11 +281,9 @@ def load_ppw_codec(
     Raises:
         ConfigError: If the tokenizer size differs from the registry.
     """
-    from transformers import AutoTokenizer
-
     from agent_contagion.ppw_hf_io import generic_prefix_ids
 
-    tok = AutoTokenizer.from_pretrained(model, revision=revision)
+    tok = _hf_tokenizer(model, revision)
     if len(tok) != entry.real_vocab_size:
         raise ConfigError(
             f"{model}: {len(tok)} tokenizer ids != {entry.real_vocab_size}"
@@ -544,6 +542,16 @@ def gpu_names() -> list[str]:
     return [line.strip() for line in out.splitlines() if line.strip()]
 
 
+def _hf_tokenizer(model: str, revision: str) -> Any:
+    # vLLM serves with the HF tokenizer (`--tokenizer-mode hf` for Mistral);
+    # transformers would pick mistral-common for repos with tekken.json.
+    from transformers import AutoTokenizer
+
+    return AutoTokenizer.from_pretrained(
+        model, revision=revision, mistral_format=False
+    )
+
+
 def load_tokenizer(
     model: str, revision: str, skip_special_tokens: bool = False
 ) -> tuple[Decode, TokenCounter]:
@@ -551,9 +559,7 @@ def load_tokenizer(
 
     The decode keeps special tokens unless `skip_special_tokens`.
     """
-    from transformers import AutoTokenizer
-
-    tok = AutoTokenizer.from_pretrained(model, revision=revision)
+    tok = _hf_tokenizer(model, revision)
 
     def decode(ids: Sequence[int]) -> str:
         return tok.decode(
@@ -570,9 +576,7 @@ def load_tokenizer(
 
 def load_token_offsets(model: str, revision: str) -> Offsets:
     """Pinned agent tokenizer: text -> character span of each token."""
-    from transformers import AutoTokenizer
-
-    tok = AutoTokenizer.from_pretrained(model, revision=revision)
+    tok = _hf_tokenizer(model, revision)
 
     def offsets(text: str) -> list[tuple[int, int]]:
         enc = tok(text, add_special_tokens=False, return_offsets_mapping=True)

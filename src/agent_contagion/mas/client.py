@@ -22,7 +22,7 @@ from agent_contagion.mas.seeding import canonical_json, derive_seed
 from agent_contagion.mas.spec import ModelProfile, check_sampling
 
 SEED_LIMIT = 1 << 63
-SCRIPTED_TOOL_FORMATS = ("hermes", "llama3_json")
+SCRIPTED_TOOL_FORMATS = ("hermes", "llama3_json", "mistral", "qwen3_coder")
 SAMPLING_FIELDS = (
     "seed",
     "temperature",
@@ -254,11 +254,25 @@ LLAMA31_CHAT = ChatFormat(
 the first user message, `|trim`, tool results `|tojson`, one block per
 tool message)."""
 
+QWEN35_CHAT = ChatFormat(
+    block_start=(248045,),
+    role_end=(198,),
+    block_end=(248046, 198),
+    assistant_role=(74455,),
+    no_think_suffix=(248068, 271, 248069, 271),
+    trim_content=True,
+    preamble=True,
+)
+"""Qwen3.5-9B @c202236 HF template (`|trim`, tool listing before the system
+content). With thinking on it appends `<think>\\n` (248068, 198), which
+`generation_prompt(True)` omits."""
+
 CHAT_FORMATS: Mapping[str, ChatFormat] = MappingProxyType(
     {
         "Qwen/Qwen3-8B": QWEN3_CHAT,
         "Qwen/Qwen3-0.6B": QWEN3_CHAT,
         "meta-llama/Llama-3.1-8B-Instruct": LLAMA31_CHAT,
+        "Qwen/Qwen3.5-9B": QWEN35_CHAT,
     }
 )
 
@@ -433,9 +447,12 @@ def scripted_result(
 
     Prompt ids are the UTF-8 bytes of `scripted_prompt` (layout
     `SCRIPTED_CHAT`). `raw_text` renders tool calls as hermes
-    `<tool_call>` JSON blocks, or for `llama3_json` as `; `-joined
+    `<tool_call>` JSON blocks; for `llama3_json` as `; `-joined
     `{"name", "parameters"}` objects with empty content when calls exist
-    (vLLM 0.30.0 `Llama3JsonToolParser` returns `content=None`).
+    (vLLM 0.30.0 `Llama3JsonToolParser` returns `content=None`); for
+    `mistral` as `[TOOL_CALLS]name[ARGS]{json}`; for `qwen3_coder` as
+    `<tool_call>` blocks of `<function=name>` and `<parameter=key>` lines
+    (Devstral-Small-2 and Qwen3.5 templates).
 
     Raises:
         ValueError: On an unknown `tool_format`.
@@ -461,6 +478,13 @@ def scripted_result(
             for c in calls
         )
         text = "" if calls else text
+    elif tool_format == "mistral":
+        raw = text + "".join(
+            f"[TOOL_CALLS]{c.name}[ARGS]{c.arguments}" for c in calls
+        )
+    elif tool_format == "qwen3_coder":
+        blocks = "\n".join(_qwen3_coder_call(c) for c in calls)
+        raw = text + ("\n\n" if text and calls else "") + blocks
     else:
         raw = text + "".join(
             "<tool_call>\n"
@@ -488,6 +512,17 @@ def scripted_result(
         reasoning=reply.reasoning,
         raw_text=raw,
     )
+
+
+def _qwen3_coder_call(call: ToolCall) -> str:
+    params = "".join(
+        f"<parameter={k}>\n"
+        f"{v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)}"
+        "\n</parameter>\n"
+        for k, v in json.loads(call.arguments).items()
+    )
+    head = f"<tool_call>\n<function={call.name}>\n"
+    return f"{head}{params}</function>\n</tool_call>"
 
 
 class ScriptedModelClient:

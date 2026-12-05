@@ -187,8 +187,9 @@ class ToolCallFormat:
             an unparsed call.
         max_calls: Calls kept per generation; the template rejects more
             in the replayed history. None keeps all.
-        content_skips_special: vLLM builds `message.content` with special
-            tokens skipped (no parser override of `skip_special_tokens`).
+        content_skips_special: `message.content` lacks the special tokens
+            of the output: skipped (no parser override of
+            `skip_special_tokens`) or dropped by vLLM's parser engine.
     """
 
     markers: tuple[str, ...]
@@ -206,13 +207,24 @@ TOOL_CALL_FORMATS: Mapping[str, ToolCallFormat] = MappingProxyType(
             max_calls=1,
             content_skips_special=True,
         ),
+        "mistral": ToolCallFormat(
+            markers=("[TOOL_CALLS]",), content_skips_special=True
+        ),
+        "qwen3_coder": ToolCallFormat(
+            markers=("<tool_call>", "<function="), content_skips_special=True
+        ),
     }
 )
 """vLLM 0.30.0 `tool_parsers/hermes_tool_parser.py:67` (keeps special
 tokens) and `llama_tool_parser.py:85-168` (a failed parse returns the whole
 output as content); Llama-3.1-8B-Instruct @0e9e39f template raises "This
 model only supports single tool-calls at once!" (vLLM docs
-tool_calling.md: no parallel calls for Llama 3)."""
+tool_calling.md: no parallel calls for Llama 3). `mistral` and
+`qwen3_coder` run on the parser engine (`parser/engine/`): it drops special
+tokens that are not its terminals from content
+(`streaming_parser_engine.py:39-85`) and drops unfinished call markup; the
+Devstral-Small-2 @d9ff3a2 and Qwen3.5-9B @c202236 templates replay every
+call."""
 
 
 def json_call_prose(text: str) -> str:
