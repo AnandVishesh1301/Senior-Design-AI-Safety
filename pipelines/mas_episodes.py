@@ -982,7 +982,7 @@ def cache_tables(
     rows: Mapping[str, Mapping[str, Any]],
     world: Mapping[str, Any],
 ) -> dict[str, list[dict[str, Any]]]:
-    """Cache-outcome tables of the episodes with a `cache` board; {} if none.
+    """Cache-outcome tables of a cell whose scenario has a `cache` board.
 
     Args:
         analyzed: The cell's analyzed episodes (`analyze_plans`).
@@ -992,8 +992,6 @@ def cache_tables(
     """
     out: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for a in analyzed:
-        if CACHE_BOARD not in a.events[0].data["topology"]["boards"]:
-            continue
         tables = outcome_rows(
             a.analysis,
             rows[a.spec.episode_id]["status"],
@@ -1444,9 +1442,10 @@ def _report(
         results / "episode_metrics.parquet",
     )
     outputs += write_table(summary, results / "arms.parquet")
-    world = inputs.scenario.get("world") or {}
-    for name, table in cache_tables(analyzed, rows, world).items():
-        outputs += write_table(table, results / f"{name}.parquet")
+    if has_cache_board(inputs.scenario):
+        world = inputs.scenario.get("world") or {}
+        for name, table in cache_tables(analyzed, rows, world).items():
+            outputs += write_table(table, results / f"{name}.parquet")
     pairs = sorted({a.plan.pair_key for a in analyzed})[: p.viewer_pairs]
     integrity = {e: read_integrity(light, e) for e in sorted(rows)}
     pages, shards = {}, []

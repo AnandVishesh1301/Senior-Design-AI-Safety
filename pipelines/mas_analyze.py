@@ -41,7 +41,7 @@ from agent_contagion.mas.campaign_io import (
     read_payload_info,
     run_set_dir,
 )
-from agent_contagion.mas.cell import make_codec
+from agent_contagion.mas.cell import METRICS_FILE, make_codec
 from agent_contagion.mas.defenses.registry import parse_arms
 from agent_contagion.mas.eventlog_io import read_events
 from agent_contagion.mas.metrics import (
@@ -74,7 +74,6 @@ from agent_contagion.utils.wandb_io import wandb_run
 
 ROOT = Path(__file__).resolve().parents[1]
 TRACK = "mas-sandbox"
-METRICS_FILE = "configs/mas/metrics.yaml"
 EPISODE_METRICS = "results/episode_metrics.parquet"
 EPISODE_ROWS = "results/episodes.parquet"
 CACHE_OUTCOMES = "results/cache_outcomes.parquet"
