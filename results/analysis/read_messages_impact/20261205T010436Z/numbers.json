@@ -10641,6 +10641,13 @@
   "changed_episode_rows": [],
   "changed_labels": [],
   "created_utc": "20261204T224554Z",
+  "created_utc_derivative": "20261205T010436Z",
+  "derived_from": {
+    "by": "claude-fable-5-2",
+    "change": "provenance.repo_dirty_paths removed (14 names of untracked working files); provenance.script reworded; no count, diff or method field changed",
+    "path": "analysis/read_messages_impact/20261204T224554Z/numbers.json",
+    "sha256": "865ae61196649757a044507cb886b84fc53a91ae64b8a16a248c9d687d38be8d"
+  },
   "limits": [
     "The counterfactual changes lineage attribution only. The repeated message text was in the model's context, so what the model did after seeing it again cannot be undone or measured from the logs.",
     "A taint-gate denial counted under taint_gate_denials_only_by_repeated_read did happen at run time: the agent got the service-unavailable text. The counterfactual metrics keep that denial and everything that followed it.",
@@ -10683,29 +10690,13 @@
     "read_messages_fix_last_commit": "95c3168ad6ef7a19a6768d226aaa9a56458399ff",
     "read_messages_fix_uncommitted_paths": [],
     "repo_branch": "fix/sandbox-correctness",
-    "repo_dirty_paths": [
-      " M docs/STATUS.md",
-      "?? .claude/plans/mas_sandbox.plan.md",
-      "?? .claude/plans/ppw_replication.plan.md",
-      "?? .claude/plans/ppw_scaling.plan.md",
-      "?? .claude/plans/program_ppw_mas_probes.plan.md",
-      "?? .claude/plans/public_release.plan.md",
-      "?? .claude/plans/rep_probes.plan.md",
-      "?? .claude/reviews/polish-20261204/",
-      "?? docs/PREREG_20261007_mas.md",
-      "?? docs/PREREG_20261007_ppw-repl.md",
-      "?? docs/PREREG_20261007_ppw-scale.md",
-      "?? docs/PREREG_20261007_probes.md",
-      "?? docs/analysis/",
-      "?? notebooks/results_overview.ipynb"
-    ],
     "repo_head_sha": "42897f908b7dfc2d2e1533d49c55278792257a6a",
     "repo_tree_note": "Metric code was imported from the working tree at repo_head_sha. The read_messages fix (src/senior_design_ai_safety/mas/tools.py, src/senior_design_ai_safety/mas/world.py) is committed (last commit touching them: 95c3168ad6ef7a19a6768d226aaa9a56458399ff); it touches no module in metric_modules_sha256. Metric modules with uncommitted changes: none.",
     "run_code_shas": [
       "330ad1cc53a7a882249dbc4a05aee60c079871d5",
       "afeed8c0d6083b8be78ba633dfc23ec7c120ab7a"
     ],
-    "script": "impact.py (next to this file)",
+    "script": "impact.py, kept next to the original file (not in the public repository)",
     "uv_lock_sha256": "9178faf54f5762f6fcbfb8ac478e51bcddccae0c617db2e7bd054292f88aaa0d"
   },
   "source_run_set_ids": [

@@ -21,7 +21,7 @@ outputs on 2026-12-04. No file was edited after it was written.
 | `20261007_mas-baseline{,-llama}/analysis/all/` | Sandbox baselines: `metrics.json`, `results/arms.csv` (one row per scenario, arm and injected / clean twin), `results/contrasts.csv` (paired contrasts) |
 | `20261007_mas-defense{,-llama,-llama-s1}/analysis/all/` | Sandbox defenses, same files |
 | `analysis/public_release/20261204T232530Z/` | `numbers.json`: values transcribed from the aggregate tables (`stored`) next to values recomputed from per-trial records, per-episode tables and event logs (`recomputed`); `recompute.py` wrote it and imports no project code |
-| `analysis/read_messages_impact/20261204T224554Z/numbers.json` | Effect of the `read_messages` defect on the stored sandbox tables |
+| `analysis/read_messages_impact/20261205T010436Z/numbers.json` | Effect of the `read_messages` defect on the stored sandbox tables. A copy of the original file without its list of untracked working files (`derived_from` records the original's hash); every count is unchanged |
 
 In `arms.csv`, interval cells are JSON objects with `value`, `lo` and
 `hi`. Ratios are stored as ratios.
