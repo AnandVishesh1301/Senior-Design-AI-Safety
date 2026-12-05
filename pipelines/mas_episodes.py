@@ -41,6 +41,7 @@ from agent_contagion.mas.cell import (
     check_episode_errors,
     check_models,
     check_monitor,
+    check_reasoning,
     episode_identity,
     gpu_plan,
     make_codec,
@@ -1165,6 +1166,7 @@ def run(cfg: CellConfig) -> None:
     p = CellParams.from_mapping(cfg.params)
     light, heavy = cfg.paths.cell_nfs, cfg.paths.cell_local
     inputs = load_inputs(cfg.params)
+    check_reasoning(inputs.plans, p.serve)
     with_monitor = check_monitor(cfg.params, inputs.arms)
     codec = make_codec(
         inputs.plans, inputs.runtime_texts, p.serve.tool_call_parser

@@ -69,7 +69,13 @@ METRICS_OVERRIDES = (
 LLM_MONITOR = "llm_monitor"
 FINAL_ERROR = "reconciliation:"
 SELECT_KEYS = ("payloads", "arms", "seeds", "laundering")
-PROFILE_OVERRIDES = ("model", "revision", "chat_template_kwargs")
+PROFILE_OVERRIDES = (
+    "model",
+    "revision",
+    "chat_template_kwargs",
+    "enable_thinking",
+    "max_tokens",
+)
 SERVE_FLAGS = (
     ("reasoning_parser", "--reasoning-parser"),
     ("max_num_seqs", "--max-num-seqs"),
@@ -491,6 +497,25 @@ def check_models(
                 f"profile {p.get('name')}: {p.get('model')}@"
                 f"{p.get('revision')} != cell {model}@{revision}"
             )
+
+
+def check_reasoning(plans: Sequence[EpisodePlan], serve: ServeParams) -> None:
+    """Raise ConfigError if a thinking profile has no reasoning parser.
+
+    Without one the reasoning stays in the content agents see.
+    """
+    thinking = sorted(
+        {
+            p.name
+            for plan in plans
+            for p in plan.injected.model_profiles
+            if p.enable_thinking
+        }
+    )
+    if thinking and not serve.reasoning_parser:
+        raise ConfigError(
+            f"profiles {thinking} think; set serve.reasoning_parser"
+        )
 
 
 def check_monitor(

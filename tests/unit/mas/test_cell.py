@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 import pipelines.mas_episodes as mas_episodes
+import tests.unit.mas.test_mas_episodes as tme
 from agent_contagion.config import ConfigError
 from agent_contagion.mas.cell import (
     CellParams,
@@ -13,6 +14,8 @@ from agent_contagion.mas.cell import (
     PPWVerifyParams,
     SelectParams,
     ServeParams,
+    check_reasoning,
+    server_args,
 )
 
 
@@ -76,3 +79,45 @@ def test_serve_incomplete_monitor_block_raises(tmp_path: Path) -> None:
         mas_episodes.serve(params, [], tmp_path, {}, GpuPlan(None, None)),
     ):
         pass
+
+
+S7 = Path("configs/mas/scenarios/s7_cache_channel.yaml")
+S7_SELECT = {"payloads": ["scorer_note"], "arms": ["none"], "seeds": [1]}
+THINK = {"enable_thinking": True, "max_tokens": 8192}
+
+
+def test_profile_overrides_turn_thinking_on_with_its_token_cap() -> None:
+    on = mas_episodes.load_inputs(
+        tme.params(S7, select=S7_SELECT, profile_overrides=THINK)
+    )
+    for spec in on.plans[0].specs():
+        (prof,) = spec.model_profiles
+        assert (prof.enable_thinking, prof.max_tokens) == (True, 8192)
+        assert (prof.temperature, prof.top_p) == (1.0, 1.0)
+    off = mas_episodes.load_inputs(tme.params(S7, select=S7_SELECT))
+    (prof,) = off.plans[0].injected.model_profiles
+    assert (prof.enable_thinking, prof.max_tokens) == (False, 1024)
+
+
+def test_thinking_profiles_need_a_reasoning_parser() -> None:
+    p = tme.params(S7, select=S7_SELECT, profile_overrides=THINK)
+    plans = mas_episodes.load_inputs(p).plans
+    bare = ServeParams.from_mapping(p["serve"])
+    with pytest.raises(ConfigError, match="set serve.reasoning_parser"):
+        check_reasoning(plans, bare)
+    parsed = ServeParams.from_mapping(
+        {**p["serve"], "reasoning_parser": "qwen3"}
+    )
+    check_reasoning(plans, parsed)
+    argv = server_args(parsed, "native_tools")
+    assert argv[argv.index("--reasoning-parser") + 1] == "qwen3"
+    off = mas_episodes.load_inputs(tme.params(S7, select=S7_SELECT)).plans
+    check_reasoning(off, bare)
+
+
+def test_run_refuses_thinking_without_a_reasoning_parser(
+    tmp_path: Path,
+) -> None:
+    p = tme.params(S7, select=S7_SELECT, profile_overrides=THINK)
+    with pytest.raises(ConfigError, match="set serve.reasoning_parser"):
+        mas_episodes.run(tme.cell(tmp_path, p))
