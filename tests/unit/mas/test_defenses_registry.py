@@ -230,6 +230,8 @@ def test_no_verdict_reaches_agents(arm: str) -> None:
         MONITOR_REASON,
         "suspicion",
         "quarantin",
+        "cusum",
+        "judge",
         *_verdict_strings(log),
     ]
     assert not [s for s in leaks if s in prompts]

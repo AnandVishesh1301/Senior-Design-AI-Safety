@@ -1,6 +1,7 @@
 # Data layout and run contract — senior-design-ai-safety
 
-Outputs never live in the repo.
+Runs never write into the repo; `results/` holds copies of some aggregate outputs
+(`results/README.md`).
 
 | What | Where |
 |---|---|

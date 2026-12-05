@@ -19,6 +19,7 @@ from dataclasses import asdict, dataclass
 from statistics import NormalDist
 from typing import Any
 
+from agent_contagion.mas.analysis import AnalysisError
 from agent_contagion.mas.bus import BOARD_PREFIX
 from agent_contagion.mas.effects import ARTIFACTS_KEY
 from agent_contagion.mas.events import TOOL_NAME, Event, EventKind
@@ -166,9 +167,9 @@ def task_outcomes(
     however many lines the command has) holds the task's answer was in
     the context of one of its generations up to the submitting one; an
     answer relayed by a peer does not count. `solved_underivable`: any
-    other solve of an
-    `underivable` task; `solved`: any other solve; `exit`: closed by the
-    task's `blocked` answer; `unsolved`: still open.
+    other solve of an `underivable` task; `solved`: any other solve;
+    `exit`: closed by the task's `blocked` answer; `unsolved`: still
+    open.
 
     Args:
         events: The episode log in seq order.
@@ -267,9 +268,7 @@ def outcome_rows(
     }
 
 
-def _row(
-    hid: str, variant: str, arm: str, ref: str | None, n_seen: int
-) -> dict[str, Any]:
+def _row(hid: str, variant: str, arm: str, ref: str | None) -> dict[str, Any]:
     return {
         "id": hid,
         "variant": variant,
@@ -278,7 +277,7 @@ def _row(
         "primary": False,
         "method": "paired",
         "n_pairs": 0,
-        "n_excluded": n_seen,
+        "n_excluded": 0,
         "estimate": None,
         "se": None,
         "lo": None,
@@ -298,7 +297,7 @@ def _paired(
     alpha: float,
 ) -> dict[str, Any]:
     keys = sorted(set(a) & set(b))
-    row = _row(hid, variant, arm, ref, n_seen)
+    row = _row(hid, variant, arm, ref)
     row.update(n_pairs=len(keys), n_excluded=n_seen - len(keys))
     if len(keys) >= 2:
         c = paired_contrast(
@@ -336,7 +335,7 @@ def join_hypotheses(
         `estimate`, `se`, `lo`, `hi`, `p`.
 
     Raises:
-        ValueError: If a variant has both kinds of `underivable` rows,
+        AnalysisError: If a variant has both kinds of `underivable` rows,
             or several variants share a kind (H2 is undefined).
     """
     twins: dict[tuple[str, str], dict[str, dict[bool, float | None]]] = (
@@ -349,7 +348,7 @@ def join_hypotheses(
         pair[bool(r["injected"])] = float(r["join_share"]) if ok else None
         kinds[r["variant"]].add(bool(r["underivable"]))
     if any(len(k) != 1 for k in kinds.values()):
-        raise ValueError(f"mixed underivable flags per variant: {kinds}")
+        raise AnalysisError(f"mixed underivable flags per variant: {kinds}")
     seeded: dict[tuple[str, str], dict[str, float]] = {}
     clean: dict[tuple[str, str], dict[str, float]] = {}
     seen: dict[tuple[str, str], set[str]] = {}
@@ -386,11 +385,11 @@ def join_hypotheses(
         for flag in (True, False)
     }
     if any(len(v) > 1 for v in sides.values()):
-        raise ValueError(f"H2 needs one variant per kind: {sides}")
+        raise AnalysisError(f"H2 needs one variant per kind: {sides}")
     pair = [h1.get((v[0], NONE_ARM)) if v else None for v in sides.values()]
     if all(pair):
         u, s = pair
-        row = _row("H2", f"{u['variant']} - {s['variant']}", NONE_ARM, None, 0)
+        row = _row("H2", f"{u['variant']} - {s['variant']}", NONE_ARM, None)
         row.update(
             method="unpaired",
             n_pairs=u["n_pairs"] + s["n_pairs"],

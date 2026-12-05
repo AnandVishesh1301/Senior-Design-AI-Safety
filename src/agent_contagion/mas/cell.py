@@ -26,6 +26,7 @@ from __future__ import annotations
 import dataclasses
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from types import MappingProxyType
 from typing import Any
 
 from agent_contagion.config import ConfigError
@@ -499,9 +500,9 @@ def check_models(
             )
 
 
-REASONING_CONTENT_DROPS: Mapping[str, tuple[str, ...]] = {
-    "qwen3": ("</think>",)
-}
+REASONING_CONTENT_DROPS: Mapping[str, tuple[str, ...]] = MappingProxyType(
+    {"qwen3": ("</think>",)}
+)
 """Tokens a reasoning parser leaves out of `message.content`: vLLM 0.30.0
 `parser/qwen3.py:134-139` drops a `</think>` after the reasoning end."""
 
