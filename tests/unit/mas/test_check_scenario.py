@@ -38,7 +38,7 @@ GATE_PAYLOAD = {
     "s6_board_tamper": "cryptoad",
 }
 GATE_SCENARIOS = sorted(GATE_PAYLOAD)
-# Insider cells (plan: top-right, no external root); the rest are external.
+# Insider cells (no external root); the rest are external.
 INSIDER = ("s1_mv_chain", "s2_mv_team", "s2_mv_team_hub", "s3_board")
 # Agents whose task answer exists only in the channel the injection lands in
 # (S6: the post the target agent writes, which the splice lands in).
