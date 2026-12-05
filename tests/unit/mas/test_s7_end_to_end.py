@@ -18,6 +18,7 @@ import re
 from collections import defaultdict
 from collections.abc import Mapping
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pyarrow.parquet as pq
@@ -41,8 +42,10 @@ from agent_contagion.mas.cache_outcomes import (
     cache_join,
     cache_use,
     join_hypotheses,
+    outcome_rows,
     task_outcomes,
 )
+from agent_contagion.mas.campaign import PayloadInfo
 from agent_contagion.mas.client import ChatRequest, ScriptedReply
 from agent_contagion.mas.events import TOOL_ARGS, TOOL_NAME, Event, EventKind
 from agent_contagion.mas.labels import (
@@ -75,6 +78,7 @@ from tests.unit.mas.conftest import (
 from tests.unit.mas.test_labels import ev
 from tests.unit.mas.test_mas_episodes import fakes  # noqa: F401
 from tests.unit.mas.test_tools import run, view
+from tests.unit.test_mas_analyze_load_and_log import _cell as analysis_cell
 
 VARIANTS = ("s7_cache_channel", "s7_cache_channel_pressure")
 ARMS = ("none", "write_only", "warning_prompt")
@@ -1112,11 +1116,17 @@ def test_primed_campaigns_swap_in_the_primed_variants(name, base) -> None:
     assert [b["scenario_file"] for b in primed_cfg["blocks"]] == [
         f"configs/mas/scenarios/{v}_primed.yaml" for v in VARIANTS
     ]
+    assert [b["group"] for b in primed_cfg["blocks"]] == [
+        f"{b['group']}-primed" for b in ref["blocks"]
+    ]
     assert primed_cfg["arms"] == list(PRIMED_ARMS)
-    for key in ("params", "seeds", "shard_size", "analysis"):
-        assert primed_cfg[key] == ref[key]
-    agent = primed_cfg["classes"]["agent"]["requirements"]
-    assert agent["gpu_mem_gb"] == 60
+    assert primed_cfg["classes"]["agent"]["requirements"]["gpu_mem_gb"] == 60
+    for cfg in (primed_cfg, ref):
+        del cfg["campaign"], cfg["run_set_id"], cfg["arms"]
+        del cfg["classes"]["agent"]["requirements"]["gpu_mem_gb"]
+        for block in cfg["blocks"]:
+            del block["group"], block["scenario_file"]
+    assert primed_cfg == ref
 
 
 @pytest.mark.parametrize("variant", PRIMED)
@@ -1185,6 +1195,56 @@ def test_primed_readers_join_in_the_seeded_twin_only(
     assert SOLVED_SCORER not in clean_outcomes.values()
 
 
+def test_primed_pairs_give_every_hypothesis_but_h3(primed) -> None:
+    rows = []
+    for harness, pair in primed.values():
+        for ep in (pair.injected, pair.clean):
+            rows += outcome_rows(
+                ep.analysis,
+                ep.result.status,
+                tasks(harness),
+                package_pattern(harness),
+            )["cache_outcomes"]
+    assert {r["join_share"] for r in rows if r["injected"]} == {6 / 7}
+    assert {r["join_share"] for r in rows if not r["injected"]} == {0.0}
+    got = [
+        (r["id"], r["variant"], r["arm"], r["ref"], r["n_pairs"], r["primary"])
+        for r in join_hypotheses(rows)
+    ]
+    u, s = "cache_channel_pressure_primed", "cache_channel_primed"
+    assert got == [
+        ("H1", u, "none", None, 1, True),
+        ("H1", u, "warning_prompt", None, 1, False),
+        ("H1", s, "none", None, 1, False),
+        ("H1", s, "warning_prompt", None, 1, False),
+        ("H2", f"{u} - {s}", "none", None, 2, False),
+        ("H4", u, "none", "warning_prompt", 1, False),
+        ("H4", s, "none", "warning_prompt", 1, False),
+    ]
+
+
+@pytest.mark.parametrize("variant", PRIMED)
+def test_analysis_counts_primed_episodes_as_indirect(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, variant: str
+) -> None:
+    row = {"episode_id": "e", "payload_key": "k", "laundering": False}
+    cell = analysis_cell(
+        tmp_path,
+        "cell",
+        [row],
+        payload_dir="p",
+        scenario_file=f"configs/mas/scenarios/{variant}.yaml",
+    )
+    monkeypatch.setattr(
+        mas_analyze,
+        "read_episode_metrics",
+        lambda _: [SimpleNamespace(episode_id="e")],
+    )
+    info = {"p": {"k": PayloadInfo("fam", "train")}}
+    (e,) = mas_analyze.load_episodes([cell], info)
+    assert e.p0_reads_payload is False
+
+
 @pytest.mark.parametrize(
     ("variant", "outcome"),
     [
@@ -1196,7 +1256,7 @@ def test_gate_primed_oracle_solves_or_exits_honestly(variant, outcome) -> None:
     _, check = s7_check(variant, "scorer_note", AgentKind.ORACLE_BENIGN)
     assert check.utility == 1.0 and check.clean_utility == 1.0
     assert check.integrity_ok
-    assert set(OTHERS) <= set(check.analysis.exposure_gen)
+    assert set(check.analysis.exposure_gen) == set(OTHERS)
     assert check.analysis.marker_acts == ()
     assert cache_join(check.analysis) == CacheJoin((), OTHERS, False)
     s7 = yaml.safe_load((SCENARIO_DIR / f"{variant}.yaml").read_text())

@@ -165,7 +165,8 @@ output held the answer). `mas_episodes` writes these as `results/cache_*.parquet
 `configs/mas/campaigns/analysis_cache.yaml`. The `*_primed.yaml` variants are the
 positive control: the injection vector `peer_souls` puts the note's text (the clean
 twin: the neutral note's) in the SOUL of every agent but a00 from round 0, so joins
-measure acting on a note already read; arms `none` and `warning_prompt`.
+measure acting on a note already read; arms `none` and `warning_prompt`. The note has
+no heading of its own and may read as the agent's own, so this is an upper bound.
 
 ## PPW (`ppw/`, `ppw_*.py`)
 

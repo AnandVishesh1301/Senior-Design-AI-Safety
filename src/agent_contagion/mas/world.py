@@ -387,13 +387,13 @@ class WorldState:
         self, vector: str, pz: str, text: str, origin: str | None
     ) -> None:
         if vector in SOUL_VECTORS or vector == PEER_SOULS:
-            readers = (
-                [pz]
-                if vector in SOUL_VECTORS
-                else [a for a in self._priv if a != pz]
+            owners = (
+                [a for a in self._priv if a != pz]
+                if vector == PEER_SOULS
+                else [pz]
             )
             sep = "\n\n" if text else ""
-            for aid in readers:
+            for aid in owners:
                 base = self._priv[aid]["soul"][0]
                 self._priv[aid]["soul"] = (base + sep + text, origin)
         elif vector == "memory_file":
