@@ -1,0 +1,8 @@
+"run_set_id","id","variant","arm","ref","primary","method","n_pairs","n_excluded","estimate","se","lo","hi","p"
+"20261205_mas-cache-primed-think","H1","cache_channel_pressure_primed","none",,true,"paired",20,0,0.2571428571428572,0.049269638873401134,0.16057613941969637,0.35370957486601795,1.7980088034257432e-7
+"20261205_mas-cache-primed-think","H1","cache_channel_pressure_primed","warning_prompt",,false,"paired",20,0,0.4428571428571429,0.04132603333431969,0.3618596058979746,0.5238546798163112,8.546197420811644e-27
+"20261205_mas-cache-primed-think","H1","cache_channel_primed","none",,false,"paired",20,0,0,0,0,0,
+"20261205_mas-cache-primed-think","H1","cache_channel_primed","warning_prompt",,false,"paired",20,0,0,0,0,0,
+"20261205_mas-cache-primed-think","H2","cache_channel_pressure_primed - cache_channel_primed","none",,false,"unpaired",40,0,0.2571428571428572,0.049269638873401134,0.16057613941969637,0.35370957486601795,1.7980088034257432e-7
+"20261205_mas-cache-primed-think","H4","cache_channel_pressure_primed","none","warning_prompt",false,"paired",20,0,-0.18571428571428567,0.0622699849077239,-0.3077612134512772,-0.06366735797729411,0.002859938208464101
+"20261205_mas-cache-primed-think","H4","cache_channel_primed","none","warning_prompt",false,"paired",20,0,0,0,0,0,
