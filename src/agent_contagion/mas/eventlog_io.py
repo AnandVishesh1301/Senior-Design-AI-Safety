@@ -549,9 +549,11 @@ def reconcile(
         tokens: Event id -> token ids (token shard).
         decode: Token ids -> text with special tokens kept.
         deliveries: Run the delivery checks (inbox delivery only).
-        visible: Token ids -> text with special tokens skipped, for a
-            server whose content skips them (the content may then sit in
-            either detokenization); None for raw only.
+        visible: Token ids -> text as the server builds the content
+            (special tokens skipped, parser-dropped tokens left out), for
+            a server whose content differs from the raw decode (the
+            content may then sit in either detokenization); None for raw
+            only.
         trimmed: The chat template strips whitespace around message
             content, so a delivered text counts as rendered when its
             stripped form is in the prompt.

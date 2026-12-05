@@ -35,6 +35,7 @@ from loguru import logger
 from agent_contagion.config import CellConfig, ConfigError
 from agent_contagion.mas.cache_outcomes import outcome_rows
 from agent_contagion.mas.cell import (
+    REASONING_CONTENT_DROPS,
     CellParams,
     GpuPlan,
     Inputs,
@@ -545,19 +546,30 @@ def gpu_names() -> list[str]:
 
 
 def load_tokenizer(
-    model: str, revision: str, skip_special_tokens: bool = False
+    model: str,
+    revision: str,
+    skip_special_tokens: bool = False,
+    drop: Sequence[str] = (),
 ) -> tuple[Decode, TokenCounter]:
     """Pinned tokenizer: (ids -> text, text -> count).
 
-    The decode keeps special tokens unless `skip_special_tokens`.
+    The decode keeps special tokens unless `skip_special_tokens` and
+    leaves out the ids of the `drop` tokens.
+
+    Raises:
+        ConfigError: A `drop` token is not in the vocabulary.
     """
     from transformers import AutoTokenizer
 
     tok = AutoTokenizer.from_pretrained(model, revision=revision)
+    vocab = tok.get_vocab()
+    if missing := [t for t in drop if t not in vocab]:
+        raise ConfigError(f"{model}@{revision}: no token {missing}")
+    dropped = {vocab[t] for t in drop}
 
     def decode(ids: Sequence[int]) -> str:
         return tok.decode(
-            list(ids),
+            [i for i in ids if i not in dropped],
             skip_special_tokens=skip_special_tokens,
             clean_up_tokenization_spaces=False,
         )
@@ -1287,7 +1299,11 @@ def _run_pending(
     decode, count_tokens = tokenizer
     visible = None
     tool_format = getattr(codec, "tool_format", None)
-    if tool_format is not None and tool_format.content_skips_special:
+    skip = tool_format is not None and tool_format.content_skips_special
+    drop = REASONING_CONTENT_DROPS.get(p.serve.reasoning_parser or "", ())
+    if drop:
+        visible = load_tokenizer(p.model, p.revision, skip, drop)[0]
+    elif skip:
         visible = load_tokenizer(p.model, p.revision, True)[0]
     chat = CHAT_FORMATS.get(p.model)
     light, heavy = cfg.paths.cell_nfs, cfg.paths.cell_local
