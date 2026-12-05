@@ -209,7 +209,7 @@ scenario grid; H4 and the probe rows of H2, H3 and H5 are gone from `analysis.ya
   likely reason. `serving_io` maps this message to `ServerStartupError`, not
   `GpuContendedError`, because the same message also means a budget that is too small.
 
-**Phase 4 (in progress).** `polish/mas-comments` merged at `568043b`: private citations
+**Phase 4 (done; gate G4 at `33e0778`).** `polish/mas-comments` merged at `568043b`: private citations
 removed from sandbox comments, docstrings and config comments; module docstrings
 shortened. All 28 changed Python files have an identical syntax tree once docstrings are
 stripped (rechecked after the merge); the agent reports all 21 changed YAML files parse to
@@ -247,6 +247,31 @@ H1-H7" in `pipelines/mas_analyze.py`.
   still builds the prep cell path from `Path.home() / "labdata"`;
   `test_ppw_score.py::test_check_edits_detects_stage_mismatch` calls `load_unigram` with
   the project name as its first argument.
+- Item 7: `polish/test-names` merged (`16fa00a`): six `*_review*` files renamed, 31
+  `test_f<N>_`/`test_gt<N>_` prefixes dropped, no assertion changed. Last private labels
+  removed from test comments, one runtime string (`ppw_realgen`) and the E16 notes
+  (`9838557`, `eac172d`).
+- Item 5 (docs part): `docs/architecture` merged (`7f17a07`): `ARCHITECTURE.md` rewritten,
+  `docs/SERVING.md` added, `DATA_LAYOUT.md` without lab paths, the `vllm-fleet_smoke2`
+  run-set deleted after `docs/SERVING.md` cites its summary
+  `results/analysis/vllm_fleet_smoke/20261205T020653Z/numbers.json` (4 of 5 cells done;
+  drivers 550, 575, 580; no machine names; written to the lab analysis tree first).
+  The rewrite corrected stale claims of the old doc (no per-request `/tokenize` check runs;
+  quarantine needs `threshold`; the server stops its own process tree).
+- Item 8: the slowest tests are a one-time `transformers` import (26 s cold, `-X
+  importtime`) paid by the first PPW test of a chunk, already a lazy import, and three
+  PPW integration episodes (about 21 s each, all call time). No fixture-scope or
+  lazy-import fix applies; nothing changed.
+- **Gate G4 passed at `33e0778`** (2026-12-04): `ruff format --check` and `ruff check`
+  clean on `src pipelines scripts tests results` (the one file ruff would reformat is the
+  agent rule `.claude/rules/python-style.md`, export-ignored); chunks 867 passed; 436
+  passed, 2 deselected; 1204 passed, 1 deselected; 812 passed, 12 deselected. Grep over
+  `src pipelines scripts configs tests` for private-document labels: left are the
+  draft-line labels `(L<n>)` of the PPW target table (its `tex` column, also in the
+  shipped `target_table.csv`; `docs/RESULTS.md` must explain them in phase 7) and
+  "(plan C5)" in `pipelines/mas_episodes.py`, which waits for the user's decision.
+  `eac172d` (E16 notes) came after the gate; the 123 tests that load the experiment
+  files pass on it.
 
 **Phase 5 (in progress).** Branch `feat/s7-cache-channel` (pushed): the S7 code, configs
 and tests, merged with `release/public` at `d33978b`. `test_cache_channel.py` had never
