@@ -217,6 +217,45 @@ the same data. Two asserted strings were left for the user's decision: the "(pla
 suffix of an error in `pipelines/mas_episodes.py` and the report heading "Hypotheses
 H1-H7" in `pipelines/mas_analyze.py`.
 
+- Model switch (2026-12-04, about 20:15): the Fable usage limit stopped both running
+  agents; the user switched the session to `claude-opus-5-5`, which finished their work
+  directly. Agent work from here on is by `claude-opus-5-5`.
+- The timon hold `351a4f42` was released at the user's request; compute is tars only (hold
+  `8d145ce1`, GPUs 2-5).
+- `polish/cli-coupling` merged at `2d428d5` (items 3-6): one `run_cell` for the 20 cell
+  scripts (each keeps its exit-2 errors; the same 13 exit 75 on GPU contention, checked
+  script by script against `6c989cf`), the personal W&B entity removed, one smoke-id
+  regex and `run_set_dir` in `utils/run_io.py`, the `ppw-scale` `bank_dir` paths replaced
+  by a placeholder, dead configs deleted (`smoke3` campaign and run-set, `_common.md`,
+  `mas-sandbox_smoke1`), `datasets` and `openai` removed (`uv lock --check` passes).
+  Deviation: `run_cell` lives in `scripts/__init__.py`, not `scripts/_cli.py`, because
+  `test_scripts.py` treats every module but `__init__` as a cell script, and a `_cli.py`
+  would need an edit to that test outside the ledger.
+- Unit suite on the merged tree at `2d428d5`, four standalone chunks: 867 passed; 436
+  passed, 2 deselected; 1204 passed, 1 deselected; 812 passed, 12 deselected (the last
+  chunk took 137 s, down from 411 s, because `--help` no longer imports pipelines).
+  `ruff format --check` and `ruff check` clean on `src pipelines scripts tests`; every
+  campaign `--check` up to date.
+- Phase 7 items 6 (part) and 7 done early: `LICENSE` (MIT, the user as sole author),
+  `THIRD_PARTY_NOTICES.md`, `.gitattributes` with the plan's export list plus `Planning/`,
+  `Tasklist.md` and `configs/ppw/scaling/prompts/prose_long.jsonl`. The ELI5 source of that
+  prompt file states no licence (Hub API `cardData.license` is empty, checked
+  2026-12-04), so by the plan it ships as its build recipe. In a `git archive` export,
+  `test_ppw_scale_data_io.py::test_load_classes_real_prompt_files_match_pins` then fails
+  (it reads every prompt file); 244 other prompt-file tests pass. Asked the user.
+- Not done, needs a test edit outside the ledger (asked): `pipelines/ppw_realverify.py`
+  still builds the prep cell path from `Path.home() / "labdata"`;
+  `test_ppw_score.py::test_check_edits_detects_stage_mismatch` calls `load_unigram` with
+  the project name as its first argument.
+
+**Phase 5 (in progress).** Branch `feat/s7-cache-channel` (pushed): the S7 code, configs
+and tests, merged with `release/public` at `d33978b`. `test_cache_channel.py` had never
+been run by the authoring agent; 14 of its tests failed on two harness bugs (a helper
+parameter named `name` colliding with the cache tools' `name` argument; agents given
+tools without `run_command` while it stayed privileged), fixed; 51 pass. Smoke
+`20261205_mas-cache_smoke1` submitted at `d33978b`; design review (correctness,
+fidelity, integrity) running.
+
 **Side branches merged into `release/public` (2026-12-04).**
 
 - `polish/ppw-comments`: comments and docstrings of the PPW modules, pipelines and configs
