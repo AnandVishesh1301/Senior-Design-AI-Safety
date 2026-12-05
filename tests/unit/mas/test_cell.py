@@ -141,7 +141,7 @@ class _Tok:
 def test_load_tokenizer_leaves_out_the_drop_tokens(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    auto = SimpleNamespace(from_pretrained=lambda model, revision: _Tok())
+    auto = SimpleNamespace(from_pretrained=lambda model, revision, **kw: _Tok())
     monkeypatch.setitem(
         sys.modules, "transformers", SimpleNamespace(AutoTokenizer=auto)
     )

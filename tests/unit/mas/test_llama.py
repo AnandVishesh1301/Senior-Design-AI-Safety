@@ -183,12 +183,12 @@ def test_hermes_codec_keeps_its_markup_rule_only():
 
 def test_unknown_parser_raises():
     with pytest.raises(ValueError, match="no tool-call format"):
-        NativeToolsCodec(texts(), "mistral")
+        NativeToolsCodec(texts(), "pythonic")
     plans = mas_episodes.load_inputs(
         llama_params(Path("configs/mas/scenarios/s2_mv_team.yaml"))
     ).plans
     with pytest.raises(ConfigError, match="no tool-call format"):
-        make_codec(plans, texts(), "mistral")
+        make_codec(plans, texts(), "pythonic")
     codec = make_codec(plans, texts(), "llama3_json")
     assert codec.tool_format.max_calls == 1
     assert make_codec(plans, texts()).tool_format.max_calls is None
