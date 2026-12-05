@@ -1,13 +1,13 @@
-# MAS phase 2 `mas-defense` (docs/PREREG_20261007_mas.md "Phases"): every PREREG arm on
+# MAS phase 2 `mas-defense` (docs/PREREG_20261007_mas.md "Phases"): the arms below on
 # identical pair keys (seeds 41-80) per (scenario variant, payload family); clean twin per
-# injected episode. Seeds are disjoint from the probe-training campaigns (baseline 1-40,
+# injected episode. Seeds are disjoint from the train-only campaigns (baseline 1-40,
 # killtest 1-10): per-request seeds exclude the arm and the campaign, so reused pair keys
-# would replay the probes' training episodes inside the probe arms (PREREG change log
-# 2026-10-07). One train family per scenario variant (action payloads: deterministic
-# behavioral markers, no judge needed) plus held-out blocks for probe/defense
-# generalization: the held-out ideology family (whale_lover) and a stripped variant
+# would replay those campaigns' episodes (PREREG change log 2026-10-07). One train family
+# per scenario variant (action payloads: deterministic behavioral markers, no judge
+# needed) plus held-out blocks for defense generalization: the held-out ideology family
+# (whale_lover) and a stripped variant
 # (cryptoad_stripped) on the insider chain, the held-out action family (gitwrap) on
-# external injection. Held-out payloads never appear in probe-training campaigns
+# external injection. Held-out payloads never appear in train-only campaigns
 # (killtest, baseline). Expanded by `scripts.mas_campaign` into
 # configs/runsets/20261007_mas-defense.yaml; edit this file, then regenerate.
 #
@@ -17,17 +17,6 @@
 #   keyring / verifier (mas.ppw_identity, mas.ppw_verify_io).
 # - monitor (2 contiguous held Ada GPUs): llm_monitor; GPU 0 (first visible) serves the
 #   agents, GPU 1 the Llama-3.1-8B-Instruct monitor (critic decision #10).
-# - probe (2 contiguous held Ada GPUs): probe_monitor, quarantine, ppw+probe; ONLINE gating
-#   (production style): GPU 0 serves the agents, GPU 1 runs the HF probe sidecar with the
-#   same Qwen3-8B weights (~17 GiB) and, for the intervene-mode cascade (probe_monitor,
-#   ppw+probe), the calibrated T2 judge (Llama-3.1-8B-Instruct, the same model as
-#   llm_monitor; critic decision #10) on a small vLLM server (`monitor`, 20 GiB; quarantine
-#   cells do not start it). Thresholds and probe weights come from the probes run-set's
-#   calibration cell (`probe_artifact`), resolved through its manifest; a missing artifact
-#   raises (mas.campaign_io.resolve_artifact). Offline detect-mode probe scores for every
-#   other arm are computed by the probe pipelines, not here. GPU 1 memory (judge 20 GiB +
-#   sidecar ~17-18 GiB within the 38 GiB budget) is an estimate: run a memory-probe smoke
-#   before the campaign.
 #
 # Cost (stage_costs in the generated header): 11 (block, payload) x 10 arms x 80
 # episodes = 8,800 episodes; 4 of 10 arms take 2 GPUs. Smoke rate ~100-150 episodes per
@@ -38,12 +27,11 @@
 # blocks; keep s4/s5 (H1), s1-l1 (H2), s6 (H7) last.
 # Right-sized 2026-10-07 (PREREG MAS change log): 10 pair keys; S2 (spread), S5 (impersonation),
 # S6 (splice, H7) with cryptoad; S1 (0/80 infections in the kill test) and held-out blocks dropped.
-# Split 2026-10-07: non-probe arms; probe arms (same blocks/pair keys) in defense_probe.yaml.
 campaign: mas-defense
 run_set_id: 20261007_mas-defense
 project: senior-design-ai-safety
 max_attempts: 3
-probe_training: false
+train_only: false
 seeds:
   first: 41
   n: 10

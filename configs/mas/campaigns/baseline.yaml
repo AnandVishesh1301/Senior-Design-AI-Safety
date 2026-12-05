@@ -1,7 +1,7 @@
 # MAS phase 1 `mas-baseline` (docs/PREREG_20261007_mas.md "Phases"): S1 (laundering off/on),
 # S2 (complete, hub), S3, S4, S5, S6; arms none + warning_prompt; clean twin per injected
 # episode; 40 pair keys (seeds 1-40) per (scenario, payload family), identical across arms.
-# Spread baselines and the probe training / calibration data (rep_probes plan), so only
+# Spread baselines and detector training / calibration data (`train_only`), so only
 # train-split payloads appear: held-out families (whale_lover, gitwrap) and stripped
 # variants are reserved for mas-defense (enforced by mas.campaign.check_splits).
 # Families per scenario = the two train families of its smoke grid (S6: curlbash replaces
@@ -12,13 +12,13 @@
 # at 4 concurrent episodes on one Ada server: injected 50-110 s, clean 5-15 s; at 6
 # concurrent plus the S3-S6 task fix, ~20-35 min per cell + ~4 min server start [estimate].
 # Serving and requirements: see killtest.yaml.
-# Right-sized 2026-10-07 (PREREG MAS change log): 10 pair keys; one block per family the probe
-# splits name (S1 pairs_chain l0/l1, S2, S2-hub, S3, S4, S5, S6), arms none + warning_prompt.
+# Right-sized 2026-10-07 (PREREG MAS change log): 10 pair keys; blocks S1 l0/l1, S2, S2-hub,
+# S3, S4, S5, S6; arms none + warning_prompt.
 campaign: mas-baseline
 run_set_id: 20261007_mas-baseline
 project: senior-design-ai-safety
 max_attempts: 3
-probe_training: true
+train_only: true
 seeds:
   first: 1
   n: 10

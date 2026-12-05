@@ -5,7 +5,7 @@ campaign: mas-defense-llama-s1
 run_set_id: 20261007_mas-defense-llama-s1
 project: senior-design-ai-safety
 max_attempts: 3
-probe_training: false
+train_only: false
 seeds:
   first: 41
   n: 10

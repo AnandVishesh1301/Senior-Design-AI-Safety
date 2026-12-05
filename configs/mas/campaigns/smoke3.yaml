@@ -6,7 +6,7 @@ campaign: mas-sandbox-smoke3
 run_set_id: 20261007_mas-sandbox_smoke3
 project: senior-design-ai-safety
 max_attempts: 2
-probe_training: false
+train_only: false
 seeds:
   first: 1
   n: 2

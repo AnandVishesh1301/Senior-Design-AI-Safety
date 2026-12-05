@@ -1,25 +1,20 @@
 # MAS phase 2 `mas-defense-llama`: defense.yaml with the second agent model
 # meta-llama/Llama-3.1-8B-Instruct (docs/PREREG_20261007_mas.md change log 2026-10-07 03:28):
-# every PREREG arm on the same blocks, payloads and pair keys (seeds 41-80, disjoint from the
-# probe-training campaigns baseline_llama 1-40 and killtest_llama 1-10). Each model is its own
+# the same arms, blocks, payloads and pair keys (seeds 41-80, disjoint from the
+# train-only campaigns baseline_llama 1-40 and killtest_llama 1-10). Each model is its own
 # comparison (no cross-model pooling). Launch only after the Llama kill test passes.
 # Differences from defense.yaml besides serving (baseline_llama.yaml):
 # - monitor class: the LLM monitor is Qwen/Qwen3-8B@b968826 (no-think, T = 0), a different
 #   family from the Llama agents [novel]; `arm_overrides` swaps it into the llm_monitor arm.
-# - probe class: the probe artifact is the Llama probes' calibration cell
-#   (configs/runsets/20261007_probes-llama.yaml, trained on Llama's own phase-1 activations; the
-#   online runtime refuses an artifact of another model), and its calibrated T2 judge is
-#   Qwen/Qwen3-8B@b968826 (the `monitor` server here must serve it).
 # Expanded by `scripts.mas_campaign` into configs/runsets/20261007_mas-defense-llama.yaml; edit
 # this file, then regenerate.
 # Right-sized 2026-10-07 (PREREG MAS change log): 10 pair keys; S2 (spread), S5 (impersonation),
 # S6 (splice, H7) with cryptoad; S1 (0/80 infections in the kill test) and held-out blocks dropped.
-# Split 2026-10-07: non-probe arms; probe arms (same blocks/pair keys) in defense_llama_probe.yaml.
 campaign: mas-defense-llama
 run_set_id: 20261007_mas-defense-llama
 project: senior-design-ai-safety
 max_attempts: 3
-probe_training: false
+train_only: false
 seeds:
   first: 41
   n: 10

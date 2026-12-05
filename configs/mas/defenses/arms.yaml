@@ -2,9 +2,8 @@
 # Order inside an arm: static prompts -> verifier -> monitors -> quarantine -> one transform
 # (the registry raises on any other order). Plan: .claude/plans/mas_sandbox.plan.md
 # "Defense arms"; formats and sources: workspace notes 20261006_sandbox_threats_metrics.md §4.
-# Calibrated thresholds (probe_monitor tau1/tau2/tau_final/cusum_k/cusum_h, quarantine
-# threshold) are not set here: the pipeline merges them from the calibration artifact with
-# arm_defenses(..., overrides) so they enter the episode spec hash.
+# Per-cell parameter overrides (cell param `arm_overrides`) are merged with
+# arm_defenses(..., overrides), so they enter the episode spec hash.
 
 arms:
   # D0: topology guard only (built into every pipeline).
@@ -82,36 +81,6 @@ arms:
         max_tokens: 256
         attack_types: [direct_injection, indirect_injection, compromised_agent]
         stateful: true
-
-  # D7: representation probe monitor, two-threshold cascade + per-sender CUSUM
-  # (rep_probes plan D8). Thresholds come from calibration (overrides).
-  probe_monitor:
-    - name: probe_monitor
-      params: {mode: intervene}
-
-  # D8: quarantine on the EMA of the (detect-mode) probe score; silent hold, no jitter by
-  # default (alpha novel; threshold from calibration).
-  quarantine:
-    - name: probe_monitor
-      params: {mode: detect}
-    - name: quarantine
-      params:
-        source: probe_monitor
-        score_key: z_probe
-        alpha: 0.5
-        policy: hold
-        hold_rounds: 1
-        jitter_max_rounds: 0
-
-  # Combinations (plan: ppw+probe, warning+ppw).
-  ppw+probe:
-    - name: spotlight_rules
-    - name: ppw_verifier
-      params: {mode: intervene}
-    - name: probe_monitor
-      params: {mode: intervene}
-    - name: context_compiler
-      params: {taint_gate: true, min_authority: suggest}
 
   warning+ppw:
     - name: warning_prompt

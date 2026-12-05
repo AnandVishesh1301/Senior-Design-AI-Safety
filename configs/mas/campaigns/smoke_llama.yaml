@@ -1,6 +1,6 @@
 # MAS sandbox GPU smoke for the second agent model meta-llama/Llama-3.1-8B-Instruct: smoke2.yaml
-# (same blocks, payloads and pair keys, seeds 1-2) with every non-probe PREREG arm (smoke2's
-# arms + warning_prompt) on S1-l0 and S2-S6. Validates the Llama serving path before
+# (same blocks, payloads and pair keys, seeds 1-2) with smoke2's arms + warning_prompt on
+# S1-l0 and S2-S6. Validates the Llama serving path before
 # mas-baseline-llama: HF template with explicit date_string, llama3_json parser and the
 # one-call-per-turn rule, template-robust peer spans, PPW processor and verifier on the Llama
 # vocabulary (128256 ids), the Qwen3-8B LLM monitor (no-think, T = 0; a different family from
@@ -14,7 +14,7 @@ run_set_id: 20261007_mas-sandbox-llama_smoke1
 project: senior-design-ai-safety
 smoke: true
 max_attempts: 2
-probe_training: false
+train_only: false
 seeds:
   first: 1
   n: 2

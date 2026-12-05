@@ -4,7 +4,7 @@
 
 | Layer | Path | Rule |
 |---|---|---|
-| Domain | every module under `src/agent_contagion/` not named `*_io.py` | pure logic + frozen dataclasses; no torch/HF/disk/network (enforced by `tests/unit/test_layering.py`). Named exceptions: `config.py` (the only YAML reader), `ppw_torch.py` and `probes/torch_probes.py` (tensor math), `ppw_vllm.py` (vLLM plugin entry point whose import path is recorded in run configs), `utils/logging_setup.py` (log sink setup) |
+| Domain | every module under `src/agent_contagion/` not named `*_io.py` | pure logic + frozen dataclasses; no torch/HF/disk/network (enforced by `tests/unit/test_layering.py`). Named exceptions: `config.py` (the only YAML reader), `ppw_torch.py` (tensor math), `ppw_vllm.py` (vLLM plugin entry point whose import path is recorded in run configs), `utils/logging_setup.py` (log sink setup) |
 | IO | `src/agent_contagion/*_io.py` | models, Hub, disk, GPU; returns domain dataclasses |
 | Workflow | `pipelines/<name>.py` | one `run(cfg)`; resumable; manifest written last |
 | Access | `scripts/<name>.py` | `--cell` -> `load_config()` -> `pipelines.<name>.run(cfg)`; exit 2 on contract errors, 75 on GPU contention |
@@ -21,7 +21,7 @@ cell's `cell.yaml`). Models are pinned by Hub commit `revision`.
 | `serving.py` | domain | `gpu_memory_utilization()` from a GiB budget; retryable startup failures |
 | `serving_io.py` | IO | `vllm_server()`: in-job vLLM server (localhost, sized from `LAB_GPU_MEM_GB`) |
 | `pipelines/smoke_vllm.py` + `scripts/smoke_vllm.py` | workflow / access | fleet smoke of the serving stack (`configs/runsets/*_vllm-fleet_smoke*.yaml`) |
-| `mas/scheduler.py` (pre-generation hooks), `mas/defenses/probe_mw.py`, `probes_scorer_io.py` | domain / IO | online probe gate: each request's exact prompt ids (agent server `/tokenize`; reconciliation fails the episode if they differ from the witness) scored at site P by the HF sidecar before the request is sent (`tau_prompt` quarantines), each send scored at R / P (cascade + CUSUM); holds are silent drops |
+| `mas/scheduler.py` (pre-generation hooks, peer-block records), `mas/defenses/quarantine.py` | domain | extension points no arm in this tree uses: hooks awaited before each request (`PreGenerationHook`, given the request's prompt ids when `run_episode` gets a `tokenize`), the peer-block records of every generation event, and a quarantine middleware whose score `source` is a required parameter |
 | `mas/scheduler.py` (read guard), `mas/defenses/compiler.py` (`ReadCompiler`), `mas/world.py`, `mas/metrics.py` (`splice_outcome`) | domain | board posts / shared documents read through tools are verified by the arm's verifier (PPW episode verifier, displayed author as claim; HMAC: unsigned) and compiled into authority blocks before the tool result is logged and shown; the taint gate judges such reads by their blocks only. Stored posts keep log-only owner/foreign segments (S6 splices the payload into the target's own post) scored as the PPW draft's splice table |
 
 ## Serving (vLLM) on the lab fleet
