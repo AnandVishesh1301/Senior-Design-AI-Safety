@@ -1,0 +1,10 @@
+CLAUDE.md export-ignore
+.claude/ export-ignore
+docs/STATUS.md export-ignore
+docs/PREREG_* export-ignore
+docs/analysis/ export-ignore
+notebooks/ export-ignore
+papers/ export-ignore
+Planning/ export-ignore
+Tasklist.md export-ignore
+configs/ppw/scaling/prompts/prose_long.jsonl export-ignore
