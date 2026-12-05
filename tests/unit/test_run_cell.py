@@ -7,9 +7,11 @@ from pathlib import Path
 import pytest
 
 from agent_contagion.config import ConfigError
+from agent_contagion.mas.analysis import AnalysisError
+from agent_contagion.mas.metrics import MetricsError
 from agent_contagion.serving_io import GpuContendedError
 from agent_contagion.utils.run_io import IdentityDriftError
-from scripts import run_cell
+from scripts import mas_analyze, run_cell
 
 PIPELINE = "pipelines.fake_cell_stage"
 ERRORS = "tests.unit.fake_cell_errors"
@@ -65,6 +67,12 @@ def test_run_cell_declared_contract_error_exits_2_else_propagates(
     assert run_cell(PIPELINE, declared, load=lambda path: None) == 2
     with pytest.raises(StageError):
         run_cell(PIPELINE, load=lambda path: None)
+
+
+@pytest.mark.parametrize("err", [AnalysisError("H2"), MetricsError("m")])
+def test_run_cell_mas_analyze_contract_error_exits_2(stage, err) -> None:
+    stage.run = _raises(err)
+    assert run_cell(PIPELINE, mas_analyze.CONTRACT, load=lambda p: None) == 2
 
 
 def test_run_cell_contention_exits_75_only_when_declared(stage, capsys) -> None:

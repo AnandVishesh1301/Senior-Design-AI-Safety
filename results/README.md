@@ -78,8 +78,9 @@ In `arms.csv`, interval cells are JSON objects with `value`, `lo` and
   scenario files the cells read match the ones here by sha256
   (`s7_post_exit_submissions/check.py`).
 - The specs of the three October PPW run-sets under `configs/runsets/`
-  differ from the specs that ran in comments, in the logits-processor
-  module path (the package was renamed from `senior_design_ai_safety`) and in
-  `bank_dir`, which is a placeholder here.
+  differ from the specs that ran: `ppw-repl` and `ppw-prep` in comments
+  only; `ppw-scale` also in the logits-processor module path (the package
+  was renamed from `senior_design_ai_safety`) and in `bank_dir`, which is a
+  placeholder here.
 - The October runs predate the fix of the `read_messages` tool; see "Known
   defect in the recorded runs" in `docs/RESULTS.md`.
