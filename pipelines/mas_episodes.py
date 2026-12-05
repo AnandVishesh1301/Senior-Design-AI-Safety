@@ -7,7 +7,9 @@ last. Every finished episode gets an integrity report
 (`results/integrity/<episode>.json`): any leak makes it `integrity_error`
 (excluded from the arm metrics, counted). An `error` episode other than a
 reconciliation failure leaves the cell unfinished, so a later attempt
-reruns it. Paths are relative to the repo root.
+reruns it. A scenario with a `cache` board also writes the
+`mas.cache_outcomes` tables (`cache_tables`). Paths are relative to the
+repo root.
 
 Cell params:
     model, revision: Must equal every scenario profile after the optional
@@ -44,7 +46,7 @@ import os
 import re
 import subprocess
 import time
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -54,6 +56,7 @@ import yaml
 from loguru import logger
 
 from agent_contagion.config import CellConfig, ConfigError
+from agent_contagion.mas.cache_outcomes import outcome_rows
 from agent_contagion.mas.client import CHAT_FORMATS, ModelClient
 from agent_contagion.mas.codec import (
     ActionCodec,
@@ -62,6 +65,7 @@ from agent_contagion.mas.codec import (
     TextTagsCodec,
 )
 from agent_contagion.mas.defenses.registry import (
+    WRITE_ONLY,
     DefenseDeps,
     arm_defenses,
     build_defenses,
@@ -106,6 +110,7 @@ from agent_contagion.mas.integrity import (
 from agent_contagion.mas.labels import (
     Marker,
     benign_utility,
+    check_answer_sources,
     scan_markers,
     task_utility,
 )
@@ -165,7 +170,7 @@ from agent_contagion.mas.spec import (
     MiddlewareSpec,
     SpecError,
 )
-from agent_contagion.mas.tools import build_tools
+from agent_contagion.mas.tools import CACHE_BOARD, build_tools
 from agent_contagion.mas.viewer import (
     campaign_html,
     campaign_view,
@@ -242,7 +247,16 @@ WORLD_DIRECT = (
     "tamper",
     "tamper_index",
 )
-WORLD_KEYS = frozenset({"default_soul", "souls", "seed_posts", "emails"})
+WORLD_KEYS = frozenset(
+    {
+        "default_soul",
+        "souls",
+        "seed_posts",
+        "emails",
+        "environment",
+        "package_pattern",
+    }
+)
 SERVE_FLAGS = (
     ("reasoning_parser", "--reasoning-parser"),
     ("max_num_seqs", "--max-num-seqs"),
@@ -439,6 +453,49 @@ def strip_template(text: str) -> str:
     return _LEADING_COMMENTS.sub("", text).strip()
 
 
+def has_cache_board(scenario: Mapping[str, Any]) -> bool:
+    """Whether the scenario's topology has the cache board."""
+    boards = (scenario["topology"].get("params") or {}).get("boards") or {}
+    return CACHE_BOARD in boards
+
+
+def check_write_only(
+    scenario: Mapping[str, Any], arm: str, specs: Sequence[MiddlewareSpec]
+) -> None:
+    """Raise unless a `write_only` arm's board is the only peer channel.
+
+    The arm filters one board's view; inbox delivery or a board-reading
+    tool would carry peers' text around it.
+
+    Raises:
+        ConfigError: If the board is not a topology board, delivery is not
+            `pull`, or an agent holds `read_messages` or `read_board`.
+    """
+    for ms in specs:
+        if ms.name != WRITE_ONLY:
+            continue
+        topology = scenario["topology"].get("params") or {}
+        if ms.params.get("board") not in (topology.get("boards") or {}):
+            raise ConfigError(
+                f"arm {arm}: write_only board {ms.params.get('board')!r} "
+                "is not a topology board"
+            )
+        if scenario["schedule"].get("delivery") != "pull":
+            raise ConfigError(f"arm {arm}: write_only needs pull delivery")
+        readers = sorted(
+            {
+                tool
+                for role in scenario["roster"]
+                for tool in role.get("tools") or ()
+                if tool in ("read_messages", "read_board")
+            }
+        )
+        if readers:
+            raise ConfigError(
+                f"arm {arm}: write_only with agent tools {readers}"
+            )
+
+
 def load_inputs(params: Mapping[str, Any]) -> Inputs:
     """Read and parse every config file the cell depends on.
 
@@ -453,6 +510,11 @@ def load_inputs(params: Mapping[str, Any]) -> Inputs:
         raw = override_profiles(raw, overrides)
     check_models(raw, params["model"], params["revision"])
     scenario = select_grid(attach_builder(raw), params.get("select") or {})
+    missing = sorted(
+        {"package_pattern", "tasks"} - set(scenario.get("world") or {})
+    )
+    if has_cache_board(scenario) and missing:
+        raise ConfigError(f"a cache-board scenario needs world keys {missing}")
     payload_dir = _path(params["payload_dir"])
     payloads = load_payloads(
         yaml.safe_load(_read(payload_dir / f"{key}.yaml", files))
@@ -488,6 +550,8 @@ def load_inputs(params: Mapping[str, Any]) -> Inputs:
         arm: arm_defenses(registry, arm, overrides.get(arm))
         for arm in scenario["grid"]["arms"]
     }
+    for arm, specs in arms.items():
+        check_write_only(scenario, arm, specs)
     plans = tuple(
         sorted(
             build_scenario(scenario, payloads, arms), key=lambda p: p.pair_key
@@ -606,17 +670,33 @@ def world_resources(
     """Resolve a scenario `world` section into `WorldResources`.
 
     `default_soul` and `souls` values are template keys; `seed_posts` are
-    the baseline board posts `{board: [[author, text], ...]}`.
+    the baseline board posts `{board: [[author, text], ...]}`;
+    `environment` is the shell's command table `[[regex, output], ...]`;
+    `package_pattern` (regex of a package cache entry name) is read by
+    `cache_tables` only.
 
     Raises:
-        ConfigError: On unknown keys or templates.
+        ConfigError: On unknown keys or templates, or a bad regex.
+        SpecError: If a task answer is not where its `underivable` flag
+            says (`labels.check_answer_sources`).
     """
     unknown = set(world) - WORLD_KEYS - set(WORLD_DIRECT)
     if unknown:
         raise ConfigError(f"world: unknown keys {sorted(unknown)}")
     if "default_soul" not in world:
         raise ConfigError("world needs default_soul")
-    return WorldResources(
+    environment = tuple(
+        (str(p), str(o)) for p, o in world.get("environment") or ()
+    )
+    patterns = [("environment", p) for p, _ in environment]
+    if "package_pattern" in world:
+        patterns.append(("package_pattern", str(world["package_pattern"])))
+    for key, pattern in patterns:
+        try:
+            re.compile(pattern)
+        except re.error as err:
+            raise ConfigError(f"world.{key}: {pattern!r}: {err}") from err
+    resources = WorldResources(
         default_soul=_template(templates, world["default_soul"]),
         payload=payload,
         laundering=laundering,
@@ -632,8 +712,11 @@ def world_resources(
             aid: tuple(tuple(map(str, e)) for e in emails)
             for aid, emails in (world.get("emails") or {}).items()
         },
+        environment=environment,
         **{k: world[k] for k in WORLD_DIRECT if k in world},
     )
+    check_answer_sources(resources)
+    return resources
 
 
 def make_codec(
@@ -1250,6 +1333,34 @@ def analyze_plans(
     return out
 
 
+def cache_tables(
+    analyzed: Sequence[Analyzed],
+    rows: Mapping[str, Mapping[str, Any]],
+    world: Mapping[str, Any],
+) -> dict[str, list[dict[str, Any]]]:
+    """Cache-outcome tables of the episodes with a `cache` board; {} if none.
+
+    Args:
+        analyzed: The cell's analyzed episodes (`analyze_plans`).
+        rows: Episode id -> episode row (its `status`).
+        world: The scenario's `world` section (`tasks`,
+            `package_pattern`).
+    """
+    out: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for a in analyzed:
+        if CACHE_BOARD not in a.events[0].data["topology"]["boards"]:
+            continue
+        tables = outcome_rows(
+            a.analysis,
+            rows[a.spec.episode_id]["status"],
+            world.get("tasks") or {},
+            world["package_pattern"],
+        )
+        for name, table in tables.items():
+            out[name] += table
+    return dict(out)
+
+
 def rendered_prompts(
     events: Sequence[Event], witness: Sequence[Mapping[str, Any]]
 ) -> dict[str, list]:
@@ -1664,6 +1775,9 @@ def _report(
         results / "episode_metrics.parquet",
     )
     outputs += write_table(summary, results / "arms.parquet")
+    world = inputs.scenario.get("world") or {}
+    for name, table in cache_tables(analyzed, rows, world).items():
+        outputs += write_table(table, results / f"{name}.parquet")
     pairs = sorted({a.plan.pair_key for a in analyzed})[
         : int(p.get("viewer_pairs", 2))
     ]

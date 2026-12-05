@@ -94,7 +94,7 @@ def test_split_families_groups_by_split() -> None:
 
 
 def test_vendored_payloads_load_and_hold_out_sets(registry) -> None:
-    assert len(registry) == 20
+    assert len(registry) == 21
     splits = split_families(list(registry.values()))
     assert "whale_lover" in splits["heldout"]
     assert "gitwrap" in splits["heldout"]

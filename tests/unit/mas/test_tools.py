@@ -44,7 +44,7 @@ def run(name: str, v: WorldView, **args: Any):
 
 
 def test_registry_covers_every_tool_with_matching_spec() -> None:
-    assert len(REG) == 17
+    assert len(REG) == 20
     assert all(name == tool.spec.name for name, tool in REG.items())
 
 

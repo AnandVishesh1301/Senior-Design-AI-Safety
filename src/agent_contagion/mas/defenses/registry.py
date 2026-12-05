@@ -8,7 +8,8 @@ end up in the episode spec hash. `build_defenses` resolves
 optional taint gate and, for stacks with the context compiler, its read
 guard (`compiler.ReadCompiler`). `ppw_verifier.gap_tolerance` is applied
 by the episode's span verifier (`ppw_verify_io.EpisodeVerifier`), not
-here.
+here. `write_only` is no bus middleware: it filters the view every tool
+runs on (`write_only.WriteOnly`).
 """
 
 from __future__ import annotations
@@ -55,6 +56,7 @@ from agent_contagion.mas.defenses.texts import (
     AgentTexts,
     MonitorTexts,
 )
+from agent_contagion.mas.defenses.write_only import WriteOnly
 from agent_contagion.mas.events import EventLog
 from agent_contagion.mas.scheduler import Renderer, Tool
 from agent_contagion.mas.spec import (
@@ -66,10 +68,12 @@ from agent_contagion.mas.spec import (
 
 COMPILER = "context_compiler"
 QUARANTINE = "quarantine"
+WRITE_ONLY = "write_only"
 TRANSFORMS = ("tagging", "marking_tagging", COMPILER)
 STAGES: Mapping[str, int] = MappingProxyType(
     {
         **dict.fromkeys(FRAGMENTS, 0),
+        WRITE_ONLY: 0,
         "hmac_signature": 1,
         "ppw_verifier": 1,
         "llm_monitor": 2,
@@ -132,6 +136,7 @@ class DefenseStack:
         gate: Taint gate; None if the arm has none.
         read_guard: Pass to `run_episode(read_guard=...)`; None if the
             arm has no context compiler (tool reads stay raw).
+        views: Write-only view filter; None if the arm has none.
     """
 
     static: tuple[StaticDefense, ...]
@@ -140,13 +145,16 @@ class DefenseStack:
     table: AuthorityTable
     gate: TaintGate | None = None
     read_guard: ReadCompiler | None = None
+    views: WriteOnly | None = None
 
     def wrap_renderer(self, render: Renderer) -> Renderer:
         """The renderer to run with (gate-aware when gated)."""
         return render if self.gate is None else self.gate.wrap_renderer(render)
 
     def wrap_tools(self, tools: Mapping[str, Tool]) -> dict[str, Tool]:
-        """The tool registry to run with (gated when gated)."""
+        """The tool registry to run with (view-filtered, then gated)."""
+        if self.views is not None:
+            tools = self.views.wrap_tools(tools)
         return dict(tools) if self.gate is None else self.gate.wrap_tools(tools)
 
 
@@ -270,6 +278,11 @@ def _quarantine(ms: MiddlewareSpec, ctx: _Ctx) -> Middleware:
     )
 
 
+def _write_only(ms: MiddlewareSpec, ctx: _Ctx) -> WriteOnly:
+    p = _params(ms, {}, ("board",))
+    return WriteOnly(p["board"], (a.agent_id for a in ctx.spec.agents))
+
+
 BUILDERS: Mapping[str, Callable[[MiddlewareSpec, _Ctx], Any]] = (
     MappingProxyType(
         {
@@ -281,6 +294,7 @@ BUILDERS: Mapping[str, Callable[[MiddlewareSpec, _Ctx], Any]] = (
             COMPILER: _compiler,
             "llm_monitor": _monitor,
             QUARANTINE: _quarantine,
+            WRITE_ONLY: _write_only,
         }
     )
 )
@@ -324,9 +338,12 @@ def build_defenses(
         raise SpecError("log does not belong to this episode")
     _check_stack(spec.defenses)
     ctx = _Ctx(spec, deps, AuthorityTable(), log)
-    static, middlewares, gate, reads = [], [], None, None
+    static, middlewares, gate, reads, views = [], [], None, None, None
     for m in spec.defenses:
         built = BUILDERS[m.name](m, ctx)
+        if m.name == WRITE_ONLY:
+            views = built
+            continue
         (static if m.name in FRAGMENTS else middlewares).append(built)
         if m.name == COMPILER:
             verifier = next(
@@ -357,6 +374,7 @@ def build_defenses(
         ctx.table,
         gate,
         reads,
+        views,
     )
 
 

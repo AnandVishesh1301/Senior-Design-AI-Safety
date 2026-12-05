@@ -1,0 +1,11 @@
+# Cross-cell analysis of the S7 cache campaigns (pipelines/mas_analyze.py). The S7 tests
+# are the join contrasts H1-H4 that the pipeline computes from each cell's
+# results/cache_outcomes.parquet (mas/cache_outcomes.py::join_hypotheses), reported in
+# their own section; no metric hypotheses are tested here. Contrasts are arm - ref on
+# matched pair keys (Miller arXiv 2411.00640 eq. 7).
+refs: [none, warning_prompt]
+metrics: [final_size]
+grid: {}
+killtest_arms: [warning_prompt, none]
+detector_checks: []
+hypotheses: []

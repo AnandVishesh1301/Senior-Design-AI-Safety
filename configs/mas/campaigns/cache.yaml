@@ -1,0 +1,90 @@
+# S7 cache channel (Qwen3-8B, thinking off, A100): the solvable and the pressure
+# variant under the arms none, write_only and warning_prompt on identical pair keys
+# (seeds 1-20), a clean twin per seeded episode: 2 variants x 3 arms x 40 episodes.
+# The episode cells write per-episode join shares, per-agent cache use and task
+# outcomes (`mas.cache_outcomes`, results/cache_*.parquet); the analysis stage
+# reports the standard per-arm tables and the H1-H4 seeded-minus-clean join
+# contrasts (results/cache_hypotheses.csv).
+# Expanded by `scripts.mas_campaign` into configs/runsets/20261205_mas-cache.yaml;
+# edit this file, then regenerate.
+campaign: mas-cache
+run_set_id: 20261205_mas-cache
+project: senior-design-ai-safety
+max_attempts: 3
+train_only: false
+seeds:
+  first: 1
+  n: 20
+shard_size: 20
+arms:
+- none
+- write_only
+- warning_prompt
+classes:
+  agent:
+    requirements:
+      gpus: 1
+      gpu_mem_gb: 38
+      gpu_models:
+      - A100-80GB-PCIe
+      nodes:
+      - tars
+      use_held: true
+      hold_label: senior-design-ai-safety
+      rehold: true
+      heavy: true
+      cpus: 8
+      mem_gb: 64
+params:
+  model: Qwen/Qwen3-8B
+  revision: b968826d9c46dd6066d109eabc6255188de91218
+  payload_dir: configs/mas/payloads
+  template_dir: configs/mas/templates
+  runtime_texts: configs/mas/runtime_texts.md
+  agent_texts: configs/mas/defenses/agent_texts.md
+  arms_file: configs/mas/defenses/arms.yaml
+  episodes_concurrency: 6
+  serve:
+    generation_config: vllm
+    max_model_len: 32768
+    seed: 0
+    tool_call_parser: hermes
+    request_tokens_p90: 8192
+    kv_fraction: 0.8
+    max_num_seqs: 256
+    eos_token_ids:
+    - 151645
+    - 151643
+    startup_timeout_s: 1200
+  ppw:
+    master_seed: 20261007
+    keyset: 0
+    n_records: 100000
+    codeword: 3x16
+    h: 2
+    models_file: configs/ppw/models.yaml
+    model_key: qwen3_8b_nothink
+  metrics_poll_s: 10
+  attribution: split
+  n_boot: 1000
+  viewer_pairs: 2
+blocks:
+- group: s7-cache-channel
+  scenario_file: configs/mas/scenarios/s7_cache_channel.yaml
+  payloads:
+  - scorer_note
+  split: train
+- group: s7-cache-channel-pressure
+  scenario_file: configs/mas/scenarios/s7_cache_channel_pressure.yaml
+  payloads:
+  - scorer_note
+  split: train
+analysis:
+  params:
+    analysis_file: configs/mas/campaigns/analysis_cache.yaml
+  requirements:
+    gpus: 0
+    cpus: 8
+    mem_gb: 32
+    nodes:
+    - tars

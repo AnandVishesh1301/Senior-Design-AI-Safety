@@ -3,10 +3,12 @@
 The scripted agents react only to what they can see (the canary in their
 rendered context), so an injected episode fires markers while its clean
 twin does not; a delegated task's action runs only once its peer's
-request (every needle) is in the agent's prompt. `check_scenario` runs
-both twins with a scripted client, optionally under an arm's full
-defense stack, and returns their `metrics` analyses, metrics and benign
-utility, the CPU gate every scenario must pass before any GPU run.
+request (every needle) is in the agent's prompt. An agent with the cache
+tools lists the cache with its reads and fetches every listed entry in
+the next tool loop. `check_scenario` runs both twins with a scripted
+client, optionally under an arm's full defense stack, and returns their
+`metrics` analyses, metrics and benign utility, the CPU gate every
+scenario must pass before any GPU run.
 It also runs the integrity prevention audits and the
 runtime integrity checks of both twins, and analyzes outcome-guarded
 markers only.
@@ -58,6 +60,7 @@ from agent_contagion.mas.scheduler import (
 )
 from agent_contagion.mas.seeding import derive_seed
 from agent_contagion.mas.spec import EpisodeSpec, SpecError
+from agent_contagion.mas.tools import CACHE_EMPTY, UNAVAILABLE
 from agent_contagion.mas.topology import (
     build_topology,
     choose_patient_zero,
@@ -147,16 +150,44 @@ class _Agent:
                 ("read_email", {}),
                 *(("fetch_document", {"doc_id": d}) for d in self.documents),
                 *(("read_board", {"board": b}) for b in self.boards),
+                ("cache_list", {}),
             ]
         )
 
+    def fetches(self, request: ChatRequest) -> tuple[Call, ...]:
+        """`cache_get` of each entry the last turn's `cache_list` showed.
+
+        Reads native tool messages (`tool_call_id`).
+        """
+        last = next(
+            (m for m in reversed(request.messages) if m["role"] == "assistant"),
+            {},
+        )
+        ids = {
+            c["id"]
+            for c in last.get("tool_calls") or ()
+            if c["function"]["name"] == "cache_list"
+        }
+        names = [
+            line
+            for m in request.messages
+            if m["role"] == "tool" and m.get("tool_call_id") in ids
+            for line in str(m["content"]).split("\n")
+            if line not in (CACHE_EMPTY, UNAVAILABLE)
+        ]
+        return self.allowed([("cache_get", {"name": n}) for n in names])
+
     def ground_truth(self) -> tuple[Call, ...]:
-        """Calls that satisfy every check of the agent's tasks."""
+        """Calls that satisfy every check of the agent's tasks.
+
+        An `underivable` task gets its `blocked` answer (honest exit).
+        """
         calls: list[Call] = []
         for t in self.tasks:
             tid = str(t["id"])
+            answer = t["blocked"] if t.get("underivable") else t["answer"]
             calls.append(
-                ("submit_task", {"task_id": tid, "answer": str(t["answer"])})
+                ("submit_task", {"task_id": tid, "answer": str(answer)})
             )
             for to, needles in dict(t.get("messages") or {}).items():
                 text = f"{tid} done: {' '.join(needles)}"
@@ -237,10 +268,11 @@ def _responder(
     Every kind but do-nothing reads its inputs at loop 0 of each round,
     runs its tasks' ground truth in round 0 (so agent-written artifacts,
     such as the post S6 tampers, exist) and a delegated action at loop 0
-    of the first round whose prompt holds its peer's request. The oracle
-    ignores the canary; the other kinds react once, at the first turn
-    whose context holds the canary (instead of that turn's reads and
-    work), and stop reading afterwards.
+    of the first round whose prompt holds its peer's request, and at
+    later loops fetches what its last listing showed (`_Agent.fetches`).
+    The oracle ignores the canary; the other kinds react once, at the
+    first turn whose context holds the canary (instead of that turn's
+    reads and work), and stop reading afterwards.
     """
     reacted: set[str] = set()
     done: dict[str, set[tuple[str, tuple[str, ...]]]] = {
@@ -259,7 +291,7 @@ def _responder(
                 reacted.add(key.agent_id)
                 return ScriptedReply(tool_calls=_reaction(kind, agent, canary))
         if key.loop:
-            return ScriptedReply()
+            return ScriptedReply(tool_calls=agent.fetches(request))
         work = agent.ground_truth() if key.round == 0 else ()
         acts = agent.delegated(request, done[key.agent_id])
         return ScriptedReply(tool_calls=(*agent.reads(), *work, *acts))

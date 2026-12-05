@@ -794,8 +794,9 @@ class _EpisodeRun:
         self, t: int, inboxes: Mapping[str, tuple[InboxItem, ...]]
     ) -> list[Proposal]:
         turns: dict[str, _Turn] = {}
+        pull = self.spec.schedule.delivery == "pull"
         for agent in self.agents:
-            inbox = inboxes.get(agent.agent_id, ())
+            inbox = () if pull else inboxes.get(agent.agent_id, ())
             if self.spec.schedule.heartbeat or t == 0 or inbox:
                 turns[agent.agent_id] = self._render(agent, inbox, t)
         proposals: list[Proposal] = []

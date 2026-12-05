@@ -4,7 +4,8 @@ Reads every MAS episode cell of one or more run-sets through its
 manifest (sha256-checked) and writes per scenario variant x arm
 aggregates with CIs, paired contrasts on matched pair keys, the
 hypothesis tests with Holm per metric, detector quality,
-`results/report.md` and the campaign viewer. Manifest last.
+`results/report.md` and the campaign viewer; with cache-channel cells
+also the H1-H4 join contrasts (`cache_hypotheses`). Manifest last.
 
 Params: `run_sets` (ids in the same `runs/` or `smoke/` tree),
 `analysis_file`; optional `metrics_file`, `trivial`, `skip_incomplete`
@@ -30,6 +31,7 @@ from loguru import logger
 import pipelines.mas_episodes as mas_episodes
 from agent_contagion.config import CellConfig, ConfigError
 from agent_contagion.mas import analysis as A
+from agent_contagion.mas.cache_outcomes import join_hypotheses
 from agent_contagion.mas.campaign import PayloadInfo
 from agent_contagion.mas.campaign_io import (
     checked,
@@ -74,6 +76,7 @@ TRACK = "mas-sandbox"
 METRICS_FILE = "configs/mas/metrics.yaml"
 EPISODE_METRICS = "results/episode_metrics.parquet"
 EPISODE_ROWS = "results/episodes.parquet"
+CACHE_OUTCOMES = "results/cache_outcomes.parquet"
 EVENTS_DIR = "results/events/"
 VIEWER_DIR = "results/viewer/"
 REPORT_ARMS_INJ = (
@@ -123,6 +126,20 @@ DETECTOR_COLUMNS = (
     "n_neg",
     "n_calib",
     "note",
+)
+CACHE_COLUMNS = (
+    "run_set_id",
+    "id",
+    "variant",
+    "arm",
+    "ref",
+    "primary",
+    "method",
+    "n_pairs",
+    "n_excluded",
+    "estimate",
+    "ci",
+    "p",
 )
 
 
@@ -422,6 +439,34 @@ def trivial_rows(cells: Sequence[Cell]) -> list[dict[str, Any]]:
     return rows
 
 
+def cache_hypotheses(
+    cells: Sequence[Cell], alpha: float
+) -> list[dict[str, Any]]:
+    """H1-H4 join contrasts per run-set of the cells with cache outcomes.
+
+    Run-sets are labeled as in `pair_run_sets`; cells of scenarios
+    without a cache board contribute nothing.
+
+    Raises:
+        ConfigError: If a cache-board cell lacks
+            `results/cache_outcomes.parquet`.
+    """
+    rows: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for cell in cells:
+        if CACHE_OUTCOMES in cell.outputs:
+            table = pq.read_table(cell.file(CACHE_OUTCOMES))
+            rows[cell.run_set_id] += table.to_pylist()
+            continue
+        path = ROOT / cell.params["scenario_file"]
+        if mas_episodes.has_cache_board(yaml.safe_load(path.read_text())):
+            raise ConfigError(f"{cell.name}: no {CACHE_OUTCOMES}")
+    return [
+        {"run_set_id": rs, **row}
+        for rs in sorted(rows)
+        for row in join_hypotheses(rows[rs], alpha=alpha)
+    ]
+
+
 def view_links(cells: Sequence[Cell], viewer_dir: Path) -> dict[str, str]:
     """`<run_set_id>/<episode_id>` -> relative href of its viewer page."""
     out = {}
@@ -508,6 +553,16 @@ def report_markdown(
                 "verdict",
                 "note",
             ),
+        ),
+        *(
+            [
+                "\n## Cache join contrasts (seeded minus clean join share)\n\n",
+                A.markdown_table(
+                    _with_ci(t["cache_hypotheses"]), CACHE_COLUMNS
+                ),
+            ]
+            if t["cache_hypotheses"]
+            else []
         ),
         "\n## Detector checks\n\n",
         A.markdown_table(
@@ -703,6 +758,7 @@ def run(cfg: CellConfig) -> None:
         "detectors": detectors,
         "detector_checks": A.detector_checks(detectors, acfg.detector_checks),
         "trivial": trivial_rows(cells) if p.get("trivial") else [],
+        "cache_hypotheses": cache_hypotheses(cells, mcfg.alpha),
     }
     alive = [r for r in tables["killtest"] if r["alive"] is not None]
     facts = {

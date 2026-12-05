@@ -31,6 +31,7 @@ MONITOR = {
 EXPECTED = {
     "none": ((), (), False),
     "warning_prompt": (("warning_prompt",), (), False),
+    "write_only": ((), (), False),
     "tagging": ((), ("tagging",), False),
     "marking_tagging": (("marking_rules",), ("marking_tagging",), False),
     "hmac_signature": (
