@@ -74,6 +74,10 @@ Consistent targets by table of the draft:
 
 The per-target values are in
 `results/20261007_ppw-repl/aggregate/all/results/target_table.csv`.
+Its `table` column names the draft table, or `text:<topic>` for a number
+stated in the draft's prose; `tex` (`L<n>`, also in
+`configs/ppw/targets.yaml`) is the line of the draft's unpublished LaTeX
+source that states the target.
 
 ![Consistent and inconsistent replication targets per table](figures/fig_ppw_replication.png)
 
