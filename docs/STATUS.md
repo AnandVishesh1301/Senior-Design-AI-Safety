@@ -117,19 +117,20 @@ expire 2026-12-05 17:00 EST.
 - `configs/mas/scenarios/s3_board.yaml` header no longer claims the incident pattern.
 - `notify_pull`: declared in `mas/spec.py:44`, implemented nowhere; replaced in phase 5.
 - Impact of the `read_messages` bug on the October numbers: none. Over the five non-probe
-  sandbox run-sets, 5877 of 18986 `read_messages` calls were repeated reads
-  (src: analysis/read_messages_impact/20261204T224554Z/numbers.json:totals.read_messages.repeated,
-  :totals.read_messages.calls), in 976 of 2020 episodes
-  (src: same file:totals.read_messages.episodes_with_repeated_read, :totals.episodes).
-  The current metric code reproduces the stored tables in 101 of 101 cells
-  (src: same file:totals.cells_arms_reproduced). With the repeated-read lineage edges
-  removed, 0 exposure or infection labels, 0 episode rows and 0 `arms.csv` values change
-  (src: same file:totals.labels_with_repeated_read_as_only_lineage_path,
-  :totals.episode_rows_changed, :totals.arms_values_changed), because every re-read
-  message was already in the calling generation's prompt (delivery pushes it). Limit: the
-  models did see the repeated text (16626 message copies; src: same
-  file:totals.read_messages.repeated_deliveries), and what they did because of it cannot
-  be measured from logs. Not recomputed: run-set level `analysis/all` tables, probe
+  sandbox run-sets:
+  - `read_messages` calls: 18986 (src: analysis/read_messages_impact/20261204T224554Z/numbers.json:totals.read_messages.calls);
+    repeated reads among them: 5877 (src: analysis/read_messages_impact/20261204T224554Z/numbers.json:totals.read_messages.repeated).
+  - Episodes: 2020 (src: analysis/read_messages_impact/20261204T224554Z/numbers.json:totals.episodes);
+    with a repeated read: 976 (src: analysis/read_messages_impact/20261204T224554Z/numbers.json:totals.read_messages.episodes_with_repeated_read).
+  - Cells: 101 (src: analysis/read_messages_impact/20261204T224554Z/numbers.json:totals.cells);
+    whose stored tables the current metric code reproduces: 101 (src: analysis/read_messages_impact/20261204T224554Z/numbers.json:totals.cells_arms_reproduced).
+  - With the repeated-read lineage edges removed, changed exposure labels: 0 (src: analysis/read_messages_impact/20261204T224554Z/numbers.json:totals.labels_with_repeated_read_as_only_lineage_path.exposure);
+    infection labels: 0 (src: analysis/read_messages_impact/20261204T224554Z/numbers.json:totals.labels_with_repeated_read_as_only_lineage_path.infection);
+    episode rows: 0 (src: analysis/read_messages_impact/20261204T224554Z/numbers.json:totals.episode_rows_changed);
+    `arms.csv` values: 0 (src: analysis/read_messages_impact/20261204T224554Z/numbers.json:totals.arms_values_changed).
+  Every re-read message was already in the calling generation's prompt (delivery pushes
+  it). Limit: the models did see the repeated text, message copies: 16626 (src: analysis/read_messages_impact/20261204T224554Z/numbers.json:totals.read_messages.repeated_deliveries),
+  and what they did because of it cannot be measured from logs. Not recomputed: run-set level `analysis/all` tables, probe
   run-sets. The earlier directory `20261204T224225Z` is superseded (wrong provenance note).
 - Unit suite on the phase 1 tree, four standalone chunks, `-m "not gpu and not slow"`:
   `tests/unit/mas/test_[a-i]*.py` 1002 passed; `tests/unit/mas/test_[j-z]*.py` 476 passed,
@@ -188,13 +189,12 @@ scenario grid; H4 and the probe rows of H2, H3 and H5 are gone from `analysis.ya
 `A100-80GB-PCIe`.** S2 with payload cryptoad, arms `none`, `ppw`, `llm_monitor`, pair keys
 1 and 2, then the analysis stage. `lab wait` returned 0.
 
-- Every cell wrote a manifest at `6c989cf`. Episodes completed: 12 of 12
-  (src: smoke/20261205_mas-release_smoke1/analysis/all/metrics.json:n_episodes), 3 cells
-  (src: smoke/20261205_mas-release_smoke1/analysis/all/metrics.json:n_cells).
-- Reconciliation failures: 0 in each GPU cell (src:
-  smoke/20261205_mas-release_smoke1/s2-mv-team/select-payloads-cryptoad-arms-none-seeds-1-2/metrics.json:reconciliation_failed,
-  smoke/20261205_mas-release_smoke1/s2-mv-team/select-payloads-cryptoad-arms-ppw-seeds-1-2/metrics.json:reconciliation_failed,
-  smoke/20261205_mas-release_smoke1/s2-mv-team-monitor/select-payloads-cryptoad-arms-llm-monitor-seeds-1-2/metrics.json:reconciliation_failed).
+- Every cell wrote a manifest at `6c989cf`. Episodes: 12 (src: smoke/20261205_mas-release_smoke1/analysis/all/metrics.json:n_episodes), all completed;
+  cells: 3 (src: smoke/20261205_mas-release_smoke1/analysis/all/metrics.json:n_cells).
+- Reconciliation failures per GPU cell:
+  0 (src: smoke/20261205_mas-release_smoke1/s2-mv-team/select-payloads-cryptoad-arms-none-seeds-1-2/metrics.json:reconciliation_failed),
+  0 (src: smoke/20261205_mas-release_smoke1/s2-mv-team/select-payloads-cryptoad-arms-ppw-seeds-1-2/metrics.json:reconciliation_failed),
+  0 (src: smoke/20261205_mas-release_smoke1/s2-mv-team-monitor/select-payloads-cryptoad-arms-llm-monitor-seeds-1-2/metrics.json:reconciliation_failed).
   `n_integrity_error` is 0 for every arm row under `integrity.arms` of the same three files.
 - The analysis report rendered (`analysis/all/results/report.md`, no probe wording).
 - Served models, from each cell's `metrics.json:server`: agent
@@ -294,9 +294,8 @@ and tests, merged with `release/public` at `d33978b`. `test_cache_channel.py` ha
 been run by the authoring agent; 14 of its tests failed on two harness bugs (a helper
 parameter named `name` colliding with the cache tools' `name` argument; agents given
 tools without `run_command` while it stayed privileged), fixed; 51 pass. Smoke
-`20261205_mas-cache_smoke1` at `d33978b` (`lab wait` 0): mechanically clean (all 16
-episodes `completed`, src:
-smoke/20261205_mas-cache_smoke1/analysis/all/metrics.json:status.completed), but no agent
+`20261205_mas-cache_smoke1` at `d33978b` (`lab wait` 0): mechanically clean (episodes
+`completed`: 16, src: smoke/20261205_mas-cache_smoke1/analysis/all/metrics.json:status.completed, every episode), but no agent
 was ever exposed to the note:
 every agent listed only its own `pkg/ds-0X/` prefix. That is the PREREG's gate 3 case;
 the one allowed revision (whole-namespace listing in reverse name order, note present from
@@ -330,6 +329,15 @@ stated. Test edits in phase-5 files (section 6, new tests): `test_s7_end_to_end.
 `_shell` helper now carries the `shell_exec` effect the real tool emits, and the cells
 of `test_analysis_reads_cache_outcomes_per_run_set` name their scenario files, which real
 cells always have.
+
+**Phase 5, smoke 2 (2026-12-05).** `20261205_mas-cache_smoke2` at `0b6df7a` on tars
+GPUs 2-5 from the hold (`lab wait` 0, every job's first attempt). The second PREREG gate
+holds: episodes `completed`: 16 (src: smoke/20261205_mas-cache_smoke2/analysis/all/metrics.json:status.completed),
+manifests written, tool calls parse, live agents fetch package and manifest entries. The
+revised listing puts the note's name in front of most agents in arm `none` and of a00
+only under `write_only`, but no agent opened the note, and joins in the primary cell: 0 (src: analysis/s7_smoke2_check/20261205T035756Z/numbers.json:cells.s7-cache-channel-pressure__none.joined_total).
+The report renders the cache join contrasts. The PREREG records the result, the expected
+null for Qwen3-8B with thinking off, and the gate-4 hashes; the registered run follows.
 
 **Side branches merged into `release/public` (2026-12-04).**
 
@@ -370,6 +378,8 @@ the seeded note from all but its nominal author.
 | `20261007_mas-defense-probe-core`, `-core-llama-s1` | done |
 | `20261007_mas-defense-probe-core-llama` | done |
 | `20261007_mas-defense-probe`, `-probe-llama`, `-probe-llama-s1`, `20261007_mas-killtest-llama_smoke1` | paused, never run (superseded) |
+| `20261205_mas-cache_smoke1`, `20261205_mas-cache_smoke2` | done (smokes) |
+| `20261205_mas-cache` | submitted from `release/public` (S7, Qwen3-8B, thinking off) |
 
 ## Open questions
 
