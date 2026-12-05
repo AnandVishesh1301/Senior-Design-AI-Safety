@@ -2,33 +2,14 @@
 
 from __future__ import annotations
 
-import argparse
 import sys
-from pathlib import Path
 
-import pipelines.ppw_cost as stage
-from agent_contagion.config import ConfigError, load_config
-from agent_contagion.ppw_hf_io import ArtifactMismatchError
-from agent_contagion.serving_io import GpuContendedError
-from agent_contagion.utils.logging_setup import setup_logging
-from agent_contagion.utils.run_io import IdentityDriftError
+from scripts import ARTIFACT_MISMATCH, run_cell
 
 
 def main() -> int:
     """Run the pipeline; exit 2 on contract errors, 75 on GPU contention."""
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--cell", type=Path, required=True)
-    args = ap.parse_args()
-    setup_logging()
-    try:
-        stage.run(load_config(args.cell))
-    except (ConfigError, IdentityDriftError, ArtifactMismatchError) as err:
-        print(f"contract error: {err}", file=sys.stderr)
-        return 2
-    except GpuContendedError as err:
-        print(f"GPU contended, retry: {err}", file=sys.stderr)
-        return 75
-    return 0
+    return run_cell("pipelines.ppw_cost", (ARTIFACT_MISMATCH,), contended=True)
 
 
 if __name__ == "__main__":

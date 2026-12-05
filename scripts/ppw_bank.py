@@ -2,29 +2,14 @@
 
 from __future__ import annotations
 
-import argparse
 import sys
-from pathlib import Path
 
-import pipelines.ppw_bank as ppw_bank
-from agent_contagion.config import ConfigError, load_config
-from agent_contagion.ppw_hf_io import ArtifactMismatchError
-from agent_contagion.utils.logging_setup import setup_logging
-from agent_contagion.utils.run_io import IdentityDriftError
+from scripts import ARTIFACT_MISMATCH, run_cell
 
 
 def main() -> int:
     """Run the pipeline; exit 2 on contract errors."""
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--cell", type=Path, required=True)
-    args = ap.parse_args()
-    setup_logging()
-    try:
-        ppw_bank.run(load_config(args.cell))
-    except (ConfigError, IdentityDriftError, ArtifactMismatchError) as err:
-        print(f"contract error: {err}", file=sys.stderr)
-        return 2
-    return 0
+    return run_cell("pipelines.ppw_bank", (ARTIFACT_MISMATCH,))
 
 
 if __name__ == "__main__":
