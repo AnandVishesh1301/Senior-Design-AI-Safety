@@ -472,6 +472,12 @@ ruff clean; layering includes `cell.py` and `effects.py`.
     `AnalysisError`, the new contract.
   - `tests/unit/mas/test_defenses_registry.py`: the needles `judge` and `cusum` are
     restored.
+- **Gate G8 met at `243478a`** (merge of PR `#17`). Fresh export (`git archive`, `615`
+  files, no agent files), new venv from `uv sync`; unit chunks `985 passed`;
+  `563 passed, 2 deselected`; `1204 passed, 1 deselected`; `818 passed, 12 deselected`;
+  the README episode passes; `ruff check` clean; `282` files formatted. Privacy scan of
+  that export: clean as above; the only agent-file names are the export-ignore and
+  ignore rules in `.gitattributes` and `.gitignore`.
 - Next: phase `9`, the new public repo, needs the user's go.
 
 **Phase 7, gate G7 met (2026-12-05, `claude-opus-5-5`) at `4b043f4`.**
