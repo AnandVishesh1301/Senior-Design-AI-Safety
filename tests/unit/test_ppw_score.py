@@ -282,7 +282,7 @@ def world(tmp_path_factory) -> Iterator[dict]:
             **over,
         }
         (exp_dir / f"{name}.yaml").write_text(yaml.safe_dump(raw))
-    prep = root / "home" / "labdata" / PROJECT / "smoke" / PREP_SET
+    prep = root / "smoke" / PREP_SET
     uni = prep / "nullprep" / "all"
     uni.mkdir(parents=True)
     words = tuple(WORDS[:150])
@@ -731,7 +731,8 @@ def test_realverify_done_cell_skips_and_drift_raises(world, e03) -> None:
 def test_check_edits_detects_stage_mismatch(e03) -> None:
     rows = [c for c in _conds(e03["score"]) if c["edit"] != "none"]
     unigram, _ = verify.load_unigram(
-        PROJECT, {"prep_run_set": PREP_SET, "prep_tree": "smoke"}
+        e03["score"].parents[3],
+        {"prep_run_set": PREP_SET, "prep_tree": "smoke"},
     )
     assert verify.check_edits(rows, unigram, RUN_SET, "E03t") == len(rows)
     edited = [r for r in rows if r["edit_rate"] > 0]

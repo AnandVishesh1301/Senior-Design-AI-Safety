@@ -473,7 +473,8 @@ class Hypothesis:
     """One pre-registered directional contrast.
 
     Attributes:
-        id: `H1`..`H7` (several tests may share an id).
+        id: Hypothesis id from the campaign config (several tests may
+            share an id).
         variants: Scenario variants it is tested on, one test each.
         direction: `less` / `greater` (a - b; Holm per metric),
             `equivalent` (CI inside +-margin) or `noninferior` (lo >

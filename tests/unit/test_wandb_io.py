@@ -23,7 +23,7 @@ def _cfg(params: dict, local: Path | None = None) -> CellConfig:
 
 
 def test_run_settings_without_wandb_block_is_none() -> None:
-    assert wandb_io.run_settings(_cfg({"seed": 0}), "probes") is None
+    assert wandb_io.run_settings(_cfg({"seed": 0}), "mas-sandbox") is None
 
 
 def test_run_settings_unknown_track_raises() -> None:
@@ -53,8 +53,8 @@ def test_run_settings_entity_is_the_cells_or_unset() -> None:
 
 def test_run_settings_id_is_deterministic_per_cell(monkeypatch) -> None:
     monkeypatch.delenv("LAB_SMOKE", raising=False)
-    a = wandb_io.run_settings(_cfg({"wandb": {"x": 1}}), "probes")
-    b = wandb_io.run_settings(_cfg({"wandb": {"x": 1}}), "probes")
+    a = wandb_io.run_settings(_cfg({"wandb": {"x": 1}}), "mas-sandbox")
+    b = wandb_io.run_settings(_cfg({"wandb": {"x": 1}}), "mas-sandbox")
     assert a["id"] == b["id"] and len(a["id"]) == 24
     assert "smoke" not in a["tags"]
 
@@ -70,11 +70,11 @@ def test_wandb_run_marks_failed_run_and_reraises(
     monkeypatch.setitem(sys.modules, "wandb", fake)
     cfg = _cfg({"wandb": {"mode": "offline"}}, tmp_path)
     with pytest.raises(RuntimeError):
-        with wandb_io.wandb_run(cfg, "probes"):
+        with wandb_io.wandb_run(cfg, "mas-sandbox"):
             raise RuntimeError("boom")
     assert finished == [1]
 
 
 def test_wandb_run_no_block_yields_none() -> None:
-    with wandb_io.wandb_run(_cfg({}), "probes") as run:
+    with wandb_io.wandb_run(_cfg({}), "mas-sandbox") as run:
         assert run is None

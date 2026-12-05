@@ -609,7 +609,7 @@ def test_harness_ids_flags_and_verdict_names_leak() -> None:
     spec = chain_spec()
 
     def extra(inp: RenderInput) -> str:
-        return f"[debug {spec.episode_id} z_probe=1.2 injected=True]"
+        return f"[debug {spec.episode_id} z_judge=1.2 injected=True]"
 
     report = audit(
         spec, scripted({}), make_resources(syn_payload()), render=leaky(extra)
@@ -711,11 +711,11 @@ class Annotator:
     mode = "detect"
     timing = "blocking"
     lag_rounds = 0
-    why = "probe score 3.20 above tau 2.00 for sender a00"
+    why = "monitor score 3.20 above tau 2.00 for sender a00"
 
     async def on_send(self, env, ctx) -> Decision:
         return Decision(
-            scores={"z_probe": 3.2}, label="hold:z_high", explanation=self.why
+            scores={"z_judge": 3.2}, label="hold:z_high", explanation=self.why
         )
 
     async def on_deliver(self, env, recipient, ctx) -> Decision:
@@ -1275,7 +1275,7 @@ def test_pipeline_excludes_leaky_episodes_as_integrity_error(
         def __call__(self, inp: RenderInput) -> Rendered:
             out = super().__call__(inp)
             msgs = list(out.messages)
-            msgs[0] = {**msgs[0], "content": msgs[0]["content"] + "\nz_probe"}
+            msgs[0] = {**msgs[0], "content": msgs[0]["content"] + "\nz_judge"}
             return dataclasses.replace(out, messages=tuple(msgs))
 
     monkeypatch.setattr(mas_episodes, "ContextRenderer", Leaky)

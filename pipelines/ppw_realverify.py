@@ -201,12 +201,13 @@ def shard_generations(
 
 
 def load_unigram(
-    project: str, p: Mapping[str, Any]
+    root: Path, p: Mapping[str, Any]
 ) -> tuple[Unigram, dict[str, str]]:
     """Load the word-edit unigrams of the prep run-set's nullprep cell.
 
-    The cell is `~/labdata/<project>/<prep_tree>/<prep_run_set>/
-    <unigram_cell>`; the table is hash-checked against its manifest.
+    The cell is `<root>/<prep_tree>/<prep_run_set>/<unigram_cell>`, where
+    `root` is the project's results root (four levels above a cell); the
+    table is hash-checked against its manifest.
 
     Returns:
         The unigram distribution (words sorted) and its provenance.
@@ -219,14 +220,7 @@ def load_unigram(
         raise ConfigError(f"word edits need params {missing}")
     if p["prep_tree"] not in ("runs", "smoke"):
         raise ConfigError(f"prep_tree={p['prep_tree']!r} not runs|smoke")
-    cell = (
-        Path.home()
-        / "labdata"
-        / project
-        / p["prep_tree"]
-        / p["prep_run_set"]
-        / param(p, "unigram_cell")
-    )
+    cell = root / p["prep_tree"] / p["prep_run_set"] / param(p, "unigram_cell")
     path, sha = manifest_output(cell, UNIGRAM_FILE)
     counts = read_unigram_table(path, sha)
     unigram = unigram_from_counts(
@@ -862,7 +856,7 @@ def run(cfg: CellConfig) -> None:
         check_score_cells(cells, gen_hashes)
     unigram = uni_info = None
     if exp.edit_rates and needs_ids:
-        unigram, uni_info = load_unigram(cfg.project, p)
+        unigram, uni_info = load_unigram(nfs.parents[3], p)
     ident = run_identity(exp_sha, gen_hashes, cells, uni_info, p, key_seed)
     if check_identity(nfs, ident):
         logger.info("cell {} already done; skip", cfg.cell_id)

@@ -327,7 +327,7 @@ def test_analyze_report_and_viewer_link(analyzed: CellConfig) -> None:
     text = (results / "report.md").read_text()
     for section in (
         "## Kill test",
-        "## Hypotheses H1-H7",
+        "## Hypotheses (Holm per metric)",
         "## Provenance x content",
         "| quarantine_rate |",
     ):

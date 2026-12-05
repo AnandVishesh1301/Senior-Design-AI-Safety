@@ -280,7 +280,7 @@ def test_server_args_are_profile_driven() -> None:
     assert args[-2:] == ["--max-num-batched-tokens", "8192"]
     tags = mas_episodes.server_args(serve, "text_tags")
     assert "--tool-call-parser" not in tags
-    with pytest.raises(ConfigError, match="C5"):
+    with pytest.raises(ConfigError, match="generation_config must be 'vllm'"):
         mas_episodes.server_args({**serve, "generation_config": "auto"}, "x")
     with pytest.raises(ConfigError, match="tool_call_parser"):
         mas_episodes.server_args(

@@ -680,7 +680,7 @@ def server_args(serve: Mapping[str, Any], codec_name: str) -> list[str]:
             match top-k, or `--logits-processors` in `extra_args`.
     """
     if serve.get("generation_config") != "vllm":
-        raise ConfigError("serve.generation_config must be 'vllm' (plan C5)")
+        raise ConfigError("serve.generation_config must be 'vllm'")
     args = [
         "--generation-config",
         "vllm",

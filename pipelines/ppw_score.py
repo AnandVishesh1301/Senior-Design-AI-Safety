@@ -435,7 +435,7 @@ def run(cfg: CellConfig) -> None:
     entry = generation_model(gens, exp, ROOT / p["models_file"])
     unigram = uni_info = None
     if exp.edit_rates:
-        unigram, uni_info = load_unigram(cfg.project, p)
+        unigram, uni_info = load_unigram(nfs.parents[3], p)
     prompts = None
     if "true" in exp.score_prefixes:
         prompts, _ = _prompts(p)

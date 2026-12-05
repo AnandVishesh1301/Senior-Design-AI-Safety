@@ -489,7 +489,7 @@ def report_markdown(
             t["killtest"],
             ("variant", "family", "arm", "n", "hop1", "any", "alive"),
         ),
-        "\n## Hypotheses H1-H7 (Holm per metric)\n\n",
+        "\n## Hypotheses (Holm per metric)\n\n",
         A.markdown_table(
             _with_ci(t["hypotheses"]),
             (

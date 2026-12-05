@@ -141,7 +141,12 @@ def test_load_scale_models_bad_entry_raises(tmp_path, field, value):
 
 
 def test_load_classes_real_prompt_files_match_pins(class_set):
-    for name, spec in class_set.classes.items():
+    # The ELI5-built file is not distributed (THIRD_PARTY_NOTICES.md).
+    shipped = {
+        n: s for n, s in class_set.classes.items() if s.builder != "eli5"
+    }
+    assert len(shipped) == len(class_set.classes) - 1 == 6
+    for name, spec in shipped.items():
         prompts = m.load_class_prompts(ROOT, spec)
         assert len(prompts) == spec.n_prompts
         assert [p.index for p in prompts] == list(range(spec.n_prompts))

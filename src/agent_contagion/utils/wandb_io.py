@@ -18,7 +18,7 @@ from agent_contagion.config import CellConfig, ConfigError
 
 PROJECT = "Senior Design MAS Safety F26"
 TRACKS = frozenset(
-    {"ppw-replication", "ppw-scaling", "mas-sandbox", "probes", "wiring-test"}
+    {"ppw-replication", "ppw-scaling", "mas-sandbox", "wiring-test"}
 )
 
 
