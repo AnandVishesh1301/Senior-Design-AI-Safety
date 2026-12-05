@@ -1281,6 +1281,10 @@ def run(cfg: CellConfig) -> None:
     logger.info("cell {} done", cfg.cell_id)
 
 
+def _without_markup(decode: Decode, markup: re.Pattern[str]) -> Decode:
+    return lambda ids: markup.sub("", decode(ids))
+
+
 def _run_pending(
     cfg: CellConfig,
     inputs: Inputs,
@@ -1309,6 +1313,9 @@ def _run_pending(
         visible = load_tokenizer(p.model, p.revision, skip, drop)[0]
     elif skip:
         visible = load_tokenizer(p.model, p.revision, True)[0]
+    markup = None if tool_format is None else tool_format.call_markup
+    if visible is not None and markup is not None:
+        visible = _without_markup(visible, markup)
     chat = CHAT_FORMATS.get(p.model)
     light, heavy = cfg.paths.cell_nfs, cfg.paths.cell_local
     stats_path = light / "results" / "server_stats.jsonl"

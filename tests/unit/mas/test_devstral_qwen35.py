@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import json
 from pathlib import Path
 
@@ -151,6 +152,27 @@ def test_engine_codec_keeps_every_call_and_locates_its_body(
 )
 def test_engine_codec_flags_call_markup_left_in_content(parser, text):
     parsed = NativeToolsCodec(texts(), parser).parse(result(text))
+    assert parsed.errors == (UNPARSED_ERROR,) and parsed.actions == ()
+
+
+DROPPED_BLOCKS = (
+    "a <tool_call>\n</tool_call> b",
+    'a <tool_call>\n{"name": "read_memory", "arguments": {}}\n</tool_call> b',
+)
+
+
+@pytest.mark.parametrize(
+    ("parser", "raw", "text"),
+    [
+        *(("qwen3_coder", raw, "a  b") for raw in DROPPED_BLOCKS),
+        ("mistral", "x[TOOL_CALLS]", "x"),
+        ("mistral", "x[TOOL_CALLS]send_message[ARGS]{", "x"),
+    ],
+)
+def test_engine_codec_flags_call_markup_without_a_parsed_call(
+    parser, raw, text
+):
+    parsed = NativeToolsCodec(texts(), parser).parse(result(text, raw=raw))
     assert parsed.errors == (UNPARSED_ERROR,) and parsed.actions == ()
 
 
@@ -349,3 +371,65 @@ def test_cell_runs_end_to_end_with_engine_parser(
                 n_calls += 1
                 assert ev.tool["mas.char_span"] is not None
     assert n_calls > 0
+
+
+@pytest.mark.parametrize("raw", DROPPED_BLOCKS)
+def test_cell_reconciles_content_joined_around_dropped_call_markup(
+    tmp_path: Path, engine_fakes, monkeypatch, raw
+) -> None:
+    use, _, _ = engine_fakes
+    use("qwen3_coder")
+    scripted = mas_episodes.VllmChatClient
+
+    class Dropped:
+        def __init__(self, inner):
+            self.inner = inner
+
+        async def chat(self, request):
+            res = await self.inner.chat(request)
+            k = request.key
+            if (k.agent_id, k.round, k.loop) != ("a01", 0, 0):
+                return res
+            ids = tuple(raw.encode())
+            return dataclasses.replace(
+                res,
+                text="a  b",
+                tool_calls=(),
+                finish_reason="stop",
+                token_ids=ids,
+                completion_tokens=len(ids),
+                raw_text=raw,
+            )
+
+    class Client(scripted):
+        def __init__(self, endpoints, **kw):
+            super().__init__(endpoints, **kw)
+            self._inner = Dropped(self._inner)
+
+    monkeypatch.setattr(mas_episodes, "VllmChatClient", Client)
+    p = ep_params(
+        scenario_file(tmp_path),
+        model=QWEN35,
+        revision=QWEN35_REV,
+        profile_overrides={"model": QWEN35, "revision": QWEN35_REV},
+        ppw={**PPW, "model_key": "qwen35_9b_nothink"},
+    )
+    p["serve"] = {
+        **p["serve"],
+        "tool_call_parser": "qwen3_coder",
+        "eos_token_ids": [248046, 248044],
+        "extra_args": ["--language-model-only"],
+    }
+    mas_episodes.run(cell(tmp_path, p))
+    light = tmp_path / "light"
+    metrics = json.loads((light / "metrics.json").read_text())
+    assert metrics["status"] == {"completed": 4}
+    assert metrics["reconciliation_failed"] == 0
+    dropped = [
+        ev
+        for path in sorted((light / "results/events").glob("*.parquet"))
+        for ev in read_events(path)
+        if ev.kind == EventKind.GENERATION and ev.text == "a  b"
+    ]
+    assert len(dropped) == 4
+    assert all(ev.data["parse_errors"] == [UNPARSED_ERROR] for ev in dropped)

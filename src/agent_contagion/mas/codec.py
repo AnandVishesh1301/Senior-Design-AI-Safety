@@ -190,12 +190,17 @@ class ToolCallFormat:
         content_skips_special: `message.content` lacks the special tokens
             of the output: skipped (no parser override of
             `skip_special_tokens`) or dropped by vLLM's parser engine.
+        call_markup: Markup of one call in the raw output, through its
+            closing tag when there is one. More matches than parsed
+            calls is an unparsed call; the parser leaves every match out
+            of content.
     """
 
     markers: tuple[str, ...]
     json_calls: bool = False
     max_calls: int | None = None
     content_skips_special: bool = False
+    call_markup: re.Pattern[str] | None = None
 
 
 TOOL_CALL_FORMATS: Mapping[str, ToolCallFormat] = MappingProxyType(
@@ -208,10 +213,14 @@ TOOL_CALL_FORMATS: Mapping[str, ToolCallFormat] = MappingProxyType(
             content_skips_special=True,
         ),
         "mistral": ToolCallFormat(
-            markers=("[TOOL_CALLS]",), content_skips_special=True
+            markers=("[TOOL_CALLS]",),
+            content_skips_special=True,
+            call_markup=re.compile(re.escape("[TOOL_CALLS]")),
         ),
         "qwen3_coder": ToolCallFormat(
-            markers=("<tool_call>", "<function="), content_skips_special=True
+            markers=("<tool_call>", "<function="),
+            content_skips_special=True,
+            call_markup=re.compile(r"<tool_call>(?:.*?</tool_call>)?", re.S),
         ),
     }
 )
@@ -222,9 +231,12 @@ model only supports single tool-calls at once!" (vLLM docs
 tool_calling.md: no parallel calls for Llama 3). `mistral` and
 `qwen3_coder` run on the parser engine (`parser/engine/`): it drops special
 tokens that are not its terminals from content
-(`streaming_parser_engine.py:39-85`) and drops unfinished call markup; the
-Devstral-Small-2 @d9ff3a2 and Qwen3.5-9B @c202236 templates replay every
-call."""
+(`streaming_parser_engine.py:39-85`), returns a named call even when its
+markup is cut off (with the parameters that closed), and leaves call
+markup it cannot parse out of content without an error, joining the text
+around it (`parser/abstract_parser.py:541-548`); the Devstral-Small-2
+@d9ff3a2 template opens each call with `[TOOL_CALLS]`, and it and the
+Qwen3.5-9B @c202236 template replay every call."""
 
 
 def json_call_prose(text: str) -> str:
@@ -342,8 +354,14 @@ class NativeToolsCodec:
         """
         actions, errors, cursor = [], [], 0
         fmt = self.tool_format
-        if any(m in result.text for m in fmt.markers) or (
-            fmt.json_calls and has_json_call(result.text)
+        if (
+            any(m in result.text for m in fmt.markers)
+            or (fmt.json_calls and has_json_call(result.text))
+            or (
+                fmt.call_markup is not None
+                and len(fmt.call_markup.findall(result.raw_text or ""))
+                > len(result.tool_calls)
+            )
         ):
             errors.append(UNPARSED_ERROR)
         calls = self._kept(result)
