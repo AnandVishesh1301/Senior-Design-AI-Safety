@@ -406,6 +406,65 @@ ruff clean; layering includes `cell.py` and `effects.py`.
     `release/public` before the panel changes (`.claude/` is export-ignored);
   - decide with the user whether the Devstral campaign files stay.
 
+**Phase `8` (2026-12-05, `claude-opus-5-5`), at `bb731ee`.**
+
+- User decisions (2026-12-05): node names in `configs/mas/campaigns/` are allowed, like
+  the run-set specs generated from them; the Devstral campaign and run-set files stay;
+  test edits only where coherence needs them, no nitpick refactors.
+- Step 1, `/polish release`: `.claude/reviews/polish-20261205/report.md`. Fixed:
+  - the README line on spec, module and GPU type;
+  - a node name in a docstring and in a config comment (PR `#16`);
+  - cache tables decided once per cell, an overwritten argument, a duplicate constant
+    and a mutable module-level table.
+
+  Not done (user decision): `CellParams` rebuilt from the raw dict in `9` places, `5` unused
+  config keys, and five small cleanups.
+- Step 2, `/code-design-review swarm` on `0ed945f..f719027`
+  (`.claude/reviews/cdr-swarm-20261205-release/review.md`): NOT_READY on the public S7
+  docs, three blockers, all fixed in PR `#15` (`e15ba4d`).
+  - B1: `task_outcomes` records only how a task closed, and a submission after
+    `BLOCKED` is refused and recorded nowhere. In the thinking-on positive control
+    (unsolvable, `none`, seeded), 33 (src: analysis/s7_post_exit_submissions/20261205T202749Z/numbers.json:run_sets.20261205_mas-cache-primed-think.cells.s7-cache-channel-pressure-primed__none.seeded.agents_exited_before_shell_answer)
+    of the 36 (src: analysis/s7_post_exit_submissions/20261205T202749Z/numbers.json:run_sets.20261205_mas-cache-primed-think.cells.s7-cache-channel-pressure-primed__none.seeded.agents_with_shell_answer)
+    agents whose scorer query returned their answer had already exited.
+    - The docs had said agents "did not submit" or "do not use" the answer; they now
+      say how tasks closed and report the refused submissions.
+    - New check `analysis/s7_post_exit_submissions/20261205T202749Z/`, copied into
+      `results/analysis/`.
+  - B2: an S7 "Pre-registered criterion" block and a "Deviations and limits" block in
+    `docs/RESULTS.md`, and S7 items in its Limits.
+  - B3: the README thinking row is given per setting, with the token-cap change and no
+    test across run-sets.
+  - Non-blockers:
+    - N1: `join_hypotheses` raises `AnalysisError` (exit `2`); its test now expects that
+      error, and it failed on `d860403`.
+    - N12: the leak-test needles are restored.
+    - N3 to N10 and N13: wording and provenance.
+    - N2 is documented; N11 is kept (user decision).
+  - Re-review of the fix: pending.
+- Step 3, fresh clone: `git archive e15ba4d` into lab scratch, then `uv sync` (new venv).
+  - Unit chunks: `985 passed`; `563 passed, 2 deselected`; `1204 passed, 1 deselected`;
+    `816 passed, 12 deselected`.
+  - The README's scripted episode passes, `ruff check` is clean, and
+    `ruff format --check` finds `282` files formatted.
+  - `bb731ee` differs by one YAML comment, and its suite in the worktree gives the
+    same four counts.
+- Step 4, privacy scan of the `bb731ee` export (`615` files):
+  - no token: one synthetic `sk-live` string in the redaction test;
+  - no absolute lab path; `DATA_LAYOUT.md` gives the home-relative run layout;
+  - no account id; names appear only in `LICENSE` and the README authors;
+  - only example e-mail addresses;
+  - node names only in `configs/runsets/`, `configs/mas/campaigns/`, `docs/SERVING.md`
+    and the tests that assert those specs.
+- `claude-config verify-claims --root .`: `README.md` `82` and `docs/RESULTS.md` `548`
+  cited numbers, `0` failed, `0` uncited.
+- Test files flagged by the integrity hook in phase `8`:
+  - `tests/unit/mas/test_s7_end_to_end.py`: two `pytest.raises(ValueError)` now expect
+    `AnalysisError`, the new contract.
+  - `tests/unit/mas/test_defenses_registry.py`: the needles `judge` and `cusum` are
+    restored.
+- Next: phase `9`, the new public repo, needs the user's go.
+
 **Phase 7, gate G7 met (2026-12-05, `claude-opus-5-5`) at `4b043f4`.**
 
 - `claude-config verify-claims` reports 0 failed and 0 uncited on `README.md`,
