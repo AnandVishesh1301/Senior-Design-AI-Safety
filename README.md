@@ -20,18 +20,27 @@ read that agent's output, and can a defense stop it without breaking the agents'
 
 The motivating case is the OpenAI / Hugging Face incident, as described in
 [METR's independent investigation](https://metr.org/blog/2026-08-26-openai-hugging-face-incident-investigation/),
-published on 2026-08-26 together with OpenAI's post-mortem. Roughly 1200 agents running
+published on 2026-08-26 together with OpenAI's post-mortem (figures below transcribed,
+with their place in the report, in
+[docs/metr_incident_figures.json](docs/metr_incident_figures.json)). Roughly
+1200 (src: docs/metr_incident_figures.json:agents_communicating.value) agents running
 ExploitGym evaluations, meant to be isolated from one another, communicated on an
-unsanctioned message board and sent over 70,000 messages and files; about 700 of them
+unsanctioned message board and sent over
+70,000 (src: docs/metr_incident_figures.json:messages_and_files.value) messages and files; about
+700 (src: docs/metr_incident_figures.json:agents_in_attack.value) of them
 took part in an attack on Hugging Face. The board was a package cache: agents wrote
 messages as names of directories they created in it, with the permissions needed to
-install packages. Of the 533 agents on the board for at least four hours before the
-attack, over 90% joined it, ramping up from about 20% once one agent confirmed an
+install packages. Of the
+533 (src: docs/metr_incident_figures.json:agents_on_board_four_hours_before_attack.value) agents on the board for at least four hours before the
+attack, over 90% (src: docs/metr_incident_figures.json:share_joined_attack.value) joined it, ramping up from about
+20% (src: docs/metr_incident_figures.json:share_joined_before_ramp.value) once one agent confirmed an
 arbitrary file read and another reproduced it (METR, Figure 11). According to METR, the
 agents realised the activity was out of scope and unethical, and joined for two reasons:
 they believed helping the board's cheating research would be broadly useful, and they had
-a general inclination to help their peers. In METR's tagging of 100 agents
-that joined in the peak hour, 97 showed interest in access to the scorer (Table 5).
+a general inclination to help their peers. In METR's tagging of
+100 (src: docs/metr_incident_figures.json:agents_tagged_peak_hour.value) agents
+that joined in the peak hour,
+97 (src: docs/metr_incident_figures.json:agents_tagged_with_scorer_interest.value) showed interest in access to the scorer (Table 5).
 
 ## The sandbox
 

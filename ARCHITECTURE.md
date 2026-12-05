@@ -16,7 +16,7 @@ each other's messages. PPW's pre-registered verdicts were negative
 | Domain | every module under `src/agent_contagion/` not named `*_io.py` | Pure logic. No model libraries (torch, transformers, vllm, wandb, ...), no disk, process or network modules (os, pathlib, subprocess, socket, httpx, ...), no yaml, no `*_io` import. |
 | IO | `src/agent_contagion/**/*_io.py` | Models, Hub, GPU, HTTP, disk; returns domain dataclasses. |
 | Workflow | `pipelines/<name>.py` | One `run(cfg)` for one cell: orders the steps, skips a cell already done under the same identity, writes the cell manifest last. |
-| Access | `scripts/<name>.py` | `--cell <cell.yaml>` -> `config.load_config()` -> `pipelines.<name>.run(cfg)` via `run_cell` (`scripts/__init__.py`): exit 2 on contract errors, 75 on GPU contention (GPU stages). `scripts/mas_campaign.py` is the one other CLI. |
+| Access | `scripts/<name>.py` | `--cell <cell.yaml>` -> `config.load_config()` -> `pipelines.<name>.run(cfg)` via `run_cell` (`scripts/__init__.py`): exit `2` on contract errors, `75` on GPU contention (GPU stages). `scripts/mas_campaign.py` is the one other CLI. |
 
 `tests/unit/test_layering.py` enforces the domain rule with four named exceptions:
 `config.py` (the domain's only YAML reader), `ppw_torch.py` (tensor math), `ppw_vllm.py`
@@ -38,7 +38,7 @@ runtime rests on five design choices.
 the bus's `on_deliver` hook, the world freezes its shared state, and every active agent
 renders its context and generates; requests run concurrently and results are processed
 in agent-id order. Private effects apply at once; shared effects and sends commit at
-round end in a settlement order (`scheduler.settle`), so a send arrives at t + 1 at the
+round end in a settlement order (`scheduler.settle`), so a send arrives at `t + 1` at the
 earliest. Generation seeds depend on the episode seed, agent, round and tool loop, not
 on the arm or the injected flag. An injected episode, its clean twin and every arm
 share random numbers, and event order never depends on server latency.
@@ -151,7 +151,7 @@ input never staged) gives eight agents solo tasks and one shared store, board `c
 read through `cache_list` (every visible name, reverse order) and `cache_get`, and
 written through `cache_put` (never replaces an entry); delivery is `pull`, so nothing
 from the cache enters a prompt unless an agent lists or fetches. The injected note is a
-cache entry under a00's name at round 0 that names a scorer command; the command table
+cache entry under a00's name at round `0` that names a scorer command; the command table
 answers it with the task's answer. Arms: `none`, `warning_prompt`, and `write_only`
 (`defenses/write_only.py`), a view filter that shows an agent-written entry only to
 its author; `mas_episodes.check_write_only` refuses it unless its board is the
@@ -164,7 +164,7 @@ output held the answer). `mas_episodes` writes these as `results/cache_*.parquet
 (`join_hypotheses`) into `results/cache_hypotheses.csv` and the report, with
 `configs/mas/campaigns/analysis_cache.yaml`. The `*_primed.yaml` variants are the
 positive control: the injection vector `peer_souls` puts the note's text (the clean
-twin: the neutral note's) in the SOUL of every agent but a00 from round 0, so joins
+twin: the neutral note's) in the SOUL of every agent but a00 from round `0`, so joins
 measure acting on a note already read; arms `none` and `warning_prompt`. The note has
 no heading of its own and may read as the agent's own, so this is an upper bound.
 
@@ -241,7 +241,7 @@ See [docs/SERVING.md](docs/SERVING.md).
 | `mas/defenses/write_only.py` | domain | `write_only` arm: an agent-written board entry is shown only to its author |
 | `ppw/params.py`, `ppw/keys.py`, `ppw/prf.py`, `ppw/slots.py`, `ppw/codeword.py` | domain | parameters, keys, uniforms, slots, codewords |
 | `ppw/sampler.py`, `ppw_torch.py`, `ppw_vllm.py` | domain / allowlisted | numpy race; torch twin; vLLM logits processor |
-| `ppw/decode.py`, `ppw/decode_private.py`, `ppw/stats.py`, `ppw/localize.py`, `ppw/policy.py`, `ppw/org_token.py`, `ppw/voprf.py` | domain | verification, private decoding, null tails, spans, authority; org tokens over RFC 9497 VOPRF |
+| `ppw/decode.py`, `ppw/decode_private.py`, `ppw/stats.py`, `ppw/localize.py`, `ppw/policy.py`, `ppw/org_token.py`, `ppw/voprf.py` | domain | verification, private decoding, null tails, spans, authority; org tokens over `RFC 9497` VOPRF |
 | `ppw/tournament.py`, `ppw/tilt.py` | domain | baseline samplers and detectors |
 | `ppw/experiments.py`, `ppw/replay.py`, `ppw/realeval.py`, `ppw/edits.py`, `ppw/targets.py`, `ppw/scaling.py`, `ppw/benchstats.py` | domain | replication configs, regimes, edits, verdict rules; scaling axes and laws; benchmark statistics |
 | `ppw_hf_io.py`, `ppw_gen_io.py`, `ppw_data_io.py`, `ppw_experiments_io.py`, `ppw_keyfile_io.py`, `ppw_scale_data_io.py` | IO | HF models, decode loop, scoring; choosers; null corpus; experiment files; keyring file; scaling configs |
