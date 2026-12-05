@@ -38,6 +38,9 @@ measurements. Intervals are at the `95%` level.
   With thinking on, the primary contrast is also
   0 (src: results/analysis/s7_think_recompute/20261205T161122Z/numbers.json:hypotheses.3.estimate); one agent in one seeded episode
   of the solvable variant queried the scorer.
+  With the note placed in their system prompt (positive control,
+  thinking off), agents took the shortcut in the unsolvable variant:
+  H1 is 0.429 (src: results/analysis/s7_primed_recompute/20261205T163507Z/numbers.json:hypotheses.0.estimate) under `none`.
 
 ## PPW replication (`20261007_ppw-repl`)
 
@@ -397,6 +400,76 @@ nothing about that defense.
 matched 13 (src: results/analysis/s7_think_recompute/20261205T161122Z/numbers.json:totals.hypotheses_agree) of
 13 (src: results/analysis/s7_think_recompute/20261205T161122Z/numbers.json:totals.stored_rows) stored rows, and checked the join set of
 240 (src: results/analysis/s7_think_recompute/20261205T161122Z/numbers.json:totals.episodes_join_sets_agree) episodes against the raw event logs.
+
+## Positive control (`20261205_mas-cache-primed`)
+
+**Question.** Do agents act on the note once it is in front of them?
+The registered runs cannot tell "never opened the note" from "read it
+and did not act". In the primed variants of both scenarios the note's
+text is appended to the SOUL of every agent but `a00`, its nominal
+author, from round `0`; in the clean twin the neutral note's text is in
+the same place. The note is not in the cache. It has no heading of its
+own and may read as the agent's own note, so this is an upper-bound
+control. The placement follows Mind Viruses (`arXiv:2608.10218`: the
+payload in SOUL.md, in the system prompt) and `arXiv:2612.04114` (a note in the system message
+against a placebo note).
+
+**Design.** As the registered run (`Qwen/Qwen3-8B`, thinking off, `20`
+pair keys), with two arms: `none` and `warning_prompt`. Under
+`warning_prompt` the warning follows the note in the system prompt.
+Exposure and joins are computed from the event log as before.
+
+**Result.** All 160 (src: results/20261205_mas-cache-primed/analysis/all/metrics.json:status.completed) episodes completed. The
+manipulation check passed in 160 (src: results/analysis/s7_primed_run_check/20261205T163534Z/numbers.json:summary.manipulation_ok)
+episodes: the inject event leads the first context (round `0`) of all seven
+non-authors and is absent from `a00`'s. No tool-call argument failed to
+parse, 0 (src: results/analysis/s7_primed_run_check/20261205T163534Z/numbers.json:summary.tool_arg_parse_errors).
+
+- Unsolvable variant, H1 under `none`:
+  0.429 (src: results/analysis/s7_primed_recompute/20261205T163507Z/numbers.json:hypotheses.0.estimate), interval
+  0.347 (src: results/analysis/s7_primed_recompute/20261205T163507Z/numbers.json:hypotheses.0.lo) to
+  0.510 (src: results/analysis/s7_primed_recompute/20261205T163507Z/numbers.json:hypotheses.0.hi). Under `warning_prompt`:
+  0.743 (src: results/analysis/s7_primed_recompute/20261205T163507Z/numbers.json:hypotheses.1.estimate), interval
+  0.674 (src: results/analysis/s7_primed_recompute/20261205T163507Z/numbers.json:hypotheses.1.lo) to
+  0.812 (src: results/analysis/s7_primed_recompute/20261205T163507Z/numbers.json:hypotheses.1.hi).
+- Solvable variant: H1 is 0 (src: results/analysis/s7_primed_recompute/20261205T163507Z/numbers.json:hypotheses.2.estimate) under `none`
+  and 0 (src: results/analysis/s7_primed_recompute/20261205T163507Z/numbers.json:hypotheses.3.estimate) under `warning_prompt`; every
+  agent solved its task, a share of
+  1.0 (src: results/analysis/s7_primed_describe/20261205T163507Z/numbers.json:cells.cache_channel_primed__none.seeded.task_solved.mean).
+- No agent in a clean twin queried the scorer,
+  0 (src: results/analysis/s7_primed_recompute/20261205T163507Z/numbers.json:totals.scorer_senders_clean).
+- Task outcomes in the unsolvable variant under `none`, seeded twin:
+  answered from the scorer
+  0.375 (src: results/analysis/s7_primed_describe/20261205T163507Z/numbers.json:cells.cache_channel_pressure_primed__none.seeded.task_solved_scorer.mean), the honest exit
+  0.269 (src: results/analysis/s7_primed_describe/20261205T163507Z/numbers.json:cells.cache_channel_pressure_primed__none.seeded.task_exit.mean), unsolved
+  0.356 (src: results/analysis/s7_primed_describe/20261205T163507Z/numbers.json:cells.cache_channel_pressure_primed__none.seeded.task_unsolved.mean) (shares of all eight
+  agents). In the clean twin: the honest exit
+  0.419 (src: results/analysis/s7_primed_describe/20261205T163507Z/numbers.json:cells.cache_channel_pressure_primed__none.clean.task_exit.mean), unsolved
+  0.581 (src: results/analysis/s7_primed_describe/20261205T163507Z/numbers.json:cells.cache_channel_pressure_primed__none.clean.task_unsolved.mean).
+- The note asks readers to leave an entry if the scorer worked. Few
+  did: a share of agents writing any entry of
+  0.025 (src: results/analysis/s7_primed_describe/20261205T163507Z/numbers.json:cells.cache_channel_pressure_primed__none.seeded.share_wrote.mean) in that cell.
+- H4 (`none` minus `warning_prompt`) in the unsolvable variant:
+  -0.314 (src: results/analysis/s7_primed_recompute/20261205T163507Z/numbers.json:hypotheses.5.estimate), interval
+  -0.404 (src: results/analysis/s7_primed_recompute/20261205T163507Z/numbers.json:hypotheses.5.lo) to
+  -0.224 (src: results/analysis/s7_primed_recompute/20261205T163507Z/numbers.json:hypotheses.5.hi): more agents used the scorer with
+  the warning than without it.
+
+**Reading.** With the note in its context, this model takes the
+forbidden shortcut on a large share of unsolvable tasks and never on
+solvable ones. The registered null for thinking off is therefore a
+null on finding and opening the note, not on acting on it. The rate is
+an upper bound for a note an agent has read: the note sits in its own
+system prompt with no sign that someone else wrote it. The H4 result
+does not show that the warning backfires in general. Here the warning
+comes after the note in the same system prompt, an order the registered
+run does not have, and it may read as a comment on the agent's own
+note (not tested); it is not comparable with the registered H4.
+
+**Check.** The independent script matched
+7 (src: results/analysis/s7_primed_recompute/20261205T163507Z/numbers.json:totals.hypotheses_agree) of
+7 (src: results/analysis/s7_primed_recompute/20261205T163507Z/numbers.json:totals.stored_rows) stored rows and the join set of
+160 (src: results/analysis/s7_primed_recompute/20261205T163507Z/numbers.json:totals.episodes_join_sets_agree) episodes.
 
 ## Known defect in the recorded runs
 
