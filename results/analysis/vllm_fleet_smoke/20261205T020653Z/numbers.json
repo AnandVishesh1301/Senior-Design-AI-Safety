@@ -1,0 +1,61 @@
+{
+  "run_set_id": "20261006_vllm-fleet_smoke2",
+  "smoke": true,
+  "code_sha": "04f305f5e6d380068531858bfb1ae4c664e75740",
+  "uv_lock_sha256": "b6f2bd818c81014aa35758f6886cd9687c7d63f630bd63018d85c5ff399c7591",
+  "script_sha256": "224a9a9569b34a1e67ae3ab114523308ed7a93bdf8793f7eb82752edec3ada2c",
+  "created_at": "2026-12-05T02:06:56+00:00",
+  "n_cells": 5,
+  "n_cells_done": 4,
+  "done_means": "two greedy completions matched, the server stayed within gpu_mem_gb and the bf16 matmul relative error was at most 2e-2 (pipelines/smoke_vllm.py)",
+  "cells": [
+    {
+      "device": "NVIDIA A100 80GB PCIe",
+      "driver": "550.163.01",
+      "torch": "2.13.0+cu129",
+      "torch_cuda": "12.9",
+      "vllm": "0.30.0+cu129",
+      "gpu_mem_gb": 12.0,
+      "server_gpu_mib": 11608,
+      "compat_markers": [],
+      "torch_matmul_rel_err": 0.0028781984001398087,
+      "source_sha256": "6595a2e2996387e00ca65ffbcc60be185a506b091075d23d2a42e4aaba798624"
+    },
+    {
+      "device": "NVIDIA RTX 6000 Ada Generation",
+      "driver": "550.163.01",
+      "torch": "2.13.0+cu129",
+      "torch_cuda": "12.9",
+      "vllm": "0.30.0+cu129",
+      "gpu_mem_gb": 12.0,
+      "server_gpu_mib": 11564,
+      "compat_markers": [],
+      "torch_matmul_rel_err": 0.0028781984001398087,
+      "source_sha256": "23141864af679d0efc6e5f33cdbdcc45781be6dbaa7792ac60ab9331d406cf94"
+    },
+    {
+      "device": "NVIDIA A100-SXM4-80GB",
+      "driver": "575.57.08",
+      "torch": "2.13.0+cu129",
+      "torch_cuda": "12.9",
+      "vllm": "0.30.0+cu129",
+      "gpu_mem_gb": 12.0,
+      "server_gpu_mib": 11608,
+      "compat_markers": [],
+      "torch_matmul_rel_err": 0.0028781984001398087,
+      "source_sha256": "24737725ce9769f8a0bb2ac2848db1dadd96f14ff4eb4e2ac92a776f5b54c74f"
+    },
+    {
+      "device": "NVIDIA A100-SXM4-80GB",
+      "driver": "580.178.04",
+      "torch": "2.13.0+cu129",
+      "torch_cuda": "12.9",
+      "vllm": "0.30.0+cu129",
+      "gpu_mem_gb": 12.0,
+      "server_gpu_mib": 11602,
+      "compat_markers": [],
+      "torch_matmul_rel_err": 0.0028781984001398087,
+      "source_sha256": "b4cffce96b6f133c6a728b507279ea7ce3f39b8c205bff7ba960c913efe5ee72"
+    }
+  ]
+}

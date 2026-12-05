@@ -59,6 +59,10 @@ therefore pins CUDA 12.9 builds:
 kernels such as its top-k/top-p sampler with the node's own nvcc, which on CUDA 12.0
 or 12.4 rejects its flags, into a cache shared between nodes.
 
+A smoke run-set of `scripts.smoke_vllm` passed with these vLLM and torch builds on
+drivers 550, 575 and 580, on A100 PCIe, A100 SXM4 and RTX 6000 Ada GPUs
+(`results/analysis/vllm_fleet_smoke/20261205T020653Z/numbers.json`).
+
 ## Upgrading vLLM
 
 1. Change the vLLM wheel URL, the torch-family pins and the `flashinfer-jit-cache` pin
