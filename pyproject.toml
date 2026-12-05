@@ -4,12 +4,10 @@ version = "0.1.0"
 description = "Multi-agent sandbox for measuring how instructions spread between LLM agents, with a private provenance watermarking implementation"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "datasets>=5.1.0",
     "flashinfer-jit-cache==0.6.18.post1",
     "httpx==0.28.1",
     "loguru>=0.7",
     "networkx==3.7",
-    "openai==3.24.0",
     "psutil>=7",
     "pyarrow==25.0.1",
     "pyyaml>=6.0",

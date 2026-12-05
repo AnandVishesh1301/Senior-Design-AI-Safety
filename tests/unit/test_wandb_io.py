@@ -44,6 +44,13 @@ def test_run_settings_groups_by_run_set_and_tags_smoke(monkeypatch) -> None:
     assert s["project"] == wandb_io.PROJECT
 
 
+def test_run_settings_entity_is_the_cells_or_unset() -> None:
+    unset = _cfg({"wandb": {"mode": "offline"}})
+    assert wandb_io.run_settings(unset, "mas-sandbox")["entity"] is None
+    given = _cfg({"wandb": {"entity": "team"}})
+    assert wandb_io.run_settings(given, "mas-sandbox")["entity"] == "team"
+
+
 def test_run_settings_id_is_deterministic_per_cell(monkeypatch) -> None:
     monkeypatch.delenv("LAB_SMOKE", raising=False)
     a = wandb_io.run_settings(_cfg({"wandb": {"x": 1}}), "probes")

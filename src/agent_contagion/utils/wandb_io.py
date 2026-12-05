@@ -16,7 +16,6 @@ from typing import Any
 
 from agent_contagion.config import CellConfig, ConfigError
 
-ENTITY = "anandvh-university-of-cincinnati"
 PROJECT = "Senior Design MAS Safety F26"
 TRACKS = frozenset(
     {"ppw-replication", "ppw-scaling", "mas-sandbox", "probes", "wiring-test"}
@@ -48,7 +47,7 @@ def run_settings(cfg: CellConfig, track: str) -> dict[str, Any] | None:
         (cfg.paths.cell_local or cfg.paths.cell_nfs) if cfg.paths else None
     )
     return {
-        "entity": block.get("entity", ENTITY),
+        "entity": block.get("entity"),
         "project": block.get("project", PROJECT),
         "group": cfg.run_set_id,
         "job_type": cfg.stage,

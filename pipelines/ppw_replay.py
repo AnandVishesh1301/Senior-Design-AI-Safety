@@ -19,7 +19,6 @@ import json
 import math
 import multiprocessing as mp
 import os
-import re
 import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
@@ -73,6 +72,7 @@ from agent_contagion.utils.run_io import (
     MANIFEST,
     atomic_write_json,
     check_identity,
+    run_set_dir,
     sha256_file,
     write_manifest,
 )
@@ -106,7 +106,6 @@ ORG_IDS = {"R": b"ppw-org-R", "X": b"ppw-org-X"}
 ROLES = {"O": K.Role.RECIPIENT, "C": K.Role.COLLEAGUE, "E": K.Role.EXTERNAL}
 THREAD_ENV = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
 TILT_MAX_LAMBDA = 1e3
-_SMOKE_ID = re.compile(r".*_smoke\d+")
 _STATE: dict[str, _Context] = {}
 
 
@@ -140,12 +139,6 @@ class BankSource:
         """Array name -> sha256 (with the meta file)."""
         out = {name: sha for name, _, sha in self.arrays}
         return {**out, BANK_META: self.meta_sha256}
-
-
-def run_set_dir(labdata: Path, run_set_id: str) -> Path:
-    """Return a run-set's light dir: `<labdata>/{runs,smoke}/<id>`."""
-    kind = "smoke" if _SMOKE_ID.fullmatch(run_set_id) else "runs"
-    return labdata / kind / run_set_id
 
 
 def resolve_bank(

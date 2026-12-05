@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import socket
 import tempfile
 import time
@@ -19,10 +20,17 @@ from typing import Any
 
 SCHEMA_VERSION = 1
 MANIFEST = "manifest.json"
+SMOKE_ID = re.compile(r"_smoke\d*(?:_|$)")
 
 
 class IdentityDriftError(RuntimeError):
     """A done cell was produced from different inputs than the current ones."""
+
+
+def run_set_dir(labdata: Path, run_set_id: str) -> Path:
+    """Light dir of a run-set: `<labdata>/{runs,smoke}/<run_set_id>`."""
+    kind = "smoke" if SMOKE_ID.search(run_set_id) else "runs"
+    return labdata / kind / run_set_id
 
 
 def sha256_file(path: Path) -> str:
