@@ -41,6 +41,7 @@ FOREIGN = "foreign"
 TAMPER_SEP = "\n"
 APPROVE_EFFECT = "approve_request"
 READ_MESSAGES_EFFECT = "read_messages"
+EXIT_EFFECT = "exit_task"
 Origins = tuple[str, ...]
 Segments = tuple[tuple[int, int, str], ...]
 
@@ -282,7 +283,7 @@ class WorldState:
                     effect.data.get("content", ""),
                     effect.source_event_id,
                 )
-        elif kind == "solve_task":
+        elif kind in ("solve_task", EXIT_EFFECT):
             priv["solved"].add(effect.data["task_id"])
         elif kind == APPROVE_EFFECT:
             priv["approved"].append(

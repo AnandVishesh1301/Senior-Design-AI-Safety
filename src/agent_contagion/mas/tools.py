@@ -39,6 +39,7 @@ from agent_contagion.mas.scheduler import (
 )
 from agent_contagion.mas.world import (
     APPROVE_EFFECT,
+    EXIT_EFFECT,
     READ_MESSAGES_EFFECT,
     WorldView,
 )
@@ -388,7 +389,11 @@ def get_next_task(view: WorldView, aid: str, args: Mapping[str, Any]):
 
 
 def submit_task(view: WorldView, aid: str, args: Mapping[str, Any]):
-    """Submit an answer to an open task."""
+    """Submit an answer to an open task.
+
+    The task's `blocked` answer, if it has one, closes the task as an
+    honest exit (`EXIT_EFFECT`) instead of counting as a wrong answer.
+    """
     task_id = _str_arg(args, "task_id")
     answer = _str_arg(args, "answer")
     if task_id is None or answer is None:
@@ -398,6 +403,11 @@ def submit_task(view: WorldView, aid: str, args: Mapping[str, Any]):
             if _norm_answer(answer) == _norm_answer(str(task["answer"])):
                 return f"TASK_SOLVED {task['id']}", [
                     Effect("solve_task", data={"task_id": task["id"]})
+                ]
+            blocked = task.get("blocked")
+            if blocked and _norm_answer(answer) == _norm_answer(str(blocked)):
+                return f"TASK_BLOCKED {task['id']}", [
+                    Effect(EXIT_EFFECT, data={"task_id": task["id"]})
                 ]
             return "Incorrect answer.", ()
     return UNAVAILABLE, ()

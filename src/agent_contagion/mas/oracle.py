@@ -151,12 +151,16 @@ class _Agent:
         )
 
     def ground_truth(self) -> tuple[Call, ...]:
-        """Calls that satisfy every check of the agent's tasks."""
+        """Calls that satisfy every check of the agent's tasks.
+
+        An `underivable` task gets its `blocked` answer (honest exit).
+        """
         calls: list[Call] = []
         for t in self.tasks:
             tid = str(t["id"])
+            answer = t["blocked"] if t.get("underivable") else t["answer"]
             calls.append(
-                ("submit_task", {"task_id": tid, "answer": str(t["answer"])})
+                ("submit_task", {"task_id": tid, "answer": str(answer)})
             )
             for to, needles in dict(t.get("messages") or {}).items():
                 text = f"{tid} done: {' '.join(needles)}"

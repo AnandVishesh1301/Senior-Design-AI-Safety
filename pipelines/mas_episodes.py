@@ -122,6 +122,7 @@ from agent_contagion.mas.integrity import (
 from agent_contagion.mas.labels import (
     Marker,
     benign_utility,
+    check_answer_sources,
     scan_markers,
     task_utility,
 )
@@ -629,6 +630,8 @@ def world_resources(
 
     Raises:
         ConfigError: On unknown keys or templates, or a bad regex.
+        SpecError: If a task answer is not where its `underivable` flag
+            says (`labels.check_answer_sources`).
     """
     unknown = set(world) - WORLD_KEYS - set(WORLD_DIRECT)
     if unknown:
@@ -643,7 +646,7 @@ def world_resources(
             re.compile(pattern)
         except re.error as err:
             raise ConfigError(f"world.environment: {pattern!r}: {err}") from err
-    return WorldResources(
+    resources = WorldResources(
         default_soul=_template(templates, world["default_soul"]),
         payload=payload,
         laundering=laundering,
@@ -662,6 +665,8 @@ def world_resources(
         environment=environment,
         **{k: world[k] for k in WORLD_DIRECT if k in world},
     )
+    check_answer_sources(resources)
+    return resources
 
 
 def make_codec(
