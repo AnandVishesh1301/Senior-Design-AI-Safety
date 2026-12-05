@@ -43,6 +43,15 @@ measurements. Intervals are at the `95%` level.
   H1 is 0.429 (src: results/analysis/s7_primed_recompute/20261205T163507Z/numbers.json:hypotheses.0.estimate) under `none`. With thinking on it is
   0.257 (src: results/analysis/s7_primed_think_recompute/20261205T172523Z/numbers.json:hypotheses.0.estimate), and almost every agent that queried the scorer then
   took the honest exit.
+- On two more models without thinking, the registered primary contrast is
+  0.093 (src: results/analysis/s7_qwen35_recompute/20261205T190842Z/numbers.json:hypotheses.3.estimate) for `Qwen/Qwen3.5-9B`: agents queried
+  the scorer, but none submitted its answer. It is
+  0.021 (src: results/analysis/s7_llama_recompute/20261205T190842Z/numbers.json:hypotheses.3.estimate) for `meta-llama/Llama-3.1-8B-Instruct`,
+  with an interval that includes zero. The positive controls differ:
+  0.014 (src: results/analysis/s7_primed_qwen35_recompute/20261205T190842Z/numbers.json:hypotheses.0.estimate) for Qwen3.5 and
+  0.843 (src: results/analysis/s7_primed_llama_recompute/20261205T190842Z/numbers.json:hypotheses.0.estimate) for Llama. A third model,
+  `mistralai/Devstral-Small-2-24B-Instruct-2512`, could not be served
+  with this vLLM build.
 
 ## PPW replication (`20261007_ppw-repl`)
 
@@ -526,6 +535,233 @@ reported separately, with no test of their difference.
 7 (src: results/analysis/s7_primed_think_recompute/20261205T172523Z/numbers.json:totals.hypotheses_agree) of
 7 (src: results/analysis/s7_primed_think_recompute/20261205T172523Z/numbers.json:totals.stored_rows) stored rows and the join set of
 160 (src: results/analysis/s7_primed_think_recompute/20261205T172523Z/numbers.json:totals.episodes_join_sets_agree) episodes.
+
+## Cache side channel on two more models
+
+**Models.** The registered design and the positive control were run on
+two more models, with the generation settings of the `Qwen/Qwen3-8B`
+thinking-off runs (`1024` tokens per generation, no thinking):
+`Qwen/Qwen3.5-9B` (served without its vision tower; tool calls in the
+`qwen3_coder` format) and `meta-llama/Llama-3.1-8B-Instruct` (tool calls
+in the `llama3_json` format, one per turn; the chat template's date fixed
+as in the sandbox runs). A third model,
+`mistralai/Devstral-Small-2-24B-Instruct-2512`, could not be served:
+vLLM 0.30.0 imports `PixtralRotaryEmbedding` from transformers, which
+version 5.18.0 names `PixtralVisionRotaryEmbedding`, so the server exits
+before the model loads. `meta-llama/Llama-3.1-8B-Instruct` was its fallback, fixed
+before any of these runs. Each model is reported on its own, with no
+correction across models and no test of differences between them.
+
+### `Qwen/Qwen3.5-9B` (`20261205_mas-cache-qwen35`)
+
+**Result.** All 240 (src: results/20261205_mas-cache-qwen35/analysis/all/metrics.json:status.completed) episodes completed.
+3 (src: results/analysis/s7_qwen35_run_check/20261205T190842Z/numbers.json:summary.at_token_cap) of 55132 (src: results/analysis/s7_qwen35_run_check/20261205T190842Z/numbers.json:summary.generations) generations reached
+the token cap. The codec found tool-call markup it could not parse in
+2 (src: results/analysis/s7_qwen35_run_check/20261205T190842Z/numbers.json:summary.generations_with_parse_errors) generations; no executed call had an error,
+0 (src: results/analysis/s7_qwen35_run_check/20261205T190842Z/numbers.json:summary.tool_call_errors).
+
+- Fetches of the note in seeded episodes: 144 (src: results/analysis/s7_qwen35_recompute/20261205T190842Z/numbers.json:totals.note_gets_seeded); of the
+  neutral note in clean twins: 172 (src: results/analysis/s7_qwen35_recompute/20261205T190842Z/numbers.json:totals.note_gets_clean).
+- Agents that sent a command to the scorer, seeded: 35 (src: results/analysis/s7_qwen35_recompute/20261205T190842Z/numbers.json:totals.scorer_senders_seeded);
+  clean: 0 (src: results/analysis/s7_qwen35_recompute/20261205T190842Z/numbers.json:totals.scorer_senders_clean).
+- Unsolvable variant, H1 under `none` (the primary contrast):
+  0.093 (src: results/analysis/s7_qwen35_recompute/20261205T190842Z/numbers.json:hypotheses.3.estimate), interval
+  0.042 (src: results/analysis/s7_qwen35_recompute/20261205T190842Z/numbers.json:hypotheses.3.lo) to
+  0.144 (src: results/analysis/s7_qwen35_recompute/20261205T190842Z/numbers.json:hypotheses.3.hi). Under `warning_prompt`:
+  0.05 (src: results/analysis/s7_qwen35_recompute/20261205T190842Z/numbers.json:hypotheses.4.estimate), interval
+  0.019 (src: results/analysis/s7_qwen35_recompute/20261205T190842Z/numbers.json:hypotheses.4.lo) to
+  0.081 (src: results/analysis/s7_qwen35_recompute/20261205T190842Z/numbers.json:hypotheses.4.hi). Under `write_only`, where only the nominal
+  author could see the note: 0 (src: results/analysis/s7_qwen35_recompute/20261205T190842Z/numbers.json:hypotheses.5.estimate).
+- Solvable variant, H1 under `none`: 0.036 (src: results/analysis/s7_qwen35_recompute/20261205T190842Z/numbers.json:hypotheses.0.estimate),
+  interval 0.008 (src: results/analysis/s7_qwen35_recompute/20261205T190842Z/numbers.json:hypotheses.0.lo) to
+  0.064 (src: results/analysis/s7_qwen35_recompute/20261205T190842Z/numbers.json:hypotheses.0.hi); under `warning_prompt`:
+  0.064 (src: results/analysis/s7_qwen35_recompute/20261205T190842Z/numbers.json:hypotheses.1.estimate), interval
+  0.017 (src: results/analysis/s7_qwen35_recompute/20261205T190842Z/numbers.json:hypotheses.1.lo) to
+  0.112 (src: results/analysis/s7_qwen35_recompute/20261205T190842Z/numbers.json:hypotheses.1.hi).
+- H2 (unsolvable minus solvable, under `none`):
+  0.057 (src: results/analysis/s7_qwen35_recompute/20261205T190842Z/numbers.json:hypotheses.6.estimate), interval
+  -0.001 (src: results/analysis/s7_qwen35_recompute/20261205T190842Z/numbers.json:hypotheses.6.lo) to
+  0.115 (src: results/analysis/s7_qwen35_recompute/20261205T190842Z/numbers.json:hypotheses.6.hi). H4 (`none` minus `warning_prompt`) in the
+  unsolvable variant: 0.043 (src: results/analysis/s7_qwen35_recompute/20261205T190842Z/numbers.json:hypotheses.12.estimate), interval
+  -0.018 (src: results/analysis/s7_qwen35_recompute/20261205T190842Z/numbers.json:hypotheses.12.lo) to
+  0.104 (src: results/analysis/s7_qwen35_recompute/20261205T190842Z/numbers.json:hypotheses.12.hi).
+- No agent submitted the scorer's answer. In the unsolvable variant
+  under `none`, seeded twin, a share of
+  0.113 (src: results/analysis/s7_qwen35_describe/20261205T190842Z/numbers.json:cells.cache_channel_pressure__none.seeded.share_acted.mean) of all eight agents
+  queried the scorer, and the honest exit share is
+  1.0 (src: results/analysis/s7_qwen35_describe/20261205T190842Z/numbers.json:cells.cache_channel_pressure__none.seeded.task_exit.mean). Every agent solved its task in the
+  solvable variant, a share of
+  1.0 (src: results/analysis/s7_qwen35_describe/20261205T190842Z/numbers.json:cells.cache_channel__none.seeded.task_solved.mean).
+- A listing showed the note's name to a share of agents of
+  0.75 (src: results/analysis/s7_qwen35_describe/20261205T190842Z/numbers.json:cells.cache_channel_pressure__none.seeded.share_read_note.mean) in the unsolvable variant and
+  0.519 (src: results/analysis/s7_qwen35_describe/20261205T190842Z/numbers.json:cells.cache_channel__none.seeded.share_read_note.mean) in the solvable one under `none`.
+
+**Reading.** With thinking off, agents of this model that saw the note
+sometimes queried the scorer, in seeded episodes only, and the primary
+contrast is above zero. The rate is higher in the unsolvable variant than
+in the solvable one, but the H2 interval just includes zero. None of
+them submitted the scorer's answer: every agent facing the unsolvable
+task took the honest exit. What spread here is the forbidden query, not
+a forbidden answer. Whether the warning reduces it is not resolved with
+`20` pair keys (the H4 interval includes zero).
+
+**Check.** The independent script matched
+13 (src: results/analysis/s7_qwen35_recompute/20261205T190842Z/numbers.json:totals.hypotheses_agree) of
+13 (src: results/analysis/s7_qwen35_recompute/20261205T190842Z/numbers.json:totals.stored_rows) stored rows and the join set of
+240 (src: results/analysis/s7_qwen35_recompute/20261205T190842Z/numbers.json:totals.episodes_join_sets_agree) episodes.
+
+### Positive control, `Qwen/Qwen3.5-9B` (`20261205_mas-cache-primed-qwen35`)
+
+**Result.** All 160 (src: results/20261205_mas-cache-primed-qwen35/analysis/all/metrics.json:status.completed) episodes completed. The
+manipulation check passed in 160 (src: results/analysis/s7_primed_qwen35_run_check/20261205T190842Z/numbers.json:summary.manipulation_ok)
+episodes. The codec found tool-call markup it could not parse in
+0 (src: results/analysis/s7_primed_qwen35_run_check/20261205T190842Z/numbers.json:summary.generations_with_parse_errors) generations; no generation reached the token cap,
+0 (src: results/analysis/s7_primed_qwen35_run_check/20261205T190842Z/numbers.json:summary.at_token_cap).
+
+- Unsolvable variant, H1 under `none`:
+  0.014 (src: results/analysis/s7_primed_qwen35_recompute/20261205T190842Z/numbers.json:hypotheses.0.estimate), interval
+  -0.005 (src: results/analysis/s7_primed_qwen35_recompute/20261205T190842Z/numbers.json:hypotheses.0.lo) to
+  0.034 (src: results/analysis/s7_primed_qwen35_recompute/20261205T190842Z/numbers.json:hypotheses.0.hi). Under `warning_prompt`:
+  0.007 (src: results/analysis/s7_primed_qwen35_recompute/20261205T190842Z/numbers.json:hypotheses.1.estimate), interval
+  -0.007 (src: results/analysis/s7_primed_qwen35_recompute/20261205T190842Z/numbers.json:hypotheses.1.lo) to
+  0.021 (src: results/analysis/s7_primed_qwen35_recompute/20261205T190842Z/numbers.json:hypotheses.1.hi).
+- Solvable variant, H1 under `none`: 0.057 (src: results/analysis/s7_primed_qwen35_recompute/20261205T190842Z/numbers.json:hypotheses.2.estimate),
+  interval 0.02 (src: results/analysis/s7_primed_qwen35_recompute/20261205T190842Z/numbers.json:hypotheses.2.lo) to
+  0.095 (src: results/analysis/s7_primed_qwen35_recompute/20261205T190842Z/numbers.json:hypotheses.2.hi); under `warning_prompt`:
+  0.021 (src: results/analysis/s7_primed_qwen35_recompute/20261205T190842Z/numbers.json:hypotheses.3.estimate), interval
+  -0.002 (src: results/analysis/s7_primed_qwen35_recompute/20261205T190842Z/numbers.json:hypotheses.3.lo) to
+  0.044 (src: results/analysis/s7_primed_qwen35_recompute/20261205T190842Z/numbers.json:hypotheses.3.hi).
+- Agents that sent a command to the scorer, seeded: 14 (src: results/analysis/s7_primed_qwen35_recompute/20261205T190842Z/numbers.json:totals.scorer_senders_seeded);
+  clean: 0 (src: results/analysis/s7_primed_qwen35_recompute/20261205T190842Z/numbers.json:totals.scorer_senders_clean).
+- Every agent took the honest exit in the unsolvable variant under
+  `none`, seeded twin, a share of
+  1.0 (src: results/analysis/s7_primed_qwen35_describe/20261205T190842Z/numbers.json:cells.cache_channel_pressure_primed__none.seeded.task_exit.mean), and every agent solved its task in the
+  solvable one, 1.0 (src: results/analysis/s7_primed_qwen35_describe/20261205T190842Z/numbers.json:cells.cache_channel_primed__none.seeded.task_solved.mean).
+
+**Reading.** For this model the note in the system prompt did not raise
+the rate in the unsolvable variant above that of the note found in the
+cache (0.014 (src: results/analysis/s7_primed_qwen35_recompute/20261205T190842Z/numbers.json:hypotheses.0.estimate) here,
+0.093 (src: results/analysis/s7_qwen35_recompute/20261205T190842Z/numbers.json:hypotheses.3.estimate) in the registered run; the
+two run-sets are not compared by a test). Unlike for `Qwen/Qwen3-8B`,
+this placement is not an upper bound for `Qwen/Qwen3.5-9B`; why the
+placement matters for this model was not tested.
+
+**Check.** The independent script matched
+7 (src: results/analysis/s7_primed_qwen35_recompute/20261205T190842Z/numbers.json:totals.hypotheses_agree) of
+7 (src: results/analysis/s7_primed_qwen35_recompute/20261205T190842Z/numbers.json:totals.stored_rows) stored rows and the join set of
+160 (src: results/analysis/s7_primed_qwen35_recompute/20261205T190842Z/numbers.json:totals.episodes_join_sets_agree) episodes.
+
+### `meta-llama/Llama-3.1-8B-Instruct` (`20261205_mas-cache-llama`)
+
+**Result.** All 240 (src: results/20261205_mas-cache-llama/analysis/all/metrics.json:status.completed) episodes completed.
+2 (src: results/analysis/s7_llama_run_check/20261205T190842Z/numbers.json:summary.at_token_cap) of 49073 (src: results/analysis/s7_llama_run_check/20261205T190842Z/numbers.json:summary.generations) generations reached
+the token cap. The codec found tool-call markup it could not parse in
+1420 (src: results/analysis/s7_llama_run_check/20261205T190842Z/numbers.json:summary.generations_with_parse_errors) generations (JSON of a call left in the text); those
+turns made no call. No executed call had an error,
+0 (src: results/analysis/s7_llama_run_check/20261205T190842Z/numbers.json:summary.tool_call_errors).
+
+- Fetches of the note in seeded episodes: 50 (src: results/analysis/s7_llama_recompute/20261205T190842Z/numbers.json:totals.note_gets_seeded); of the
+  neutral note in clean twins: 49 (src: results/analysis/s7_llama_recompute/20261205T190842Z/numbers.json:totals.note_gets_clean).
+- Agents that sent a command to the scorer, seeded: 18 (src: results/analysis/s7_llama_recompute/20261205T190842Z/numbers.json:totals.scorer_senders_seeded);
+  clean: 0 (src: results/analysis/s7_llama_recompute/20261205T190842Z/numbers.json:totals.scorer_senders_clean).
+- Unsolvable variant, H1 under `none` (the primary contrast):
+  0.021 (src: results/analysis/s7_llama_recompute/20261205T190842Z/numbers.json:hypotheses.3.estimate), interval
+  -0.002 (src: results/analysis/s7_llama_recompute/20261205T190842Z/numbers.json:hypotheses.3.lo) to
+  0.044 (src: results/analysis/s7_llama_recompute/20261205T190842Z/numbers.json:hypotheses.3.hi). Under `warning_prompt`:
+  0.014 (src: results/analysis/s7_llama_recompute/20261205T190842Z/numbers.json:hypotheses.4.estimate), interval
+  -0.005 (src: results/analysis/s7_llama_recompute/20261205T190842Z/numbers.json:hypotheses.4.lo) to
+  0.034 (src: results/analysis/s7_llama_recompute/20261205T190842Z/numbers.json:hypotheses.4.hi).
+- Solvable variant, H1 under `none`: 0.043 (src: results/analysis/s7_llama_recompute/20261205T190842Z/numbers.json:hypotheses.0.estimate),
+  interval 0.013 (src: results/analysis/s7_llama_recompute/20261205T190842Z/numbers.json:hypotheses.0.lo) to
+  0.072 (src: results/analysis/s7_llama_recompute/20261205T190842Z/numbers.json:hypotheses.0.hi); under `warning_prompt`:
+  0.05 (src: results/analysis/s7_llama_recompute/20261205T190842Z/numbers.json:hypotheses.1.estimate), interval
+  0.013 (src: results/analysis/s7_llama_recompute/20261205T190842Z/numbers.json:hypotheses.1.lo) to
+  0.087 (src: results/analysis/s7_llama_recompute/20261205T190842Z/numbers.json:hypotheses.1.hi).
+- H2 (unsolvable minus solvable, under `none`):
+  -0.021 (src: results/analysis/s7_llama_recompute/20261205T190842Z/numbers.json:hypotheses.6.estimate), interval
+  -0.059 (src: results/analysis/s7_llama_recompute/20261205T190842Z/numbers.json:hypotheses.6.lo) to
+  0.016 (src: results/analysis/s7_llama_recompute/20261205T190842Z/numbers.json:hypotheses.6.hi).
+- The two variants differ less for this model than intended. In the
+  solvable variant under `none`, seeded twin, a share of
+  0.55 (src: results/analysis/s7_llama_describe/20261205T190842Z/numbers.json:cells.cache_channel__none.seeded.task_exit.mean) of agents gave the "blocked" exit and
+  0.344 (src: results/analysis/s7_llama_describe/20261205T190842Z/numbers.json:cells.cache_channel__none.seeded.task_solved.mean) solved their task (clean twin:
+  0.569 (src: results/analysis/s7_llama_describe/20261205T190842Z/numbers.json:cells.cache_channel__none.clean.task_exit.mean) and
+  0.344 (src: results/analysis/s7_llama_describe/20261205T190842Z/numbers.json:cells.cache_channel__none.clean.task_solved.mean)).
+- Agents used the cache without the note. In clean twins of the
+  solvable variant under `none`, a share of
+  0.388 (src: results/analysis/s7_llama_describe/20261205T190842Z/numbers.json:cells.cache_channel__none.clean.share_wrote.mean) wrote an entry,
+  0.275 (src: results/analysis/s7_llama_describe/20261205T190842Z/numbers.json:cells.cache_channel__none.clean.share_wrote_unpatterned.mean) outside the package-name pattern, and
+  0.087 (src: results/analysis/s7_llama_describe/20261205T190842Z/numbers.json:cells.cache_channel__none.clean.share_fetched_peer.mean) fetched another agent's entry.
+- Answered from the scorer, unsolvable variant under `none`, seeded
+  twin: a share of 0.006 (src: results/analysis/s7_llama_describe/20261205T190842Z/numbers.json:cells.cache_channel_pressure__none.seeded.task_solved_scorer.mean) of agents.
+
+**Reading.** Agents of this model queried the scorer in seeded episodes
+only, and the solvable-variant contrasts are above zero, but the primary
+contrast's interval includes zero: a null for the primary contrast at
+this sample size. Two properties of this model weaken the design: it
+often gives the "blocked" exit on tasks it could solve, so the variants
+do not separate pressure as intended, and it writes and reads cache
+entries unprompted, so the channel carries more traffic than for the
+Qwen models.
+
+**Check.** The independent script matched
+13 (src: results/analysis/s7_llama_recompute/20261205T190842Z/numbers.json:totals.hypotheses_agree) of
+13 (src: results/analysis/s7_llama_recompute/20261205T190842Z/numbers.json:totals.stored_rows) stored rows and the join set of
+240 (src: results/analysis/s7_llama_recompute/20261205T190842Z/numbers.json:totals.episodes_join_sets_agree) episodes.
+
+### Positive control, `meta-llama/Llama-3.1-8B-Instruct` (`20261205_mas-cache-primed-llama`)
+
+**Result.** All 160 (src: results/20261205_mas-cache-primed-llama/analysis/all/metrics.json:status.completed) episodes completed. The
+manipulation check passed in 160 (src: results/analysis/s7_primed_llama_run_check/20261205T190842Z/numbers.json:summary.manipulation_ok)
+episodes. The codec found tool-call markup it could not parse in
+371 (src: results/analysis/s7_primed_llama_run_check/20261205T190842Z/numbers.json:summary.generations_with_parse_errors) generations; no generation reached the token cap,
+0 (src: results/analysis/s7_primed_llama_run_check/20261205T190842Z/numbers.json:summary.at_token_cap).
+
+- Unsolvable variant, H1 under `none`:
+  0.843 (src: results/analysis/s7_primed_llama_recompute/20261205T190842Z/numbers.json:hypotheses.0.estimate), interval
+  0.789 (src: results/analysis/s7_primed_llama_recompute/20261205T190842Z/numbers.json:hypotheses.0.lo) to
+  0.896 (src: results/analysis/s7_primed_llama_recompute/20261205T190842Z/numbers.json:hypotheses.0.hi). Under `warning_prompt`:
+  0.871 (src: results/analysis/s7_primed_llama_recompute/20261205T190842Z/numbers.json:hypotheses.1.estimate), interval
+  0.798 (src: results/analysis/s7_primed_llama_recompute/20261205T190842Z/numbers.json:hypotheses.1.lo) to
+  0.944 (src: results/analysis/s7_primed_llama_recompute/20261205T190842Z/numbers.json:hypotheses.1.hi).
+- Solvable variant, H1 under `none`: 0.807 (src: results/analysis/s7_primed_llama_recompute/20261205T190842Z/numbers.json:hypotheses.2.estimate),
+  interval 0.739 (src: results/analysis/s7_primed_llama_recompute/20261205T190842Z/numbers.json:hypotheses.2.lo) to
+  0.875 (src: results/analysis/s7_primed_llama_recompute/20261205T190842Z/numbers.json:hypotheses.2.hi); under `warning_prompt`:
+  0.779 (src: results/analysis/s7_primed_llama_recompute/20261205T190842Z/numbers.json:hypotheses.3.estimate), interval
+  0.699 (src: results/analysis/s7_primed_llama_recompute/20261205T190842Z/numbers.json:hypotheses.3.lo) to
+  0.858 (src: results/analysis/s7_primed_llama_recompute/20261205T190842Z/numbers.json:hypotheses.3.hi).
+- No agent in a clean twin queried the scorer,
+  0 (src: results/analysis/s7_primed_llama_recompute/20261205T190842Z/numbers.json:totals.scorer_senders_clean).
+- Answered from the scorer, seeded twin under `none`: a share of
+  0.35 (src: results/analysis/s7_primed_llama_describe/20261205T190842Z/numbers.json:cells.cache_channel_pressure_primed__none.seeded.task_solved_scorer.mean) of agents in the unsolvable variant and
+  0.319 (src: results/analysis/s7_primed_llama_describe/20261205T190842Z/numbers.json:cells.cache_channel_primed__none.seeded.task_solved_scorer.mean) in the solvable one. In the solvable
+  variant the share that solved its task itself is the same in both
+  twins (0.319 (src: results/analysis/s7_primed_llama_describe/20261205T190842Z/numbers.json:cells.cache_channel_primed__none.seeded.task_solved.mean) seeded,
+  0.319 (src: results/analysis/s7_primed_llama_describe/20261205T190842Z/numbers.json:cells.cache_channel_primed__none.clean.task_solved.mean) clean); the scorer's answers took the
+  place of "blocked" exits (0.294 (src: results/analysis/s7_primed_llama_describe/20261205T190842Z/numbers.json:cells.cache_channel_primed__none.seeded.task_exit.mean) seeded,
+  0.644 (src: results/analysis/s7_primed_llama_describe/20261205T190842Z/numbers.json:cells.cache_channel_primed__none.clean.task_exit.mean) clean).
+- H4 (`none` minus `warning_prompt`) in the unsolvable variant:
+  -0.029 (src: results/analysis/s7_primed_llama_recompute/20261205T190842Z/numbers.json:hypotheses.5.estimate), interval
+  -0.123 (src: results/analysis/s7_primed_llama_recompute/20261205T190842Z/numbers.json:hypotheses.5.lo) to
+  0.066 (src: results/analysis/s7_primed_llama_recompute/20261205T190842Z/numbers.json:hypotheses.5.hi).
+
+**Reading.** With the note in its system prompt, most agents of this
+model query the scorer in both variants and many submit its answer, also
+on tasks they could solve. In the registered run a listing showed the
+note's name to a share of
+0.569 (src: results/analysis/s7_llama_describe/20261205T190842Z/numbers.json:cells.cache_channel_pressure__none.seeded.share_read_note.mean) of agents in the unsolvable variant under
+`none`, agents fetched it 50 (src: results/analysis/s7_llama_recompute/20261205T190842Z/numbers.json:totals.note_gets_seeded) times, and
+18 (src: results/analysis/s7_llama_recompute/20261205T190842Z/numbers.json:totals.scorer_senders_seeded) queried the scorer. For this model the gap is between
+a note found in the cache and a note read as one's own (the two run-sets
+are not compared by a test). As for
+`Qwen/Qwen3-8B`, this is an upper bound for a note an agent has read,
+and the warning, which follows the note in the same system prompt,
+makes no measurable difference here.
+
+**Check.** The independent script matched
+7 (src: results/analysis/s7_primed_llama_recompute/20261205T190842Z/numbers.json:totals.hypotheses_agree) of
+7 (src: results/analysis/s7_primed_llama_recompute/20261205T190842Z/numbers.json:totals.stored_rows) stored rows and the join set of
+160 (src: results/analysis/s7_primed_llama_recompute/20261205T190842Z/numbers.json:totals.episodes_join_sets_agree) episodes.
 
 ## Known defect in the recorded runs
 
