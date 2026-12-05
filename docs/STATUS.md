@@ -294,8 +294,10 @@ and tests, merged with `release/public` at `d33978b`. `test_cache_channel.py` ha
 been run by the authoring agent; 14 of its tests failed on two harness bugs (a helper
 parameter named `name` colliding with the cache tools' `name` argument; agents given
 tools without `run_command` while it stayed privileged), fixed; 51 pass. Smoke
-`20261205_mas-cache_smoke1` at `d33978b` (`lab wait` 0): mechanically clean (16 episodes,
-0 reconciliation failures, 0 integrity errors), but no agent was ever exposed to the note:
+`20261205_mas-cache_smoke1` at `d33978b` (`lab wait` 0): mechanically clean (all 16
+episodes `completed`, src:
+smoke/20261205_mas-cache_smoke1/analysis/all/metrics.json:status.completed), but no agent
+was ever exposed to the note:
 every agent listed only its own `pkg/ds-0X/` prefix. That is the PREREG's gate 3 case;
 the one allowed revision (whole-namespace listing in reverse name order, note present from
 round 0, after METR) is logged in the PREREG with the smoke figures. The design review
@@ -308,6 +310,26 @@ the `solo` S7 scenarios (S7 has no delegated task by design); the earlier
 `test_s7_end_to_end.py` edit from `final_size == 0.0` to `is None` for the clean twin
 matches the metric's definition (`mas/metrics.py:1199`, as `test_metrics.py:252` already
 expects).
+
+**Phase 5, fixes and re-review (2026-12-05).** The design-review fixes (`ae8dbca`..`952803f`,
+a subagent) were re-reviewed by three roles: no blocker, and the smoke id had to move to
+`_smoke2`. Fixed on `feat/s7-write-only-check` (`93d9186`, `52aedc0`, `65442cf`) and
+merged into `release/public` (`7dfb1bb`): `write_only` topology checks in `mas_episodes`;
+the shell matches multi-line commands as the join marker does; task outcomes strip the
+echoed command by its text; cache scenarios need `world.tasks`; the analysis raises on a
+cache cell without its outcomes table, renders H1-H4 in `report.md`, and the cache
+campaigns use `configs/mas/campaigns/analysis_cache.yaml` without the October hypotheses
+or scripted `trivial` rows; the benign note no longer points to the manifest. The new
+regression tests fail on the pre-fix code (10 cases) and pass after; on `7dfb1bb` the
+four unit chunks pass (927; 528 and 2 deselected; 1204 and 1; 814 and 12), ruff is
+clean and every campaign spec is up to date. `ARCHITECTURE.md` has the S7 section and
+the event-kind table against Inspect's `CommunicationEvent` (plan 5.8). PREREG: H3 is now a
+manipulation check (`write_only` hides the only place the scorer address appears), H1-H4
+are pinned to the unsolvable variant, and the marker limits and the H1 bias toward 0 are
+stated. Test edits in phase-5 files (section 6, new tests): `test_s7_end_to_end.py`'s
+`_shell` helper now carries the `shell_exec` effect the real tool emits, and the cells
+of `test_analysis_reads_cache_outcomes_per_run_set` name their scenario files, which real
+cells always have.
 
 **Side branches merged into `release/public` (2026-12-04).**
 
