@@ -904,7 +904,7 @@ def test_plan_trial_e25_classes_follow_realeval_rows(tmp_path) -> None:
                 )
 
 
-# --- replay-calibrated tilt lambda (plan R4) ---------------------------------
+# --- replay-calibrated tilt lambda -------------------------------------------
 
 E20_CAL = {
     "experiment": "E20",

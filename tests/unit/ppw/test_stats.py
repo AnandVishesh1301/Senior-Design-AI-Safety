@@ -20,7 +20,7 @@ def _match_objective(lam: float, s: float, pi: np.ndarray, w: np.ndarray):
     return -lam * s + float(np.log1p(-pi + pi * np.exp(lam * w)).sum())
 
 
-# --- text-only Gamma tail (spec §14 items 9, 10) ---
+# --- text-only Gamma tail ---
 
 
 def test_log_gamma_sf_int_n3_y5_matches_closed_form() -> None:

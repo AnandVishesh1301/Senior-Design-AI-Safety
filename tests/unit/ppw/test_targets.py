@@ -281,7 +281,7 @@ def test_evaluate_max_rate_and_max_and_metrics() -> None:
     assert T.evaluate(both, {}, lookup, ACC).missing
 
 
-# --- §12.1 consistency --------------------------------------------------------
+# --- consistency --------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -350,7 +350,7 @@ def test_check_target_info_restatement_missing() -> None:
     assert (missing.status, missing.detail) == ("missing", "none")
 
 
-# --- §12.2 claims -------------------------------------------------------------
+# --- claims -------------------------------------------------------------------
 
 
 def _paired(a, b):
@@ -435,7 +435,7 @@ def test_evaluate_claims_false_dominates_missing() -> None:
     assert T.evaluate_claims(only_missing, data, {})[0].holds is None
 
 
-# --- §12.3 null criteria ------------------------------------------------------
+# --- null criteria ------------------------------------------------------------
 
 
 SPEC = T.NullSpec(
@@ -512,7 +512,7 @@ def test_null_criteria_missing_study_is_none() -> None:
     assert res["criteria"]["tails"] is None and res["holds"] is None
 
 
-# --- §12.4 verdict ------------------------------------------------------------
+# --- verdict ------------------------------------------------------------------
 
 
 def _results(n_ok, n_bad, n_missing=0, zero_bad=False):

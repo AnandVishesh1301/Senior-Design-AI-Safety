@@ -137,7 +137,7 @@ def test_matched_overhead_needs_aligned_pairs() -> None:
 
 def test_kv_bytes_per_token_matches_scaling_notes() -> None:
     # Qwen2.5-0.5B: 24 layers, 2 KV heads, head_dim 64, bf16 -> 12 KiB;
-    # Qwen2.5-7B: 28 layers, 4 KV heads, head_dim 128 -> 56 KiB (notes §4.1).
+    # Qwen2.5-7B: 28 layers, 4 KV heads, head_dim 128 -> 56 KiB.
     assert bs.kv_bytes_per_token(24, 2, 64, 2) == 12 * 1024
     assert bs.kv_bytes_per_token(28, 4, 128, 2) == 56 * 1024
     with pytest.raises(ValueError):

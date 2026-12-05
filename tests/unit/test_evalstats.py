@@ -34,7 +34,7 @@ SINGLE_TABLE = [
     ((1, 29), (0.0061, 0.1718), (0.0009, 0.1776)),
 ]
 
-# PPW experiments notes §12.1 tolerance table: p -> (lo, hi) of
+# Tolerance table: p -> (lo, hi) of
 # (ours - paper) at n_ours = 200 and n_paper in (200, 70, 20).
 TOLERANCE_TABLE = {
     0.03: [(-0.038, 0.038), (-0.072, 0.040), (-0.179, 0.043)],

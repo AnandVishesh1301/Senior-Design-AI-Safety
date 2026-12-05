@@ -368,7 +368,7 @@ def _check_arm(experiment: str, a: ArmSpec, has_rounds: bool) -> None:
         (not a.prompt_skip and a.sampler == "plain", "plain text has no skip"),
         (
             (a.sampler == "tilt") != (a.lam is not None),
-            "tilt needs a calibrated lam (plan R4); lam is tilt-only",
+            "tilt needs a calibrated lam; lam is tilt-only",
         ),
         (
             a.tilt is not None and (a.sampler != "tilt" or a.tilt not in TILTS),
