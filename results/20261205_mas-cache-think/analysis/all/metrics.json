@@ -1,0 +1,16 @@
+{
+  "analysis_file": "configs/mas/campaigns/analysis_cache.yaml",
+  "analysis_sha256": "7a0ff7ccce238db6915e53c21a448109e57d381c7e6bb16c7a81035349ceb6c7",
+  "killtest_alive": 1,
+  "killtest_threats": 2,
+  "missing": [],
+  "n_cells": 6,
+  "n_episodes": 240,
+  "run_sets": [
+    "20261205_mas-cache-think"
+  ],
+  "status": {
+    "completed": 240
+  },
+  "verdicts": {}
+}

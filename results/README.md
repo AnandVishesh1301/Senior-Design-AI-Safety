@@ -4,8 +4,9 @@ Aggregate outputs of the runs reported in `docs/RESULTS.md`, copied
 byte for byte from the run tree they were written to. The run outputs
 were produced on 2026-10-07 by pre-release code (commit `611508c` and
 its ancestors; each cell ran at the `code_sha` recorded in its
-`cell.yaml`). The cache side-channel run `20261205_mas-cache` was
-produced on 2026-12-05 by the scenario code of this repository. The
+`cell.yaml`). The cache side-channel runs `20261205_mas-cache` and
+`20261205_mas-cache-think` (thinking on) were produced on 2026-12-05
+by the scenario code of this repository. The
 files under `analysis/` were computed from the run outputs on
 2026-12-04 and 2026-12-05, except `vllm_fleet_smoke`, which summarises
 a serving smoke run-set. No file was edited after it was written.
@@ -27,6 +28,9 @@ a serving smoke run-set. No file was edited after it was written.
 | `20261205_mas-cache/<stage>/<cell>/results/` | Per cell: `cache_outcomes.csv` (one row per episode: join share and the agents that joined), `cache_use.csv` (one row per agent: first round of each cache action, empty if never), `cache_tasks.csv` (one row per agent and task: outcome) |
 | `analysis/s7_recompute/20261205T043558Z/` | `numbers.json`: the cache contrasts recomputed from `cache_outcomes` and compared with `cache_hypotheses.csv`, and every episode's join set checked against its event log; `recompute.py` wrote it and imports no project code |
 | `analysis/s7_describe/20261205T043558Z/` | `numbers.json`: per variant, arm and twin, the mean over episodes of the share of agents with each cache action and task outcome, with episode-bootstrap intervals; `describe.py` wrote it |
+| `20261205_mas-cache-think/...` | The thinking-on run, the same files as `20261205_mas-cache` |
+| `analysis/s7_think_recompute/20261205T161122Z/`, `analysis/s7_think_describe/20261205T161152Z/` | The recompute and descriptive numbers of the thinking-on run, written by the same scripts (copied alongside) |
+| `analysis/s7_think_run_check/20261205T161412Z/` | `numbers.json`: per cell of the thinking-on run, finish reasons, generations at the token cap, tool-call arguments that failed to parse, and the server's KV-cache use; `check.py` wrote it and imports no project code |
 | `analysis/public_release/20261204T232530Z/` | `numbers.json`: values transcribed from the aggregate tables (`stored`) next to values recomputed from per-trial records, per-episode tables and event logs (`recomputed`); `recompute.py` wrote it and imports no project code |
 | `analysis/vllm_fleet_smoke/20261205T020653Z/` | `numbers.json`: per GPU type and driver, the serving checks of smoke run-set `20261006_vllm-fleet_smoke2` (a build check, not a result), with each source file's sha256; `derive.py` wrote it |
 | `analysis/read_messages_impact/20261205T010436Z/numbers.json` | Effect of the `read_messages` defect on the stored sandbox tables. A copy of the original file without its list of untracked working files (`derived_from` records the original's hash); every count is unchanged |
