@@ -499,6 +499,13 @@ def check_models(
             )
 
 
+REASONING_CONTENT_DROPS: Mapping[str, tuple[str, ...]] = {
+    "qwen3": ("</think>",)
+}
+"""Tokens a reasoning parser leaves out of `message.content`: vLLM 0.30.0
+`parser/qwen3.py:134-139` drops a `</think>` after the reasoning end."""
+
+
 def check_reasoning(plans: Sequence[EpisodePlan], serve: ServeParams) -> None:
     """Raise ConfigError if a thinking profile has no reasoning parser.
 

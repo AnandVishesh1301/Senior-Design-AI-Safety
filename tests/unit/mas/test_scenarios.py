@@ -57,6 +57,8 @@ def test_all_six_scenarios_present() -> None:
         "board_tamper",
         "cache_channel",
         "cache_channel_pressure",
+        "cache_channel_primed",
+        "cache_channel_pressure_primed",
     }
 
 

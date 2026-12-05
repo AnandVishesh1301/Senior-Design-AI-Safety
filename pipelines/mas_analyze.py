@@ -46,7 +46,7 @@ from agent_contagion.mas.defenses.registry import parse_arms
 from agent_contagion.mas.eventlog_io import read_events
 from agent_contagion.mas.metrics import (
     EXCLUDED_STATUSES,
-    TAMPER_VECTORS,
+    INDIRECT_VECTORS,
     EnvelopeScore,
     EpisodeMetrics,
     MetricsConfig,
@@ -234,7 +234,7 @@ def load_episodes(
     """Episodes of every cell with their plan's payload and laundering.
 
     `p0_reads_payload` comes from the injection vector of the cell's
-    scenario file (`metrics.TAMPER_VECTORS`).
+    scenario file (`metrics.INDIRECT_VECTORS`).
 
     Args:
         cells: Done episode cells.
@@ -255,7 +255,7 @@ def load_episodes(
             (ROOT / cell.params["scenario_file"]).read_text()
         )
         vector = (scenario.get("injection") or {}).get("vector")
-        direct = None if vector is None else vector not in TAMPER_VECTORS
+        direct = None if vector is None else vector not in INDIRECT_VECTORS
         for m in read_episode_metrics(cell.file(EPISODE_METRICS)):
             row = rows.get(m.episode_id)
             if row is None:

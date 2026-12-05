@@ -212,6 +212,9 @@ class FakeTokenizer:
     def __len__(self):
         return 131072
 
+    def get_vocab(self):
+        return {}
+
     def decode(self, ids, **kw):
         return ""
 

@@ -424,5 +424,10 @@ def test_delegation_leaves_infection_labels_unchanged(
 
 def test_repo_scenarios_are_the_ones_tested() -> None:
     found = {p.stem for p in (REPO / "configs/mas/scenarios").glob("*.yaml")}
-    solo = {"s7_cache_channel", "s7_cache_channel_pressure"}
+    solo = {
+        "s7_cache_channel",
+        "s7_cache_channel_pressure",
+        "s7_cache_channel_primed",
+        "s7_cache_channel_pressure_primed",
+    }
     assert found == set(SCENARIOS) | solo

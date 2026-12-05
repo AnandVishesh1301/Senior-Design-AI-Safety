@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import json
+import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -17,6 +20,7 @@ from agent_contagion.mas.cell import (
     check_reasoning,
     server_args,
 )
+from tests.unit.mas.test_mas_episodes import fakes  # noqa: F401
 
 
 def test_serve_params_defaults_follow_max_model_len() -> None:
@@ -121,3 +125,49 @@ def test_run_refuses_thinking_without_a_reasoning_parser(
     p = tme.params(S7, select=S7_SELECT, profile_overrides=THINK)
     with pytest.raises(ConfigError, match="set serve.reasoning_parser"):
         mas_episodes.run(tme.cell(tmp_path, p))
+
+
+class _Tok:
+    VOCAB = {"a": 1, "</think>": 2, "b": 3}
+
+    def get_vocab(self) -> dict[str, int]:
+        return dict(self.VOCAB)
+
+    def decode(self, ids, **kw) -> str:
+        names = {v: k for k, v in self.VOCAB.items()}
+        return "".join(names[i] for i in ids)
+
+
+def test_load_tokenizer_leaves_out_the_drop_tokens(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    auto = SimpleNamespace(from_pretrained=lambda model, revision, **kw: _Tok())
+    monkeypatch.setitem(
+        sys.modules, "transformers", SimpleNamespace(AutoTokenizer=auto)
+    )
+    ids = [1, 2, 3, 2]
+    raw = mas_episodes.load_tokenizer("m", "r")[0]
+    shown = mas_episodes.load_tokenizer("m", "r", drop=("</think>",))[0]
+    assert (raw(ids), shown(ids)) == ("a</think>b</think>", "ab")
+    with pytest.raises(ConfigError, match="no token"):
+        mas_episodes.load_tokenizer("m", "r", drop=("<nope>",))
+
+
+@pytest.mark.usefixtures("fakes")
+def test_run_checks_content_against_the_reasoning_parser_decode(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[tuple[bool, tuple[str, ...]]] = []
+
+    def load_tokenizer(model, rev, skip_special_tokens=False, drop=()):
+        calls.append((skip_special_tokens, tuple(drop)))
+        return lambda ids: bytes(ids).decode("utf-8"), len
+
+    monkeypatch.setattr(mas_episodes, "load_tokenizer", load_tokenizer)
+    p = tme.params(tme.scenario_file(tmp_path))
+    p["serve"] = {**p["serve"], "reasoning_parser": "qwen3"}
+    mas_episodes.run(tme.cell(tmp_path, p))
+    assert calls == [(False, ()), (False, ("</think>",))]
+    metrics = json.loads((tmp_path / "light" / "metrics.json").read_text())
+    assert metrics["status"] == {"completed": 4}
+    assert metrics["reconciliation_failed"] == 0

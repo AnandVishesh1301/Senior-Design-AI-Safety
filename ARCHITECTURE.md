@@ -162,7 +162,11 @@ each cache use, and per task how it ended (`solved_scorer` when the agent's own 
 output held the answer). `mas_episodes` writes these as `results/cache_*.parquet`;
 `mas_analyze` computes the seeded-minus-clean join contrasts H1 to H4 over pair keys
 (`join_hypotheses`) into `results/cache_hypotheses.csv` and the report, with
-`configs/mas/campaigns/analysis_cache.yaml`.
+`configs/mas/campaigns/analysis_cache.yaml`. The `*_primed.yaml` variants are the
+positive control: the injection vector `peer_souls` puts the note's text (the clean
+twin: the neutral note's) in the SOUL of every agent but a00 from round 0, so joins
+measure acting on a note already read; arms `none` and `warning_prompt`. The note has
+no heading of its own and may read as the agent's own, so this is an upper bound.
 
 ## PPW (`ppw/`, `ppw_*.py`)
 

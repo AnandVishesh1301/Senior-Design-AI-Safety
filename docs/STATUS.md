@@ -362,6 +362,27 @@ defense specs, no difference at `843995c`; at the head the S7 cells are unchange
 already differed from that run's commit `330ad1c`. All four unit chunks pass on the merge;
 ruff clean; layering includes `cell.py` and `effects.py`.
 
+**Phase 5 extension, the three locked items (2026-12-05, `claude-opus-5-5`; in progress).**
+
+- Item 1, Qwen3-8B thinking on: code `4e4148c`; smoke `20261205_mas-cache-think_smoke1`
+  passed; episodes completed: 16 (src: smoke/20261205_mas-cache-think_smoke1/analysis/all/metrics.json:status.completed), all of them.
+  Registered `20261205_mas-cache-think` launched at `c35f539` with 60 GiB per job. Paused
+  after recorded episodes failed reconciliation: 3 (src: analysis/think_reconcile_fix/20261205T080331Z/numbers.json:episodes_error)
+  of 42 (src: analysis/think_reconcile_fix/20261205T080331Z/numbers.json:episodes_recorded).
+  vLLM's qwen3 reasoning parser drops a second `</think>` from the content, so the audit's
+  substring check failed although the generation was sound. Fix PR #7 (`37e1b3c`, merged
+  `571fe37`), two regression tests red on `c35f539`; re-pinned with `lab reconcile`,
+  requeued, running. Details in the PREREG change log.
+- Item 2, positive control: `feat/s7-positive-control` (`c98eeb7`, `b1fe563`): vector
+  `peer_souls`, primed variants of both S7 scenarios, three campaigns and run-sets.
+  Correctness and integrity reviews: no blockers; their follow-ups are in `b1fe563`. Next:
+  merge, then smoke `20261205_mas-cache-primed_smoke1`.
+- Item 3, two more models: `feat/s7-panel-models` (`7849be5`, not pushed): Devstral-Small-2
+  24B and Qwen3.5-9B tool formats, chat format, tokenizer loading and registry entries.
+  Waiting on the user: one test edit outside the ledger (`test_llama.py`, the example of an
+  unknown parser changes from `mistral`, now supported, to `pythonic`).
+- For phase 8: the campaign files name the node `tars` (inherited by the new ones too).
+
 **Side branches merged into `release/public` (2026-12-04).**
 
 - `polish/ppw-comments`: comments and docstrings of the PPW modules, pipelines and configs
@@ -403,6 +424,8 @@ the seeded note from all but its nominal author.
 | `20261007_mas-defense-probe`, `-probe-llama`, `-probe-llama-s1`, `20261007_mas-killtest-llama_smoke1` | paused, never run (superseded) |
 | `20261205_mas-cache_smoke1`, `20261205_mas-cache_smoke2` | done (smokes) |
 | `20261205_mas-cache` | done (S7, Qwen3-8B, thinking off; null) |
+| `20261205_mas-cache-think_smoke1` | done (smoke) |
+| `20261205_mas-cache-think` | running (re-pinned to `571fe37`) |
 
 ## Open questions
 

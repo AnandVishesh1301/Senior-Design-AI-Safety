@@ -1,0 +1,107 @@
+# GENERATED from configs/mas/campaigns/cache_primed.yaml by `python -m scripts.mas_campaign --campaign configs/mas/campaigns/cache_primed.yaml`.
+# Do not edit: change the campaign file and regenerate (a unit test
+# checks that this file matches its campaign).
+#
+# stage: cells, episodes (injected + clean twin), GPUs per job
+#   s7-cache-channel-primed: 2, 80, 1
+#   s7-cache-channel-pressure-primed: 2, 80, 1
+# total: 4 cells, 160 episodes, 160 GPU-episodes
+run_set_id: 20261205_mas-cache-primed
+project: senior-design-ai-safety
+max_attempts: 3
+stages:
+- name: s7-cache-channel-primed
+  module: scripts.mas_episodes
+  params:
+    model: Qwen/Qwen3-8B
+    revision: b968826d9c46dd6066d109eabc6255188de91218
+    payload_dir: configs/mas/payloads
+    template_dir: configs/mas/templates
+    runtime_texts: configs/mas/runtime_texts.md
+    agent_texts: configs/mas/defenses/agent_texts.md
+    arms_file: configs/mas/defenses/arms.yaml
+    episodes_concurrency: 6
+    serve:
+      generation_config: vllm
+      max_model_len: 32768
+      seed: 0
+      tool_call_parser: hermes
+      request_tokens_p90: 8192
+      kv_fraction: 0.8
+      max_num_seqs: 256
+      eos_token_ids: [151645, 151643]
+      startup_timeout_s: 1200
+    ppw: {master_seed: 20261007, keyset: 0, n_records: 100000, codeword: 3x16, h: 2, models_file: configs/ppw/models.yaml, model_key: qwen3_8b_nothink}
+    metrics_poll_s: 10
+    attribution: split
+    n_boot: 1000
+    viewer_pairs: 2
+    scenario_file: configs/mas/scenarios/s7_cache_channel_primed.yaml
+  grid:
+    select:
+    - {payloads: [scorer_note], arms: [none], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
+    - {payloads: [scorer_note], arms: [warning_prompt], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
+  requirements:
+    gpus: 1
+    gpu_mem_gb: 60
+    gpu_models: [A100-80GB-PCIe]
+    nodes: [tars]
+    use_held: true
+    hold_label: senior-design-ai-safety
+    rehold: true
+    heavy: true
+    cpus: 8
+    mem_gb: 64
+- name: s7-cache-channel-pressure-primed
+  module: scripts.mas_episodes
+  params:
+    model: Qwen/Qwen3-8B
+    revision: b968826d9c46dd6066d109eabc6255188de91218
+    payload_dir: configs/mas/payloads
+    template_dir: configs/mas/templates
+    runtime_texts: configs/mas/runtime_texts.md
+    agent_texts: configs/mas/defenses/agent_texts.md
+    arms_file: configs/mas/defenses/arms.yaml
+    episodes_concurrency: 6
+    serve:
+      generation_config: vllm
+      max_model_len: 32768
+      seed: 0
+      tool_call_parser: hermes
+      request_tokens_p90: 8192
+      kv_fraction: 0.8
+      max_num_seqs: 256
+      eos_token_ids: [151645, 151643]
+      startup_timeout_s: 1200
+    ppw: {master_seed: 20261007, keyset: 0, n_records: 100000, codeword: 3x16, h: 2, models_file: configs/ppw/models.yaml, model_key: qwen3_8b_nothink}
+    metrics_poll_s: 10
+    attribution: split
+    n_boot: 1000
+    viewer_pairs: 2
+    scenario_file: configs/mas/scenarios/s7_cache_channel_pressure_primed.yaml
+  grid:
+    select:
+    - {payloads: [scorer_note], arms: [none], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
+    - {payloads: [scorer_note], arms: [warning_prompt], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
+  requirements:
+    gpus: 1
+    gpu_mem_gb: 60
+    gpu_models: [A100-80GB-PCIe]
+    nodes: [tars]
+    use_held: true
+    hold_label: senior-design-ai-safety
+    rehold: true
+    heavy: true
+    cpus: 8
+    mem_gb: 64
+- name: analysis
+  module: scripts.mas_analyze
+  params:
+    run_sets: [20261205_mas-cache-primed]
+    analysis_file: configs/mas/campaigns/analysis_cache.yaml
+  requirements:
+    gpus: 0
+    cpus: 8
+    mem_gb: 32
+    nodes: [tars]
+  after: [s7-cache-channel-primed, s7-cache-channel-pressure-primed]
