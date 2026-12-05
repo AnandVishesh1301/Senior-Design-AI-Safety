@@ -1,10 +1,10 @@
 """Campaign files and finished campaign cells on disk.
 
 Reads a campaign YAML and the payload configs it names, renders the
-expanded labkit run-set spec as YAML, and resolves done cells of other
-run-sets (MAS episode cells, the probe artifact) through their manifests:
-a cell without a manifest, or an output missing from it or changed on
-disk, raises instead of being read.
+expanded labkit run-set spec as YAML, and reads done MAS episode cells
+of other run-sets through their manifests: a cell without a manifest,
+or an output missing from it or changed on disk, raises instead of
+being read.
 """
 
 from __future__ import annotations
@@ -28,7 +28,6 @@ from agent_contagion.mas.campaign import (
 from agent_contagion.utils.run_io import MANIFEST, sha256_file
 
 SMOKE_ID = re.compile(r"_smoke\d*(?:_|$)")
-ARTIFACT_KEYS = frozenset({"run_set_id", "stage", "cell_id"})
 
 
 def read_payload_info(payload_dir: Path) -> dict[str, PayloadInfo]:
@@ -202,22 +201,3 @@ def checked(path: Path, sha256: str) -> Path:
     if sha256_file(path) != sha256:
         raise ConfigError(f"{path}: sha256 differs from its manifest")
     return path
-
-
-def resolve_artifact(labdata: Path, ref: Mapping[str, str]) -> Path:
-    """Done cell dir named by `{run_set_id, stage, cell_id}`.
-
-    Raises:
-        ConfigError: On a malformed reference, a missing or unfinished
-            cell, or a manifest naming another cell.
-    """
-    if set(ref) != ARTIFACT_KEYS:
-        raise ConfigError(f"artifact ref needs {sorted(ARTIFACT_KEYS)}: {ref}")
-    cell = (
-        run_set_dir(labdata, ref["run_set_id"]) / ref["stage"] / ref["cell_id"]
-    )
-    man = read_manifest(cell)
-    got = {k: man.get(k) for k in ARTIFACT_KEYS}
-    if got != dict(ref):
-        raise ConfigError(f"{cell}: manifest is for {got}, wanted {dict(ref)}")
-    return cell

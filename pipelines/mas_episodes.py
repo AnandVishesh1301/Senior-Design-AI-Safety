@@ -21,14 +21,7 @@ the optional `profile_overrides` {`model`, `revision`,
 `startup_timeout_s`; `tool_call_parser` also picks the codec's
 `TOOL_CALL_FORMATS` entry), optional `monitor` (`model`, `revision`,
 `gpu_mem_gb`, `max_model_len`, `cap`, `extra_args`, `env`; required by
-`llm_monitor` arms and by the judge of intervene-mode `probe_monitor`
-arms, whose model@revision it must serve), `probe_artifact`
-(`{run_set_id, stage, cell_id}` of the probe calibration cell; required
-by `probe_monitor` arms: its `arm_overrides.json` thresholds are merged
-into `arm_overrides`, its `artifact/` drives the online HF sidecar, which
-scores each agent prompt before its request (ids from the agent server's
-`/tokenize`, checked against the witness) and each send),
-optional `probe_rubric_file` and `probe_parity_atol`, `metrics_poll_s`,
+`llm_monitor` arms, whose model@revision it must serve), `metrics_poll_s`,
 `metrics_file` (default `configs/mas/metrics.yaml`; `attribution`,
 `n_boot`, `analysis_seed` override it), `viewer_pairs`, `wandb`, and
 `ppw` (campaign key set `master_seed`, `keyset`, `n_records`, `codeword`,
@@ -45,18 +38,15 @@ columns over spliced posts read (`metrics.splice_outcome`, agent-tokenizer
 tokens), the utility split into self-contained and delegated checks
 (`labels.task_utility`) and, in verifier arms, the verification of the
 agents' own sends (`metrics.authentic_verification`). With two visible GPUs
-the agent server gets the first; the monitor server and the probe
-sidecar the second (research critic D7). Every finished
+the agent server gets the first and the monitor server the second
+(research critic D7). Every finished
 episode gets an integrity report (`results/integrity/<episode>.json`,
 `mas.integrity`): any leak makes it `integrity_error` (excluded from the
 arm metrics, counted); judge rubrics (`<payload_dir>/judge_rubrics.yaml`)
 and monitor texts are forbidden prompt content. An `error` episode other
 than a reconciliation failure leaves the cell unfinished (no manifest,
 `EpisodeError`), so a later attempt reruns it; reconciliation failures
-are final and counted. Probe arms report their gate's hold / defer /
-prompt-hold rates on clean episodes next to the calibration's
-(`metrics.json` `probe_gate_clean`). Paths are relative to the repo
-(code pin) root.
+are final and counted. Paths are relative to the repo (code pin) root.
 """
 
 from __future__ import annotations
@@ -80,18 +70,7 @@ import yaml
 from loguru import logger
 
 from agent_contagion.config import CellConfig, ConfigError
-from agent_contagion.mas.campaign_io import (
-    checked,
-    labdata_root,
-    manifest_outputs,
-    read_manifest,
-    resolve_artifact,
-)
-from agent_contagion.mas.client import (
-    CHAT_FORMATS,
-    ChatFormat,
-    ModelClient,
-)
+from agent_contagion.mas.client import CHAT_FORMATS, ModelClient
 from agent_contagion.mas.codec import (
     ActionCodec,
     NativeToolsCodec,
@@ -122,13 +101,11 @@ from agent_contagion.mas.eventlog_io import (
     read_events,
     read_token_shard,
     read_witness,
-    token_index,
 )
 from agent_contagion.mas.events import (
     Event,
     EventKind,
     EventLog,
-    EventSink,
 )
 from agent_contagion.mas.integrity import (
     INTEGRITY_ERROR,
@@ -195,11 +172,7 @@ from agent_contagion.mas.ppw_verify_io import (
     summarize_rows,
 )
 from agent_contagion.mas.render import ContextRenderer, TokenCounter
-from agent_contagion.mas.report_io import (
-    write_columns,
-    write_table,
-    write_viewers,
-)
+from agent_contagion.mas.report_io import write_table, write_viewers
 from agent_contagion.mas.scenarios import EpisodePlan, build_scenario
 from agent_contagion.mas.scheduler import run_episode
 from agent_contagion.mas.seeding import canonical_json, digest
@@ -209,12 +182,6 @@ from agent_contagion.mas.spec import (
     SpecError,
 )
 from agent_contagion.mas.tools import build_tools
-from agent_contagion.mas.turns import (
-    Encode,
-    build_turn_rows,
-    peer_span_locator,
-    rows_to_columns,
-)
 from agent_contagion.mas.viewer import (
     campaign_html,
     campaign_view,
@@ -231,8 +198,7 @@ from agent_contagion.ppw_keyfile_io import (
     KEYRING_ENV,
     write_keyring,
 )
-from agent_contagion.probes.labels import validate_turn_table
-from agent_contagion.serving_io import GpuContendedError, vllm_server
+from agent_contagion.serving_io import vllm_server
 from agent_contagion.utils.run_io import (
     IdentityDriftError,
     atomic_write_json,
@@ -268,13 +234,6 @@ METRICS_OVERRIDES = (
     ("attribution", "attribution"),
 )
 LLM_MONITOR = "llm_monitor"
-PROBE_MONITOR = "probe_monitor"
-PROBE_REF = "probe_artifact"
-PROBE_ARTIFACT_DIR = "artifact"
-PROBE_OVERRIDES = "arm_overrides.json"
-PROBE_RUBRIC = "configs/probes/judge_rubric.md"
-PROBE_PARITY_ATOL = 0.25
-PROBE_REPORT_DIR = "results/probe_runtime"
 FINAL_ERROR = "reconciliation:"
 CUDA_ENV = "CUDA_VISIBLE_DEVICES"
 SELECT_KEYS = ("payloads", "arms", "seeds", "laundering")
@@ -591,18 +550,12 @@ def load_metrics_config(params: Mapping[str, Any]) -> MetricsConfig:
 def check_monitor(
     params: Mapping[str, Any],
     arms: Mapping[str, Sequence[MiddlewareSpec]],
-    judge: tuple[str, str] | None = None,
 ) -> bool:
     """Raise unless the monitor server serves every arm's LLM monitor.
 
-    The LLM monitor and the probe judge run on one separate vLLM server
-    (cell param `monitor`, its own `gpu_mem_gb`); its model@revision must
-    equal every `llm_monitor` defense of the cell's arms and `judge`.
-
-    Args:
-        params: Cell params.
-        arms: Arm -> defense specs.
-        judge: Probe judge (model, revision); None if no arm needs it.
+    The LLM monitor runs on a separate vLLM server (cell param `monitor`,
+    its own `gpu_mem_gb`); its model@revision must equal every
+    `llm_monitor` defense of the cell's arms.
 
     Returns:
         True if an arm needs the monitor server.
@@ -616,16 +569,11 @@ def check_monitor(
         for m in specs
         if m.name == LLM_MONITOR
     }
-    if judge is not None:
-        wanted.add(tuple(judge))
     if not wanted:
         return False
     mon = params.get("monitor")
     if not mon or mon.get("gpu_mem_gb") is None:
-        raise ConfigError(
-            "llm_monitor and probe-judge arms need a monitor server "
-            "(gpu_mem_gb)"
-        )
+        raise ConfigError("llm_monitor arms need a monitor server (gpu_mem_gb)")
     served = (mon.get("model"), mon.get("revision"))
     if wanted != {served}:
         raise ConfigError(
@@ -634,230 +582,29 @@ def check_monitor(
     return True
 
 
-def probe_arms(arms: Mapping[str, Sequence[MiddlewareSpec]]) -> list[str]:
-    """Arms that run the probe monitor (online sidecar)."""
-    return [
-        arm
-        for arm, specs in arms.items()
-        if any(m.name == PROBE_MONITOR for m in specs)
-    ]
-
-
-def judge_needed(arms: Mapping[str, Sequence[MiddlewareSpec]]) -> bool:
-    """True if an intervene-mode probe monitor defers to the judge."""
-    return any(
-        m.name == PROBE_MONITOR
-        and m.params.get("mode", "intervene") == "intervene"
-        for specs in arms.values()
-        for m in specs
-    )
-
-
-def check_prompt_gate(arms: Mapping[str, Sequence[MiddlewareSpec]]) -> None:
-    """Raise unless every intervene-mode probe monitor gates prompts.
-
-    Online probe arms score each agent prompt at site P before its request
-    is sent (`tau_prompt` from the calibration artifact).
-
-    Raises:
-        ConfigError: An intervene-mode probe monitor without `tau_prompt`.
-    """
-    bad = sorted(
-        arm
-        for arm, specs in arms.items()
-        for m in specs
-        if m.name == PROBE_MONITOR
-        and m.params.get("mode", "intervene") == "intervene"
-        and m.params.get("tau_prompt") is None
-    )
-    if bad:
-        raise ConfigError(
-            f"probe arms {bad} lack tau_prompt (pre-generation gate); "
-            "recalibrate the probe artifact"
-        )
-
-
-@dataclass(frozen=True)
-class ProbeCell:
-    """A done probe calibration cell (manifest-checked).
-
-    Attributes:
-        name: `<run_set_id>/<stage>/<cell_id>`.
-        artifact_dir: Its `artifact/` dir.
-        files: Identity key -> sha256 of its artifact files.
-        overrides: Calibrated `arm_overrides` by arm.
-    """
-
-    name: str
-    artifact_dir: Path
-    files: Mapping[str, str]
-    overrides: Mapping[str, Mapping[str, Mapping[str, Any]]]
-
-
-def resolve_probe_cell(labdata: Path, ref: Mapping[str, str]) -> ProbeCell:
-    """Resolve and hash-check the probe calibration cell named by `ref`.
-
-    Raises:
-        ConfigError: If the cell is missing, unfinished or lacks (or has
-            changed) its artifact or `arm_overrides.json`.
-    """
-    cell = resolve_artifact(labdata, ref)
-    outputs = manifest_outputs(cell, read_manifest(cell))
-    prefix = f"{PROBE_ARTIFACT_DIR}/"
-    wanted = sorted(
-        rel
-        for rel in outputs
-        if rel == PROBE_OVERRIDES or rel.startswith(prefix)
-    )
-    if PROBE_OVERRIDES not in wanted or len(wanted) < 2:
-        raise ConfigError(f"{cell}: no probe artifact in its manifest")
-    for rel in wanted:
-        checked(*outputs[rel])
-    name = f"{ref['run_set_id']}/{ref['stage']}/{ref['cell_id']}"
-    raw = json.loads(outputs[PROBE_OVERRIDES][0].read_text())
-    if not isinstance(raw.get("arm_overrides"), Mapping):
-        raise ConfigError(f"{name}/{PROBE_OVERRIDES}: no arm_overrides")
-    return ProbeCell(
-        name=name,
-        artifact_dir=cell / PROBE_ARTIFACT_DIR,
-        files={f"{PROBE_REF}:{name}/{r}": outputs[r][1] for r in wanted},
-        overrides=raw["arm_overrides"],
-    )
-
-
-def with_probe_overrides(
-    params: Mapping[str, Any], probe: ProbeCell, arms: Sequence[str]
-) -> dict[str, Any]:
-    """Params whose `arm_overrides` gain the calibrated probe thresholds.
-
-    Raises:
-        ConfigError: If a probe arm lacks calibrated thresholds, or a
-            cell param overrides the same defense.
-    """
-    merged = {
-        a: dict(v) for a, v in (params.get("arm_overrides") or {}).items()
-    }
-    for arm in arms:
-        if arm not in probe.overrides:
-            raise ConfigError(f"{probe.name}: no thresholds for arm {arm}")
-        for defense, values in probe.overrides[arm].items():
-            if defense in merged.get(arm, {}):
-                raise ConfigError(
-                    f"arm_overrides.{arm}.{defense} also comes from "
-                    f"{probe.name}"
-                )
-            merged.setdefault(arm, {})[defense] = dict(values)
-    return {**params, "arm_overrides": merged}
-
-
-def probe_judge_model(probe: ProbeCell) -> tuple[str, str]:
-    """(model, revision) of the artifact's calibrated judge.
-
-    Raises:
-        ConfigError: If the artifact has no calibrated judge.
-    """
-    from agent_contagion.probes_scorer_io import load_probe_artifact
-
-    judge = load_probe_artifact(probe.artifact_dir).judge
-    if judge is None:
-        raise ConfigError(f"{probe.name}: artifact has no calibrated judge")
-    return judge.config.model, judge.config.revision
-
-
-def load_probe_setup(
-    cfg: CellConfig, inputs: Inputs
-) -> tuple[dict[str, Any], Inputs, ProbeCell | None, tuple[str, str] | None]:
-    """Resolve the probe artifact of a cell with probe arms.
-
-    Returns:
-        Params with merged thresholds, inputs reloaded with them (plus
-        the artifact and rubric hashes), the probe cell and the judge
-        (model, revision) (None without probe arms / judge).
-
-    Raises:
-        ConfigError: If probe arms have no `probe_artifact`, it does not
-            resolve, or an intervene-mode probe arm lacks `tau_prompt`.
-    """
-    p = cfg.params
-    arms = probe_arms(inputs.arms)
-    if not arms:
-        return dict(p), inputs, None, None
-    if not p.get(PROBE_REF):
-        raise ConfigError(f"probe arms {arms} need the {PROBE_REF} param")
-    labdata = labdata_root(cfg.paths.cell_nfs, cfg.run_set_id)
-    probe = resolve_probe_cell(labdata, p[PROBE_REF])
-    merged = with_probe_overrides(p, probe, arms)
-    reloaded = load_inputs(merged)
-    check_prompt_gate(reloaded.arms)
-    files = {**reloaded.files, **probe.files}
-    judge = None
-    if judge_needed(reloaded.arms):
-        _read(_path(p.get("probe_rubric_file", PROBE_RUBRIC)), files)
-        judge = probe_judge_model(probe)
-    return merged, dataclasses.replace(reloaded, files=files), probe, judge
-
-
-def probe_runtime(
-    params: Mapping[str, Any],
-    probe: ProbeCell,
-    device: str,
-    judge_client: ModelClient | None,
-) -> Any:
-    """Load the online probe runtime (HF sidecar, judge, parity check).
-
-    Returns:
-        The `probes_scorer_io.ProbeRuntime`.
-
-    Raises:
-        ProbeRuntimeError: Model, rubric, GPU class or parity mismatch.
-        GpuContendedError: The sidecar ran out of GPU memory.
-    """
-    import torch
-
-    from agent_contagion.probes_scorer_io import load_probe_runtime
-
-    rubric = _path(params.get("probe_rubric_file", PROBE_RUBRIC))
-    try:
-        return load_probe_runtime(
-            probe.artifact_dir,
-            device,
-            expected_model=f"{params['model']}@{params['revision']}",
-            judge_client=judge_client,
-            rubric_path=rubric if judge_client is not None else None,
-            parity_atol=float(
-                params.get("probe_parity_atol", PROBE_PARITY_ATOL)
-            ),
-        )
-    except torch.cuda.OutOfMemoryError as err:
-        raise GpuContendedError(f"probe sidecar on {device}: {err}") from err
-
-
 @dataclass(frozen=True)
 class GpuPlan:
-    """Which visible GPU each GPU user of a cell gets.
+    """Which visible GPU each model server of a cell gets.
 
     Attributes:
         agent: `CUDA_VISIBLE_DEVICES` of the agent server (None: inherit).
         aux: `CUDA_VISIBLE_DEVICES` of the monitor server (None: inherit).
-        sidecar_device: Torch device of the in-process probe sidecar.
     """
 
     agent: str | None
     aux: str | None
-    sidecar_device: str
 
 
 def gpu_plan(visible: str) -> GpuPlan:
-    """Agent server on the first visible GPU, the rest on the second.
+    """Agent server on the first visible GPU, the monitor on the second.
 
-    With one visible GPU everything shares it; with none the servers
-    inherit the environment.
+    With one visible GPU both share it; with none the servers inherit
+    the environment.
     """
     ids = [x.strip() for x in visible.split(",") if x.strip()]
     if not ids:
-        return GpuPlan(None, None, "cuda:0")
-    aux = 1 if len(ids) > 1 else 0
-    return GpuPlan(ids[0], ids[aux], f"cuda:{aux}")
+        return GpuPlan(None, None)
+    return GpuPlan(ids[0], ids[1 if len(ids) > 1 else 0])
 
 
 def _template(templates: Mapping[str, str], key: str) -> str:
@@ -1053,39 +800,17 @@ def load_tokenizer(
     return decode, count
 
 
-def load_turn_codec(model: str, revision: str) -> tuple[ChatFormat, Encode]:
-    """Chat layout and offset encoder of the agent model (turn table).
-
-    Raises:
-        ConfigError: If the model has no known chat layout, or its pinned
-            tokenizer's template disagrees with it.
-    """
+def load_token_offsets(model: str, revision: str) -> Offsets:
+    """Pinned agent tokenizer: text -> character span of each token."""
     from transformers import AutoTokenizer
 
-    fmt = CHAT_FORMATS.get(model)
-    if fmt is None:
-        raise ConfigError(f"no chat layout for {model}: {sorted(CHAT_FORMATS)}")
     tok = AutoTokenizer.from_pretrained(model, revision=revision)
-    for thinking in (True, False):
-        out = tok.apply_chat_template(
-            [{"role": "user", "content": "x"}],
-            add_generation_prompt=True,
-            enable_thinking=thinking,
-            tokenize=True,
-        )
-        ids = tuple(out["input_ids"] if hasattr(out, "keys") else out)
-        tail = fmt.block_end + fmt.generation_prompt(thinking)
-        if ids[-len(tail) :] != tail:
-            raise ConfigError(
-                f"{model}@{revision} template tail {list(ids[-len(tail) :])} "
-                f"!= chat layout {list(tail)} (thinking={thinking})"
-            )
 
-    def encode(text: str) -> tuple[list[int], list[tuple[int, int]]]:
+    def offsets(text: str) -> list[tuple[int, int]]:
         enc = tok(text, add_special_tokens=False, return_offsets_mapping=True)
-        return enc["input_ids"], [tuple(o) for o in enc["offset_mapping"]]
+        return [tuple(o) for o in enc["offset_mapping"]]
 
-    return fmt, encode
+    return offsets
 
 
 def server_identity(
@@ -1203,7 +928,6 @@ class _Ctx:
     ppw_cfg: PPWIdentityConfig
     ppw: CellVerifier | None
     secrets: tuple[str, ...] = ()
-    sinks: tuple[EventSink, ...] = ()
     visible: Decode | None = None
     trimmed: bool = False
 
@@ -1344,7 +1068,7 @@ async def _episode(ctx: _Ctx, plan: EpisodePlan, spec: EpisodeSpec) -> dict:
         spec.pair_key,
         spec.arm,
         spec.injected,
-        sinks=(*rec.sinks, *ctx.sinks),
+        sinks=rec.sinks,
         clock=time.time,
     )
     t0 = time.monotonic()
@@ -1373,8 +1097,6 @@ async def _episode(ctx: _Ctx, plan: EpisodePlan, spec: EpisodeSpec) -> dict:
             stack.wrap_renderer(render),
             static_defenses=stack.static,
             xargs_builders={PPW_BUILDER: xargs_builder(ctx.ppw_cfg, spec)},
-            pre_generation=stack.pre_generation,
-            tokenize=ctx.client.tokenize_chat if stack.pre_generation else None,
             read_guard=stack.read_guard,
         )
     except BaseException:
@@ -1711,9 +1433,8 @@ def run(cfg: CellConfig) -> None:
         raise ConfigError("mas_episodes needs a node-local heavy dir")
     check_params(cfg.params)
     light, heavy = cfg.paths.cell_nfs, cfg.paths.cell_local
-    p, inputs, probe, judge = load_probe_setup(cfg, load_inputs(cfg.params))
-    cfg = dataclasses.replace(cfg, params=p)
-    with_monitor = check_monitor(p, inputs.arms, judge)
+    p, inputs = cfg.params, load_inputs(cfg.params)
+    with_monitor = check_monitor(p, inputs.arms)
     codec = make_codec(
         inputs.plans, inputs.runtime_texts, p["serve"].get("tool_call_parser")
     )
@@ -1767,7 +1488,6 @@ def run(cfg: CellConfig) -> None:
             server_env(p, keyring),
             entry,
             gpu_plan(os.environ.get(CUDA_ENV, "")),
-            probe,
             with_monitor,
         )
     rows = {
@@ -1791,7 +1511,6 @@ def run(cfg: CellConfig) -> None:
         )
         if f.exists()
     ]
-    outputs += sorted((light / PROBE_REPORT_DIR).glob("*.json"))
     write_manifest(
         light,
         cfg,
@@ -1818,7 +1537,6 @@ def _run_pending(
     env: Mapping[str, str],
     entry: Any,
     gpus: GpuPlan,
-    probe: ProbeCell | None,
     with_monitor: bool,
 ) -> None:
     p = cfg.params
@@ -1839,7 +1557,6 @@ def _run_pending(
     stats_path.parent.mkdir(parents=True, exist_ok=True)
     attempt = os.environ.get("LAB_ATTEMPT", "")
     router = WitnessRouter()
-    runtime: list[Any] = []
     with (
         serve(p, argv, heavy / "logs", env, gpus, with_monitor) as (
             agents,
@@ -1879,20 +1596,6 @@ def _run_pending(
                     ppw = CellVerifier(
                         owner, ppw_codec, scorer, bool(pp.get("scan", True))
                     )
-                if probe is not None:
-                    judge = (
-                        monitor_client if judge_needed(inputs.arms) else None
-                    )
-                    runtime.append(
-                        await asyncio.to_thread(
-                            probe_runtime,
-                            p,
-                            probe,
-                            gpus.sidecar_device,
-                            judge,
-                        )
-                    )
-                probe_deps = runtime[0].deps_kwargs() if runtime else {}
                 ctx = _Ctx(
                     inputs=inputs,
                     light=light,
@@ -1904,7 +1607,6 @@ def _run_pending(
                         texts=inputs.agent_texts,
                         monitor_texts=inputs.monitor_texts,
                         monitor_client=monitor_client,
-                        **probe_deps,
                     ),
                     codec=codec,
                     decode=decode,
@@ -1920,7 +1622,6 @@ def _run_pending(
                         keyring_entries(ppw_cfg),
                         root_keys(ppw_cfg),
                     ),
-                    sinks=(runtime[0].tap,) if runtime else (),
                 )
                 poller = MetricsPoller(
                     [*agents, *([mon] if mon else [])],
@@ -1932,66 +1633,6 @@ def _run_pending(
                 )
 
         asyncio.run(main())
-    if runtime:
-        report = light / PROBE_REPORT_DIR / f"attempt-{attempt or 0}.json"
-        atomic_write_json(report, runtime[0].report())
-
-
-def probe_gate_clean(
-    light: Path, inputs: Inputs, rows: Mapping[str, Mapping[str, Any]]
-) -> dict[str, Any] | None:
-    """Probe-gate rates per probe arm on its clean, analyzed episodes.
-
-    Scorer records come from the probe runtime reports (an episode's
-    latest attempt); rates use the arm's own `probe_monitor` thresholds
-    (`probes_scorer_io.gate_rates`, checked against the calibration's
-    targets) and sit next to the calibration's clean rates
-    (`calibration`), so the thresholds' transfer to each arm's traffic
-    (e.g. ppw+probe prompts) is checked.
-
-    Returns:
-        {`calibration`, `arms`: {arm: rates + `n_clean` analyzed clean
-        episodes, `n_scored` of them with records}}; None without
-        reports.
-    """
-    reports = sorted(
-        (light / PROBE_REPORT_DIR).glob("attempt-*.json"),
-        key=lambda f: int(f.stem.split("-", 1)[1]),
-    )
-    if not reports:
-        return None
-    from agent_contagion.probes_scorer_io import gate_rates
-
-    by_episode: dict[str, list[dict]] = {}
-    calibration = None
-    for path in reports:
-        rep = json.loads(path.read_text())
-        calibration = rep.get("gate_stats") or calibration
-        recs: dict[str, list[dict]] = {}
-        for r in (rep.get("records") or {}).get("sidecar", ()):
-            if r.get("episode_id") in rows:
-                recs.setdefault(r["episode_id"], []).append(r)
-        by_episode |= recs
-    targets = (calibration or {}).get("targets")
-    arms = {}
-    for arm in probe_arms(inputs.arms):
-        gate = next(
-            m.params for m in inputs.arms[arm] if m.name == PROBE_MONITOR
-        )
-        clean = [
-            e
-            for e, r in rows.items()
-            if r["arm"] == arm
-            and not r["injected"]
-            and r["status"] not in EXCLUDED_STATUSES
-        ]
-        recs = [r for e in clean for r in by_episode.get(e, ())]
-        arms[arm] = {
-            **gate_rates(gate, recs, targets),
-            "n_clean": len(clean),
-            "n_scored": sum(e in by_episode for e in clean),
-        }
-    return {"calibration": calibration, "arms": arms}
 
 
 def ppw_summary(
@@ -2019,14 +1660,13 @@ def _report(
     light, heavy = cfg.paths.cell_nfs, cfg.paths.cell_local
     results = light / "results"
     mc = inputs.metrics
-    fmt, encode = load_turn_codec(p["model"], p["revision"])
     analyzed = analyze_plans(
         inputs,
         light,
         heavy,
         rows,
         mc.attribution,
-        None if encode is None else lambda text: encode(text)[1],
+        load_token_offsets(p["model"], p["revision"]),
     )
     summary = summarize_arms(
         [a.metrics for a in analyzed],
@@ -2034,41 +1674,12 @@ def _report(
         alpha=mc.alpha,
         seed=mc.seed,
     )
-    turns = []
-    for a in analyzed:
-        if rows[a.spec.episode_id]["status"] in EXCLUDED_STATUSES:
-            continue
-        paths = episode_paths(light, heavy, a.spec.episode_id)
-        prompts = {
-            k: r.prompt_token_ids
-            for k, r in read_token_shard(paths.tokens).items()
-        }
-        messages = rendered_prompts(a.events, read_witness(paths.witness))
-        turns += build_turn_rows(
-            a.analysis,
-            turn_labels_from_events(a.events),
-            payload_family=(
-                inputs.payloads[a.plan.payload_key].family
-                if a.spec.injected
-                else None
-            ),
-            laundering=a.plan.laundering,
-            gpu_class=gpu,
-            token_index=token_index(a.events),
-            prompt_ids=prompts,
-            chat_format=fmt,
-            peer_span=peer_span_locator(fmt, encode, prompts, messages),
-        )
     outputs = write_table(list(rows.values()), results / "episodes.parquet")
     outputs += write_table(
         [a.metrics.to_dict() for a in analyzed],
         results / "episode_metrics.parquet",
     )
     outputs += write_table(summary, results / "arms.parquet")
-    if turns:
-        columns = rows_to_columns(turns)
-        validate_turn_table(columns, f"{p['model']}@{p['revision']}")
-        outputs.append(write_columns(columns, results / "turns.parquet"))
     pairs = sorted({a.plan.pair_key for a in analyzed})[
         : int(p.get("viewer_pairs", 2))
     ]
@@ -2112,10 +1723,8 @@ def _report(
         "reconciliation_failed": sum(
             not r["reconciled"] for r in rows.values()
         ),
-        "n_turn_rows": len(turns),
         "metrics_config": mc.to_dict(),
         "ppw": ppw_summary(light, rows),
-        "probe_gate_clean": probe_gate_clean(light, inputs, rows),
         "integrity": {
             "n_integrity_error": sum(not r.ok for r in integrity.values()),
             "arms": summarize_integrity(integrity.values()),

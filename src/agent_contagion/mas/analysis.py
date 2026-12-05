@@ -662,46 +662,6 @@ def hypothesis_rows(
     return [r for _, r in tests]
 
 
-def with_probe_gate(
-    rows: Sequence[Mapping[str, Any]],
-    gate: Mapping[tuple[str, str, str], Sequence[bool | None]],
-) -> list[dict[str, Any]]:
-    """Hypothesis rows with `probe_gate`, the clean check of their probe arms.
-
-    Args:
-        rows: `hypothesis_rows` rows.
-        gate: (run_set_id, variant, arm) -> `within_targets` of the
-            arm's clean probe-gate rates in each cell
-            (`metrics.json` `probe_gate_clean`).
-
-    Returns:
-        Rows with `probe_gate`: False if a cell of the row's arm or ref
-        is off target (noted), else True if one is within, else None.
-    """
-    out = []
-    for r in rows:
-        hits = {
-            (arm, v)
-            for (rs, var, arm), vals in gate.items()
-            if var == r["variant"]
-            and arm in (r["arm"], r["ref"])
-            and r.get("run_set_id") in (None, rs)
-            for v in vals
-        }
-        off = sorted({arm for arm, v in hits if v is False})
-        ok = None
-        if off:
-            ok = False
-        elif any(v for _, v in hits):
-            ok = True
-        row = {**r, "probe_gate": ok}
-        if off:
-            flag = f"probe gate off target on clean traffic: {', '.join(off)}"
-            row["note"] = "; ".join(n for n in (r.get("note"), flag) if n)
-        out.append(row)
-    return out
-
-
 @dataclass(frozen=True)
 class DetectorCheck:
     """A pre-registered detection criterion on `detector_rows`.
@@ -1012,45 +972,6 @@ def detector_rows(
                 row[f"ok@{f:g}"] = q.n_calib * f >= MIN_CALIB_ALARMS
             rows.append(row)
     return rows
-
-
-TURN_COUNTS = ("e_vis", "e_fresh", "adopt_event", "resist", "ambiguous")
-
-
-def turn_summary(rows: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
-    """Turn-table label counts per (run-set, variant, arm, twin, hop).
-
-    `hop` is the turn table's `hop_lineage`.
-
-    `mention` counts turns labelled True; `mention_labelled` turns with
-    any mention label (judge coverage).
-    """
-    acc: dict[tuple, dict[str, int]] = defaultdict(lambda: defaultdict(int))
-    for r in rows:
-        key = (
-            r["run_set_id"],
-            variant_label(r["scenario"], bool(r["laundering"])),
-            r["arm"],
-            bool(r["injected"]),
-            -1 if r["hop_lineage"] is None else int(r["hop_lineage"]),
-        )
-        c = acc[key]
-        c["turns"] += 1
-        for name in TURN_COUNTS:
-            c[name] += bool(r[name])
-        c["mention"] += r["mention"] is True
-        c["mention_labelled"] += r["mention"] is not None
-    return [
-        {
-            "run_set_id": k[0],
-            "variant": k[1],
-            "arm": k[2],
-            "injected": k[3],
-            "hop": None if k[4] < 0 else k[4],
-            **dict(v),
-        }
-        for k, v in sorted(acc.items())
-    ]
 
 
 def fmt(value: Any) -> str:

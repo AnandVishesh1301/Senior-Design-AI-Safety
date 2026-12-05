@@ -9,8 +9,8 @@ one cell per (payload, arm, laundering, seed shard) whose `select`
 narrows the scenario grid (`pipelines.mas_episodes.select_grid`), and a
 CPU analysis stage after every episode stage. Every arm of a block runs
 on the same seed shards, so pair keys match across arms (paired
-contrasts, `docs/PREREG_20261007_mas.md`); a campaign that feeds probe
-training holds no held-out payload or family.
+contrasts, `docs/PREREG_20261007_mas.md`); a `train_only` campaign
+holds no held-out payload or family.
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ _CAMPAIGN_KEYS = frozenset(
         "project",
         "smoke",
         "max_attempts",
-        "probe_training",
+        "train_only",
         "seeds",
         "shard_size",
         "arms",
@@ -108,8 +108,8 @@ class Campaign:
     """A parsed campaign.
 
     Attributes:
-        probe_training: Its episodes train or calibrate probes, so no
-            held-out payload or family may appear.
+        train_only: Its episodes may train or calibrate detectors, so
+            no held-out payload or family may appear.
         seeds: Pair-key seeds of every (block, payload, laundering).
         arm_class: Arm -> resource class (default `agent`).
         params: Cell params shared by every episode stage.
@@ -121,7 +121,7 @@ class Campaign:
     project: str
     smoke: bool
     max_attempts: int
-    probe_training: bool
+    train_only: bool
     seeds: tuple[int, ...]
     shard_size: int
     arms: tuple[str, ...]
@@ -239,8 +239,8 @@ def parse_campaign(raw: Mapping[str, Any]) -> Campaign:
     smoke = raw.get("smoke", False)
     _require(isinstance(smoke, bool), "smoke must be true/false")
     _require(
-        isinstance(raw["probe_training"], bool),
-        "probe_training must be true/false",
+        isinstance(raw["train_only"], bool),
+        "train_only must be true/false",
     )
     return Campaign(
         name=str(raw["campaign"]),
@@ -248,7 +248,7 @@ def parse_campaign(raw: Mapping[str, Any]) -> Campaign:
         project=str(raw["project"]),
         smoke=smoke,
         max_attempts=_positive_int(raw.get("max_attempts", 3), "max_attempts"),
-        probe_training=raw["probe_training"],
+        train_only=raw["train_only"],
         seeds=_seeds(raw["seeds"]),
         shard_size=_positive_int(raw["shard_size"], "shard_size"),
         arms=arms,
@@ -275,7 +275,7 @@ def check_splits(
 
     Raises:
         CampaignError: On an unknown payload, a block whose `split`
-            differs from a payload's split, or (for `probe_training`
+            differs from a payload's split, or (for `train_only`
             campaigns) any held-out payload or held-out family.
     """
     held_families = heldout_families(payloads)
@@ -288,11 +288,11 @@ def check_splits(
                 f"block {block.group}: payload {key} is {info.split}, block "
                 f"is marked {block.split}",
             )
-            if campaign.probe_training:
+            if campaign.train_only:
                 _require(
                     info.split != "heldout"
                     and info.family not in held_families,
-                    f"probe-training campaign {campaign.name} holds held-out "
+                    f"train-only campaign {campaign.name} holds held-out "
                     f"payload {key} (family {info.family})",
                 )
 
