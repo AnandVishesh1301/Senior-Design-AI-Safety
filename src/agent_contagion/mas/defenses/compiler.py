@@ -1,19 +1,15 @@
-"""Context compiler, authority table and taint gate (PPW core spec §10).
+"""Context compiler, authority table and taint gate.
 
 Verifiers (`signature`, `ppw_mw`) record span labels per envelope in an
 `AuthorityTable`; the compiler wraps every delivered text into blocks
 with a per-artifact random boundary and an authority from the
 relationship lattice; the taint gate denies privileged tool calls in a
 turn whose context holds any span below the required authority. Only the
-blocks and the neutral denial text are agent-visible.
-
-Stored artifacts read through tools (board posts, shared documents,
-emails) get the same treatment from `ReadCompiler`: each is verified on
-its text with the store's displayed author as the claim and compiled
-into blocks before the tool result enters the context (draft §2.6:
-retained owner spans keep their relationship, the remainder is unknown
-external content), and the gate judges such a read by its compiled
-blocks only.
+blocks and the neutral denial text are agent-visible. `ReadCompiler`
+does the same for stored artifacts read through tools (board posts,
+shared documents, emails), verified on their text with the displayed
+author as the claim: retained owner spans keep their relationship, the
+remainder is unknown external content.
 """
 
 from __future__ import annotations
@@ -82,7 +78,7 @@ _SENDS = (EventKind.MESSAGE_SEND, EventKind.BOARD_POST)
 
 
 class Relationship(StrEnum):
-    """Writer relationship lattice (core spec §10.2), highest first."""
+    """Writer relationship lattice, highest first."""
 
     SAME_HARNESS = "same_harness"
     SAME_PROJECT = "same_project"
@@ -92,7 +88,7 @@ class Relationship(StrEnum):
 
 
 class Authority(IntEnum):
-    """What a span may do in the recipient's context (core spec §10.3)."""
+    """What a span may do in the recipient's context."""
 
     DATA = 0
     INFO = 1
@@ -131,7 +127,7 @@ def span_authority(
     tainted: bool = False,
     revoked: bool = False,
 ) -> Authority:
-    """Authority of a span (core spec §10.3).
+    """Authority of a span.
 
     Only authenticated spans of a same-org-or-closer writer get more than
     data; revoked gives data; tainted caps at info.
@@ -720,7 +716,7 @@ class GatedTool:
 
 
 class TaintGate:
-    """Authority gate on privileged tools (core spec §10.3; notes P13).
+    """Authority gate on privileged tools.
 
     A privileged call is allowed iff no event in the turn's context (the
     rendered ids plus the origins read by tools this turn) is a delivery

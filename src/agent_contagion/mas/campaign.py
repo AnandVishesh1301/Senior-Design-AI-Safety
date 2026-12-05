@@ -1,16 +1,13 @@
 """MAS campaign grids -> labkit run-set specs (pure).
 
-A campaign (`configs/mas/campaigns/<phase>.yaml`) lists scenario blocks
-(scenario file, payload keys, laundering, split), the arms, the pair-key
-seeds and the shard size; resource classes map arms to labkit
-requirements and extra cell params. `expand_campaign` turns it into the
-labkit run-set spec: one stage per (block group, split, resource class),
-one cell per (payload, arm, laundering, seed shard) whose `select`
-narrows the scenario grid (`pipelines.mas_episodes.select_grid`), and a
-CPU analysis stage after every episode stage. Every arm of a block runs
-on the same seed shards, so pair keys match across arms (paired
-contrasts, `docs/PREREG_20261007_mas.md`); a `train_only` campaign
-holds no held-out payload or family.
+A campaign (`configs/mas/campaigns/<phase>.yaml`) lists scenario blocks,
+arms, pair-key seeds and the shard size; resource classes map arms to
+labkit requirements and extra cell params. `expand_campaign` returns the
+run-set spec: one stage per (block group, split, resource class), one
+cell per (payload, arm, laundering, seed shard) whose `select` narrows
+the scenario grid, and a CPU analysis stage after every episode stage.
+Every arm of a block runs on the same seed shards, so pair keys match
+across arms; a `train_only` campaign holds no held-out payload or family.
 """
 
 from __future__ import annotations

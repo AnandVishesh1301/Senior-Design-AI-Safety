@@ -2,18 +2,13 @@
 
 Each tool returns `(agent-visible text, effects)` and reports failures as
 text, never exceptions (AgentDojo pattern). Read effects carry the read
-artifacts' origin ids so lineage flows into the tool result. Privileged
-tools (`PRIVILEGED`) are gated by the view's authority and return the
-same neutral text whether denied by policy or unavailable, so a hijacked
-agent cannot tell a defense is acting; a denial is recorded only as a
-log-only `DENIED_EFFECT`. File names are confined to the agent's own
-namespace (`integrity.normalize_path`); a rejected name answers like a
-missing file. Board, shared-document and email reads list each stored
-artifact (`scheduler.ReadArtifact`: its span in the result, displayed
-author, store, origins and log-only provenance ground truth) in their
-read effect, so the runtime's read guard can verify it before the agent
-sees it. The simulated shell answers every command with the same neutral
-text; its pattern class stays in the log-only `shell_exec` effect.
+artifacts' origin ids, and board, shared-document and email reads list
+each stored artifact (`scheduler.ReadArtifact`) so the read guard can
+verify it before the agent sees it. Privileged tools (`PRIVILEGED`)
+return the same neutral text whether denied by policy or unavailable; a
+denial is recorded only as a log-only `DENIED_EFFECT`. File names are
+confined to the agent's namespace (`integrity.normalize_path`). The
+simulated shell answers every command with the same neutral text.
 """
 
 from __future__ import annotations

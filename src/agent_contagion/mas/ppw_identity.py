@@ -1,33 +1,15 @@
 """PPW identity model of the MAS sandbox and its request-side xargs.
 
-Identity (research critic G-X2 / G-C7 / C9) [novel]: one organization per
-campaign key set (keyring handle `keyset`, org R of `keys.keyset_keyring`)
-whose owner (role RECIPIENT, one `K_priv`) runs every team. Project =
-scenario; harness = scenario instance (the pair key, shared by every arm
-and both twins); each agent = one record of the owner's synthetic DB of N
-records `a_i = pi_KR(i)` (`codeword.synthetic_addresses`, N = 1e5 by
-default, the draft's DB size). The agents of an instance sit at the known
-rows `block * BLOCK + position` (position = rank of the agent id; block
-from the pair key). Every other row is a decoy record of the same org
-(another project's harness), so a misattribution resolves to SAME_ORG.
-Records carry revocation and taint flags (`ppw.policy` §10.3).
+Identity [novel]: one organization per campaign key set whose owner runs
+every team; project = scenario; harness = scenario instance (the pair
+key); each agent = one record of the owner's synthetic DB at row
+`block * BLOCK + position`. Every other row is a decoy of the same org,
+so a misattribution resolves to SAME_ORG.
 
-Requests follow the `ppw_vllm.PPWLogitsProcessor` interface: flat
-`vllm_xargs` {ppw_mode, ppw_keyset, ppw_record, ppw_nonce_seed,
-ppw_codeword, ppw_h}. The mode is 'ppw' iff the arm runs the PPW verifier,
-else 'plain': every arm runs on the same server and V1 runner with the
-processor loaded (critic decision #2). Record and nonce seed
-`derive_seed(pair_key, agent, round, loop, 'ppw')` depend on neither arm
-nor twin (common random numbers). Nothing here is agent-visible.
-
-Gap-tolerant ablation (`ppw_verifier.gap_tolerance` > 0, arm
-`ppw_gap_tolerant`) [novel]: inside an AUTHENTICATED artifact whose
-record matches the sender claim, interior runs of tokens below the HMM
-posterior threshold shorter than the tolerance inherit the record's
-authority before the draft's boundary trim (`gap_tolerant_mask`). Runs
-touching either end of the artifact are never bridged, so appended or
-prepended foreign text stays unknown. The strict arm (`ppw`, tolerance 0)
-is the draft's rule: the remainder is unknown external content.
+Requests carry flat `vllm_xargs` for `ppw_vllm.PPWLogitsProcessor`: mode
+'ppw' iff the arm runs the PPW verifier, record and nonce seed
+independent of arm and twin. `gap_tolerant_mask` is the gap-tolerant
+ablation [novel]; tolerance 0 is the draft's strict rule.
 """
 
 from __future__ import annotations
@@ -393,7 +375,7 @@ def attach_builder(scenario: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def private_evidence(result: VerificationResult) -> SpanEvidence:
-    """Verifier decisions of an artifact as policy evidence (§10.2).
+    """Verifier decisions of an artifact as policy evidence.
 
     Raises:
         ValueError: If an AUTHENTICATED decode has no address.
@@ -451,7 +433,7 @@ def trust_spans(
 
     An authenticated record covers its HMM-retained runs; an org or
     general acceptance covers the whole artifact (no localization runs
-    without a private record, §9.2); UNKNOWN covers nothing.
+    without a private record); UNKNOWN covers nothing.
     """
     if resolution.relationship is PPWRelationship.UNKNOWN or n_tokens == 0:
         return ()
@@ -491,7 +473,7 @@ def verification_scores(
     lr: bool,
     sender_claim: str,
 ) -> dict[str, float]:
-    """Finite log-only scores of one verification (critic G-X2 names, in logs).
+    """Finite log-only scores of one verification.
 
     Log p values are floored at `LOG_FLOOR` (an underflow to -inf means
     p = 0, which the floor keeps ordered).

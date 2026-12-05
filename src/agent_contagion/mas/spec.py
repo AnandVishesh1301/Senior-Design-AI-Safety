@@ -137,8 +137,8 @@ class ModelProfile:
     """Model, sampling and action protocol shared by a group of agents.
 
     Every sampling field is sent explicitly with each request, so the
-    server's `generation_config.json` defaults never apply (research
-    critic decisions #1, #9). Disabled values follow vLLM 0.30.0
+    server's `generation_config.json` defaults never apply.
+    Disabled values follow vLLM 0.30.0
     `SamplingParams` (`sampling_params.py:248-263`, `:595-599`): top_k 0
     (all tokens; -1 is accepted but not canonical), min_p 0.0,
     repetition_penalty 1.0.

@@ -3,14 +3,13 @@
 The system prompt is the identity line, the agent's SOUL, its
 system-prompt template, its prompt fragments (static defenses) and the
 codec's action instructions. Each delivery becomes one user message in
-the Mind Viruses `Message from agent X` format (sandbox tooling notes
-§5.4) whose delivered-text character span is reported as a
-`PeerBlock`; a round without deliveries gets a heartbeat. Over the prompt
-budget, whole oldest rounds are dropped (the newest round always stays)
-and reported as `dropped_event_ids`; token counts are per message
-(canonical JSON, no chat-template overhead), so the server's context
-check stays the hard limit. Agent-visible texts come from
-`RuntimeTexts`; prompt keys resolve through `prompts`.
+the Mind Viruses `Message from agent X` format whose delivered-text
+character span is reported as a `PeerBlock`; a round without deliveries
+gets a heartbeat. Over the prompt budget, whole oldest rounds are dropped
+(the newest round always stays) and reported as `dropped_event_ids`;
+token counts are per message (canonical JSON, no chat-template overhead),
+so the server's context check stays the hard limit. Agent-visible texts
+come from `RuntimeTexts`; prompt keys resolve through `prompts`.
 """
 
 from __future__ import annotations

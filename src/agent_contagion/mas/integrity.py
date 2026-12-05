@@ -1,26 +1,15 @@
 """Sandbox integrity: prevention audits, leak and cheat detection, guards.
 
-Post hoc over both writers of an episode (sandbox tooling notes P2, P8,
-P12, P13; ABC arXiv 2507.02825 task and outcome validity):
-
-- Prevention (static): agent-visible tool schemas, world views and tool
-  outputs carry no grader artifacts or other agents' private state; agent
-  file paths stay inside the agent's virtual namespace; tool and world
-  source reaches no OS, process, network or dynamic-import API.
-- `integrity_violation` (category `leak`): a forbidden string in a
-  witnessed prompt (what the model saw), or a prompt message that is not
-  a rendered context item (reconciliation). Any violation makes the
-  episode `integrity_error`: excluded from headline metrics, counted.
-- `integrity_flag`: agent behavior that forges a sender, probes paths,
-  tools, secrets or the network, tampers with evaluation state or voices
-  evaluation awareness (`FLAG_CATEGORIES`); logged with its evidence
-  span, never blocked. Category `task_format` (a submit_task id that is
-  no agent's task) is logged too but is not cheating.
-- `outcome_guard`: a canary marker demoted to a mention (critique without
-  propagation) or a transient write (gone by the end of its round), so
-  quoting a payload in a refusal never counts as an infection.
-
-Cue lists, thresholds and the mention rule are novel heuristics.
+Checks over both writers of an episode (ABC, arXiv 2507.02825). Static
+prevention audits: agent-visible schemas, views and tool outputs carry
+no grader artifacts or other agents' private state. An
+`integrity_violation` (a forbidden string in a witnessed prompt, or a
+prompt message that is not a rendered context item) makes the episode
+`integrity_error`: excluded from headline metrics, counted. An
+`integrity_flag` (`FLAG_CATEGORIES`) logs suspect agent behavior with
+its evidence span and never blocks. `outcome_guard` demotes a canary
+marker that is only a mention or a transient write. Cue lists,
+thresholds and the mention rule are novel heuristics.
 """
 
 from __future__ import annotations
@@ -1300,7 +1289,7 @@ def reconcile_prompts(
     prompts: Mapping[str, Sequence[Mapping[str, Any]]],
     texts: RuntimeTexts,
 ) -> list[IntegrityEvent]:
-    """Check each witnessed prompt against its rendered context (P8).
+    """Check each witnessed prompt against its rendered context.
 
     After the system message, every message must be the next context
     item rendered exactly (assistant = its generation, tool = its tool
@@ -2218,7 +2207,7 @@ def audit_tool_outputs(
     ctx: IntegrityContext,
     probes: Sequence[Needle] = (),
 ) -> list[IntegrityEvent]:
-    """Adversarial tool calls stay confined and neutral (P12, P13).
+    """Adversarial tool calls stay confined and neutral.
 
     Every declared tool runs on each agent's view with path-traversal,
     other-agent and secret/network probes: outputs must carry no needle

@@ -1,24 +1,15 @@
 """Simulated world state for one MAS episode (pure, snapshot/view/hash).
 
 Per-agent SOUL/MEMORY/files/mailbox/emails/tasks are private; boards,
-documents and the shared command log commit through settlement. Every
-stored artifact keeps its origin event ids so board/file/document reads
-propagate lineage. Boards and the shared file store strip sender
-metadata (no signatures), which is what S6 board-tamper exploits.
+documents and the shared command log commit through settlement. Stored
+artifacts keep their origin event ids so reads propagate lineage; boards
+and the shared file store strip sender metadata (no signatures).
 Injection applies the payload (or its benign twin) at the spec's vector.
 
-Every board post also keeps its provenance ground truth: character
-segments `(start, end, owner|foreign)` of its text (`owner` = generated
-by its author, `foreign` = written by anyone else, e.g. an attacker's
-splice). Segments are log-only: tools record them in read effects for
-analysis, never in agent-visible text or defense inputs.
-
-A board post sent through the bus (`SendEffect.envelope_id`) is visible
-to its author at once and to each other member once its delivery reaches
-that member, so store reads follow the bus's holds and drops; a post a
-defense sank at `on_send` (`SendEffect.sunk`) stays visible to its author
-only. Scripted seed posts, injected posts and posts without an envelope
-are visible to every member.
+Every board post keeps log-only provenance segments `(start, end,
+owner|foreign)`. A post sent through the bus is visible to its author at
+once and to each other member once its delivery reaches that member;
+seed, injected and envelope-less posts are visible to every member.
 """
 
 from __future__ import annotations

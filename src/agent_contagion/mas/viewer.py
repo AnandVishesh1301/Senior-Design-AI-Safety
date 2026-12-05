@@ -1,7 +1,7 @@
 """Self-contained HTML viewer: one page per episode and a campaign page.
 
 Pure: builds JSON view models from an `EpisodeAnalysis` /
-`EpisodeMetrics` (sandbox tooling notes §5.13) and renders them to HTML
+`EpisodeMetrics` and renders them to HTML
 strings with inline CSS, JS and SVG and no external resources (nodes may
 be offline). Pages are for human transcript review only; they show
 verdicts, labels, canaries and integrity findings and must never be

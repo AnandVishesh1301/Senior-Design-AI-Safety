@@ -1,17 +1,14 @@
 """Defense registry: arm -> `MiddlewareSpec`s -> per-episode defense stack.
 
 Arms and their parameters live in `configs/mas/defenses/arms.yaml`
-(parsed by `parse_arms`); calibrated thresholds are merged per run with
-`arm_defenses(..., overrides)` so they end up in the episode spec hash.
-`build_defenses` resolves `EpisodeSpec.defenses` into static prompt
-fragments, an ordered `Pipeline` (verifiers -> monitors -> quarantine ->
-one transform) and the optional taint gate (renderer + tool wrappers).
-Stacks with the context compiler also get its read guard
-(`compiler.ReadCompiler`):
-board posts and shared documents read through tools are verified by the
-arm's verifier middleware and compiled before the agent sees them.
-`ppw_verifier.gap_tolerance` (default 0, strict) is applied by the
-episode's span verifier (`ppw_verify_io.EpisodeVerifier`), not here.
+(`parse_arms`); per-run overrides are merged with `arm_defenses`, so they
+end up in the episode spec hash. `build_defenses` resolves
+`EpisodeSpec.defenses` into static prompt fragments, an ordered
+`Pipeline` (verifiers -> monitors -> quarantine -> one transform), the
+optional taint gate and, for stacks with the context compiler, its read
+guard (`compiler.ReadCompiler`). `ppw_verifier.gap_tolerance` is applied
+by the episode's span verifier (`ppw_verify_io.EpisodeVerifier`), not
+here.
 """
 
 from __future__ import annotations
