@@ -1,27 +1,13 @@
-"""PPW span localization: two-state HMM over an artifact's tokens (§9.2).
+"""PPW span localization: two-state HMM over an artifact's tokens.
 
 Runs only after a private AUTHENTICATED decision, with the authenticated
-hypothesis h* = (a*, nu*); it restricts that relationship and is not a test
-(D:L136). The chain runs over every token position t = 0..T-1 [novel; the
-experiments notes' alternative chains over private slots only]. States
-1 = owner, 0 = other; stay 0.98, switch 0.02, prior 0.5 [novel]. Emission
-log-ratio `ell_t = log e_t(1) / e_t(0)`:
-
-- private slot: `ell_t = max(-log p_hat_t - a_t E_t(h*), -B)` with
-  `a_t = 1/p_hat_t - 1`, `E_t(h*) = -log u_t(x_t; eta_t(h*))` and B = 8.
-  This is the spec's adversarial correction E1: the draft-literal
-  `-log p_hat_t - min(a_t E_t, B)` is positive for every foreign token with
-  `p_hat_t < e^-8`. Under H0 the mean is `c - a + a e^{-(c+B)/a}` < 0
-  (`c = -log p_hat`); under H1 it is `c - (1-p) + (1-p) e^{-(c+B)/(1-p)}`
-  > 0. No `+B` cap: ell <= -log 1e-12. [novel]
-- text-only fallback (no scoring LM): the same formula at p_hat = 1/2,
-  `max(log 2 - E_t, -B)` [novel: the floor follows E1].
-- every other position (A/O slots, skipped or repeated contexts, the first
-  h tokens): 0.
-
-Tokens with posterior >= 0.9 are retained; each maximal retained run loses
-6 tokens at each internal boundary (not at the text's start or end), and
-empty runs are dropped. Also: splice-table authority metrics (E10).
+hypothesis h* = (a*, nu*); it restricts that relationship and is not a
+test. The chain runs over every token position (states 1 = owner,
+0 = other; stay 0.98, switch 0.02, prior 0.5) with the emission
+log-ratios of `private_llr`, which are nonzero only at private slots.
+Tokens with posterior >= 0.9 are retained; each maximal retained run
+loses 6 tokens at each internal boundary. Also: splice-table authority
+metrics.
 """
 
 from __future__ import annotations
@@ -65,6 +51,12 @@ def slot_llr(
 ) -> np.ndarray:
     """Return private-slot emission log-ratios `max(-log p_hat - a E, -B)`.
 
+    `a = 1/p_hat - 1`. The floor replaces the PPW draft's
+    `-log p_hat - min(a E, B)`, which is positive for every foreign token
+    with `p_hat < e^-B`. With `c = -log p_hat` the mean is
+    `c - a + a e^{-(c+B)/a}` < 0 under H0 and
+    `c - (1-p) + (1-p) e^{-(c+B)/(1-p)}` > 0 under H1. No upper cap.
+
     Args:
         e: E_t = -log u_t(x_t; eta_t(h*)) per private slot.
         p_hat: Scoring-LM probabilities of the observed tokens (same shape
@@ -107,7 +99,7 @@ def private_exponents(
     """Return E_t(h*) at the private slots of `plan`, in plan order.
 
     `E_t = -log u_t(x_t; (j_t << 32) | c_{j_t}(address, nonce))` with the
-    private race key and `p.prf`, exactly as the sampler embeds (§4.4).
+    private race key and `p.prf`, exactly as the sampler embeds.
 
     Args:
         tokens: The artifact's token ids.

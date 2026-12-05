@@ -1,4 +1,4 @@
-# E23w: tournament real word edits (in-text L364, T71; notes §9 E23 "Real word edits").
+# E23w: tournament real word edits (T71).
 # Source texts only; the replay parts of E23 (T69, T70, T72) are the replay agent's E23.
 experiment: E23w
 table: in-text L364 (T71)
@@ -17,7 +17,7 @@ prefixes: []
 models: [qwen25_05b]
 scan: false
 hmm: false
-edits: {kind: word, rates: [0.0, 0.05, 0.10, 0.20]}   # notes §5.2, applied before retokenizing
+edits: {kind: word, rates: [0.0, 0.05, 0.10, 0.20]}   # applied before retokenizing
 seed: 2301
 notes: >-
   Cut the first 190 generated tokens, decode, apply word edits (unigrams from the null

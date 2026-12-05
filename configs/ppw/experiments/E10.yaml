@@ -1,6 +1,6 @@
 # E10 tab:splice (T23-T30): splices, whole-text vs scan recovery and span authority.
-# Protocol: notes §9 E10 with critic decision #6: HMM over every token, emission
-# max(-log p_hat - a E, -B) (ppw.localize). Likelihood (A16); dual is the ablation.
+# HMM over every token, emission
+# max(-log p_hat - a E, -B) (ppw.localize). Likelihood; dual is the ablation.
 # Splice metrics: mode whole = whole-text authority (every token trusted when authenticated,
 # T29); mode scan = HMM-retained tokens of the authenticated scan decision.
 experiment: E10

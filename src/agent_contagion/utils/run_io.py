@@ -1,9 +1,8 @@
-"""Cell manifest, done-check and run_identity gate (project-owned).
+"""Cell manifest, done-check and run_identity gate.
 
-Seeded from labkit (templates/project); contract in
-~/projects/labkit/docs/RESEARCH_DESIGN_CONTRACTS.md §3-4. The manifest is
-written atomically and last; a done cell is reused only if its identity
-matches, otherwise this raises instead of silently reusing or overwriting.
+The manifest is written atomically and last; a done cell is reused only
+if its identity matches, otherwise this raises instead of silently
+reusing or overwriting.
 """
 
 from __future__ import annotations

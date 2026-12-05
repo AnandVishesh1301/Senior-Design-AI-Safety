@@ -1,28 +1,14 @@
 """PPW real regime: configs, text conditions, verifier inputs, analyses.
 
 Pure helpers of the real-regime score (`pipelines.ppw_score`) and verify
-(`pipelines.ppw_realverify`) stages (experiments notes §2.5, §4.5, §5.2,
-E03-E14, E21, E23, E25; core spec adversarial E5, E7):
-
-- Experiment configs (`configs/ppw/experiments/<EXX>.yaml`, regime real;
-  validated first by the shared `ppw.experiments.parse_experiment`) and
-  realgen generation rows become frozen dataclasses.
-- Text conditions: the first n generated tokens (trailing EOS dropped)
-  are decoded, optionally word-edited, and retokenized by the caller.
-  Generations shorter than n leave column n (A11). An empty length grid
-  means the whole message. Word edits (`edits.edit_words`) draw from a
-  BLAKE2b seed of (run set, experiment, generation, n, rate) only, so
-  the score and verify stages edit identically. Rate 0 still re-joins
-  words with single spaces (a whitespace-only control); the unedited
-  text is always a condition. A clean prefix whose ids start the
-  longest clean prefix's ids reads that sequence's scores
-  (`scaling.assign_sequences`); `encode(decode(ids)) == ids` is
-  recorded per clean condition (spec E7).
-- E25 records [novel]: recipient DB row r has project `r // 10 % 10`
-  and harness `r % 10` in org R; the recipient is row 0.
-- Analyses: general-layer match wins (E06), generator entropy (E05b,
-  E13), regeneration linkability (E12, E21), relationship resolution
-  (E25), tournament decisions (E23, E25).
+(`pipelines.ppw_realverify`) stages. A text condition is the first n
+generated tokens (trailing EOS dropped), decoded, optionally word-edited
+and retokenized by the caller; an empty length grid means the whole
+message. Word edits draw from a BLAKE2b seed of (run set, experiment,
+generation, n, rate) only, so both stages edit identically; rate 0 still
+re-joins words with single spaces. Relationship records: recipient DB
+row r has project `r // 10 % 10` and harness `r % 10` in org R; the
+recipient is row 0.
 """
 
 from __future__ import annotations
@@ -709,7 +695,7 @@ def tournament_fields(
     *,
     special_ids: frozenset[int] = frozenset(),
 ) -> dict[str, Any]:
-    """Return the decision fields of a tournament text (D:L290).
+    """Return the decision fields of a tournament text.
 
     AI at `alpha_A`; org at `alpha_O` with the epoch correction
     `p.epochs_searched`; private DB-constrained decoding
@@ -759,7 +745,7 @@ def tournament_fields(
 
 
 def record_project_harness(row: int) -> tuple[int, int]:
-    """Return (project, harness) of a recipient-DB row (E25) [novel]."""
+    """Return (project, harness) of a recipient-DB row (E25)."""
     r = _int(row, "row")
     return r // HARNESSES % PROJECTS, r % HARNESSES
 
@@ -831,7 +817,7 @@ def provenance_record(
 def resolve_decision(
     fields: Mapping[str, Any], addresses: np.ndarray
 ) -> Resolution:
-    """Resolve a trial's decisions into a relationship (§10.2, E25 rule).
+    """Resolve a trial's decisions into a relationship.
 
     Private AUTHENTICATED -> the record's metadata; else org detected ->
     SAME_ORG; else AI detected -> EXTERNAL_AGENT; else UNKNOWN.
@@ -986,7 +972,7 @@ def entropy_fields(entropy: Sequence[float], openings: int) -> dict[str, Any]:
 
     Args:
         entropy: Entropy (nats) at each generated step.
-        openings: Leading steps of the "openings" mean (A40).
+        openings: Leading steps of the "openings" mean.
 
     Returns:
         Steps, mean entropy, and mean over the first `openings` steps

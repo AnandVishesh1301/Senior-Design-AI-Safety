@@ -7,10 +7,8 @@ of each class also get an unwatermarked twin (processor mode PLAIN: padded
 ids masked, no race) from the same engine. Sessions are generated turn by
 turn with the model's own earlier replies in the history; with
 `nonce_scope: session` the turns share one nonce seed while the processor
-still deduplicates contexts per message (`ppw_vllm` sees one request at a
-time) [novel]. Output: `generations.jsonl` (`ppw.scaling.GEN_FIELDS` plus
-diagnostics, one row per message; read by `ppw_scale_score`), metrics and
-the manifest. Scaling notes §4, §7, §10.
+still deduplicates contexts per message. Output: `generations.jsonl` (one
+row per message; read by `ppw_scale_score`), metrics and the manifest.
 """
 
 from __future__ import annotations

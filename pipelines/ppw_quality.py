@@ -1,20 +1,14 @@
 """PPW S9 quality: oracle perplexity and distinct-2 of the E16 generations.
 
-A cell is one oracle (`llama31_8b` primary, `mistral7b_v03` secondary;
-replacements for the inaccessible Llama-3.2-1B, plan R5 / A2). Every E16
-text of the realgen cells of this run-set (`ppw_gen_io` generations,
-sha256-checked through the manifests) is scored by the base-model oracle
-on `BOS + PROMPT + "\\n\\n" + RESPONSE` with the loss on the response
-tokens only (A25; KGW App. A.2): PPL = exp(mean NLL). Per arm: geometric
-mean over texts with a prompt-cluster bootstrap CI, the range over
-samples (seeds), the prose-only (C1-C3) geometric mean, and the paired
-ratio to the reference arm over prompts (`evalstats.geomean_ratio_ci`).
-Distinct-2 is pooled over the arm's texts on whitespace words
-(`evalstats.distinct_n`, Li et al.; A24) with a prompt-cluster bootstrap
-CI; the per-text mean is reported too. Tilt arms report their lambda and
-PPL ratio; with `tilt_targets` and two or more lambdas, the lambda
-reaching each target ratio is interpolated (log ratio linear in lambda;
-plan R4). Workspace notes `20261006_ppw_experiments.md` §3.1, §9 E16.
+A cell is one oracle (`llama31_8b` primary, `mistral7b_v03` secondary; the
+PPW draft's Llama-3.2-1B is gated). Every E16 text of the realgen cells
+of this run-set is scored by the base-model oracle on
+`BOS + PROMPT + "\\n\\n" + RESPONSE` with the loss on the response tokens
+only (KGW, arXiv 2301.10226, App. A.2): PPL = exp(mean NLL). Per arm:
+geometric mean with a prompt-cluster bootstrap CI and the paired ratio
+to the reference arm. Distinct-2 is pooled over the arm's texts on
+whitespace words. With `tilt_targets`, the lambda reaching each target
+ratio is interpolated (log ratio linear in lambda).
 """
 
 from __future__ import annotations
@@ -157,7 +151,7 @@ def read_cell_generations(
 
 
 def oracle_prefix(tokenizer: Any, entry: ModelEntry, prompt: str) -> list[int]:
-    """Ids of `BOS + prompt + "\\n\\n"` for a base-model oracle (A25)."""
+    """Ids of `BOS + prompt + "\\n\\n"` for a base-model oracle."""
     bos = tokenizer.bos_token_id
     if bos is None or entry.chat_prefix is not None or entry.bos_count != 1:
         raise ConfigError(f"{entry.key}: oracle must be a base model with BOS")

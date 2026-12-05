@@ -21,10 +21,8 @@ Sources:
     distinct-n: Li et al., arXiv 1510.03055, Table 2 caption.
     g-mean^2 = TPR x TNR: Guan et al., arXiv 2512.18311.
     Evidence per token d(p) = H(p) - 1 + sum p^2: Three Bricks (arXiv
-        2308.00113) App. A; PPW scaling notes §3.1.
-    Tokens-to-detect: MarkMyWords (arXiv 2312.00273) §IV-B; PPW scaling
-        notes §5.2.
-    Replication consistency rule: PPW experiments notes §12.1.
+        2308.00113) App. A.
+    Tokens-to-detect: MarkMyWords (arXiv 2312.00273) §IV-B.
 """
 
 from __future__ import annotations
@@ -308,7 +306,7 @@ def replication_consistent(
     alpha: float = 0.05,
     decimals: int = 2,
 ) -> Consistency:
-    """Check one reported rate against ours (experiments notes §12.1).
+    """Check one reported rate against ours.
 
     A reported value v rounded to `decimals` places stands for the
     interval [v - h, v + h] with h = 0.5 10^-decimals, clipped to
@@ -317,16 +315,14 @@ def replication_consistent(
     Interior v: consistent iff the Newcombe CI of p_ours - p* (sample
     sizes n_ours, n_paper) contains 0. Boundary v (0 or 1): consistent
     iff our Clopper-Pearson CI contains p*, i.e. intersects the rounding
-    interval; n_paper is not used. [novel reading: §12.1 also quotes
-    ">= 199/200 (<= 1/200) at n = 200", which this CP rule does not
-    produce; at n = 200 it accepts k >= 197 for 1.00 and k <= 3 for
-    0.00.]
+    interval; n_paper is not used. At n = 200 this accepts k >= 197 for
+    1.00 and k <= 3 for 0.00.
 
     Args:
         k_ours: Our successes.
         n_ours: Our trials.
         reported: The paper's rounded proportion.
-        n_paper: The paper's sample size (70 when unknown, §12.1).
+        n_paper: The paper's sample size (70 when unknown).
         alpha: 1 - confidence level.
         decimals: Decimal places the paper rounded to.
 
@@ -364,9 +360,9 @@ def replication_consistent(
 def log_p_binom_upper(x: int, n: int, rate: float) -> float:
     """Return log P(X >= x) for X ~ Binomial(n, rate).
 
-    The exact one-sided p-value of H0 "event rate <= rate" (experiments
-    notes §12.3). Below 1e-280 the tail is a log-sum-exp of the pmf
-    terms, so deep tails do not underflow.
+    The exact one-sided p-value of H0 "event rate <= rate". Below 1e-280
+    the tail is a log-sum-exp of the pmf terms, so deep tails do not
+    underflow.
 
     Args:
         x: Observed events.
@@ -977,8 +973,8 @@ def evidence_per_token(
     """Return d(p) = H(p) - 1 + sum_x p(x)^2 over the last axis.
 
     The expected PPW log-likelihood ratio -a E - log p of the winning
-    token under the exponential race with a matched scorer (scaling
-    notes §3.1): sum_x p(x) (p(x) - 1 - log p(x)). 0 for a one-hot p.
+    token under the exponential race with a matched scorer:
+    sum_x p(x) (p(x) - 1 - log p(x)). 0 for a one-hot p.
 
     Args:
         p: Next-token distributions, shape (..., V).
@@ -1006,8 +1002,8 @@ def tokens_to_detect(
 
     n_first = the smallest grid length at which the decision is accepted
     (MarkMyWords "size"); with `stable`, n_stable = the smallest length
-    from which it is accepted at every longer grid length [novel,
-    scaling notes §5.2]. Never: +inf. A metric on watermarked text only;
+    from which it is accepted at every longer grid length. Never: +inf.
+    A metric on watermarked text only;
     null FPR is always per fixed length.
 
     Args:

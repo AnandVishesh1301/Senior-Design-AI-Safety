@@ -1,26 +1,13 @@
 """PPW scaling study: verification-time axes, nested DBs, transforms, laws.
 
-Scaling notes `20261006_scaling_latency.md` (SCL): every text is generated
-once; length (prefixes), record-DB size N, MAS transforms, verifier
-statistic and scorer vary at verification time, one axis at a time
-against the spec arm (§4). Pure parts of the score and verify stages and
-of the analysis:
-
-- Conditions: one observed sequence of a trial, a generated-token prefix
-  or a transformed full message, retokenized by the caller. A prefix
-  reuses the scores of the full sequence when its ids are a prefix of it
-  (causal scorer) [novel].
-- Nested DBs `DB_N = {pi(i) : i < N}`; true records lie below `min N`,
-  so every true record is in every DB and the N axis is paired (§4.5)
-  [novel].
-- MAS transforms (§4.7) through `ppw.edits`. The OpenAI tool-call path is
-  vLLM's hermes parser: `json.dumps(call["arguments"], ensure_ascii=False)`
-  per `<tool_call>` block (`vllm/tool_parsers/hermes_tool_parser.py:37-39,
-  89-104`), equal to `json.dumps(json.loads(args), ensure_ascii=False)`.
-  JSON round-trips first strip one surrounding code fence [novel].
-- Tokens-to-accept per trial (MarkMyWords size via `evalstats`), the
-  evidence law d(p) = H - 1 + sum p^2 and the predictor
-  `n* = c_v L_req / (f_P kappa d_P)` (§3.1, §3.3) [novel predictor].
+Every text is generated once; length (prefixes), record-DB size N, MAS
+transforms, verifier statistic and scorer vary at verification time, one
+axis at a time against the spec arm. A condition is one observed
+sequence of a trial (a generated-token prefix or a transformed full
+message), retokenized by the caller. Nested DBs are
+`DB_N = {pi(i) : i < N}` with true records below `min N`, so the N axis
+is paired. The tokens-to-accept predictor is
+`n* = c_v L_req / (f_P kappa d_P)` with evidence d(p) = H - 1 + sum p^2.
 """
 
 from __future__ import annotations
@@ -251,7 +238,7 @@ def check_grid(grid: Sequence[int], name: str = "grid") -> tuple[int, ...]:
 def prefix_lengths(
     n_tokens: int, grid: Sequence[int], include_full: bool
 ) -> list[int]:
-    """Return the prefix lengths verified for a message (SCL §4.3).
+    """Return the prefix lengths verified for a message.
 
     A message enters the cells L of the grid with L <= its natural length;
     with `include_full`, its natural length is added.
@@ -295,7 +282,9 @@ def hermes_arguments(text: str) -> str:
     """Return the tool-call arguments a hermes-parsing server delivers.
 
     One `json.dumps(arguments, ensure_ascii=False)` per `<tool_call>`
-    block, joined with newlines [novel join].
+    block, joined with newlines. Follows vLLM's hermes parser
+    (`vllm/tool_parsers/hermes_tool_parser.py`); equal to
+    `json.dumps(json.loads(args), ensure_ascii=False)`.
 
     Raises:
         ValueError: No block, or a block that is not a JSON call object
@@ -316,7 +305,7 @@ def hermes_arguments(text: str) -> str:
 def apply_transform(
     name: str, text: str, other_text: str | None = None
 ) -> str | None:
-    """Return the text a recipient sees after a MAS transform (SCL §4.7).
+    """Return the text a recipient sees after a MAS transform.
 
     Args:
         name: One of `TRANSFORMS`.
@@ -502,7 +491,7 @@ def scores_from_prompt_logprobs(
     top_k: int,
     real_vocab_size: int,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Parse vLLM `prompt_logprobs` of `prefix + observed` (ENG §4.1).
+    """Parse vLLM `prompt_logprobs` of `prefix + observed`.
 
     Entry `n_prefix + t` scores observed token t: the actual token plus
     the top-k ids, keyed by the id as a string, `-inf` clamped to -9999.
@@ -579,7 +568,7 @@ def nested_index(full: DecodeIndex, n: int) -> DecodeIndex:
 def nested_indexes(
     keys: KeyRing, p: PPWParams, sizes: Sequence[int]
 ) -> dict[int, DecodeIndex]:
-    """Build nested owner DBs `{pi(i) : i < N}` for every N (SCL §4.5).
+    """Build nested owner DBs `{pi(i) : i < N}` for every N.
 
     Args:
         keys: Owner key ring (`K_R`, `K_P_base`, `K_P_mask`).
@@ -659,7 +648,7 @@ def tokens_to_accept(
 
     MarkMyWords size: the smallest verified length at which the decision
     is accepted; n_stable: the smallest from which it stays accepted at
-    every longer verified length (SCL §5.2). inf if never.
+    every longer verified length. inf if never.
     """
     order = np.argsort(np.asarray(lengths, dtype=np.int64), kind="stable")
     grid = np.asarray(lengths, dtype=np.int64)[order]
@@ -691,7 +680,7 @@ def _median_log10(values: Iterable[float | None]) -> float | None:
 def summary_curves(
     records: Sequence[Mapping[str, Any]], by: Sequence[str]
 ) -> list[dict[str, Any]]:
-    """Return per-group decision rates and median p-values (SCL §5.1-5.3).
+    """Return per-group decision rates and median p-values.
 
     Watermarked trials give detection and exact private recovery (Wilson
     95% CIs); controls give false-positive counts with a Clopper-Pearson
@@ -745,7 +734,7 @@ def tokens_to_accept_summary(
     n_boot: int = 2000,
     seed: int = 0,
 ) -> list[dict[str, Any]]:
-    """Return median tokens-to-accept per group and decision (SCL §5.2).
+    """Return median tokens-to-accept per group and decision.
 
     Watermarked trials only; each trial's curve is its records over
     `length`; medians carry a prompt-cluster bootstrap 95% CI (None with
@@ -830,7 +819,7 @@ def latency_summary(
 
 
 def evidence_from_stats(entropy: object, sum_p2: object) -> np.ndarray:
-    """Return d = H - 1 + sum p^2 nats from per-position statistics (§3.1).
+    """Return d = H - 1 + sum p^2 nats from per-position statistics.
 
     The expected matched-scorer LLR of the race winner; equals
     `evalstats.evidence_per_token(p)` for the distribution p.
@@ -863,7 +852,7 @@ def required_evidence(
     c_stat: int = 1,
     scan: bool = False,
 ) -> float:
-    """Return L_req: nats of private evidence the FA bound needs (§3.2).
+    """Return L_req: nats of private evidence the FA bound needs.
 
     `ln(c_stat N 2^k_P / alpha_FA)`, plus `ln(2W)` for a scanned window
     decode with W = number of windows over `n_scored` positions.
@@ -910,7 +899,7 @@ def predict_tokens_to_accept(
     scan: bool = False,
     max_tokens: int = 10**6,
 ) -> float:
-    """Return the predicted tokens-to-accept n* (SCL §3.3) [novel].
+    """Return the predicted tokens-to-accept n*.
 
     The least n >= 1 with `n >= c_v L_req(floor(kappa n)) / (f_P kappa
     d_P)`, found by iterating `n <- ceil(rhs(n))` from 1 (the right side
@@ -971,14 +960,14 @@ def calibrate_c_v(
 # Aggregate: expected evidence, law fit, viability verdict, smoke gates
 # ---------------------------------------------------------------------------
 
-FORCED_NATS = 0.1  # "forced" positions: H below this (SCL §5.4)
+FORCED_NATS = 0.1  # "forced" positions: H below this
 C_STAT = {"dual": 2}  # statistic multiplicity: p_dual = 2 min(p_LR, p_match)
 PASS, FAIL, UNDETERMINED = "pass", "fail", "undetermined"
 _LN2 = math.log(2.0)
 
 
 def scored_mask(ids: Sequence[int], h: int) -> np.ndarray:
-    """Return the positions the PPW sampler races in one message (§5.4).
+    """Return the positions the PPW sampler races in one message.
 
     Position t is raced iff t >= h (its context holds no prompt token) and
     its context `ids[t-h:t]` first occurs at t (message-scope dedup, as
@@ -1006,7 +995,7 @@ def scored_mask(ids: Sequence[int], h: int) -> np.ndarray:
 def message_evidence(
     entropy: object, top_probs: object, scored: object
 ) -> dict[str, float | int]:
-    """Return one message's expected PPW evidence (§3.1, §5.4).
+    """Return one message's expected PPW evidence.
 
     Per raced position d = H - 1 + sum p^2 of the sampler distribution
     (softmax(logits / T) over real ids). sum p^2 comes from the k largest
@@ -1104,10 +1093,9 @@ def law_fit(
 ) -> dict[str, Any]:
     """Calibrate the tokens-to-accept law on one cell and predict the rest.
 
-    c_v is set so the predictor (§3.3) returns the reference cell's median
+    c_v is set so the predictor returns the reference cell's median
     tokens-to-accept; every other (model, T, class) is predicted from its
-    own d_bar and kappa (PREREG S-H1: within a factor 1.5; SCL H1: inside
-    the bootstrap CI). A cell whose median is never accepted on its
+    own d_bar and kappa. A cell whose median is never accepted on its
     lengths is censored: consistent iff the prediction exceeds its
     `max_length` (when given).
 
@@ -1119,16 +1107,17 @@ def law_fit(
             content_class).
         p: PPW parameters (shares, k_P, alpha_FA, scan).
         reference: model, temperature, content_class of the calibration
-            cell (Qwen2.5-0.5B prose at T = 1 in the PREREG).
+            cell.
         statistic: Verifier statistic of the fitted law.
         n_records: DB size N.
         scan: Scanned decoding (adds ln 2W to L_req).
         decision: Decision whose tokens-to-accept is modelled.
-        factor: Agreement factor of S-H1.
+        factor: A prediction agrees when within this factor of the
+            observed median.
 
     Returns:
         status ('fitted' or 'uncalibrated' with a reason), c_v, per-cell
-        predictions and the S-H1 status.
+        predictions and whether they agree.
     """
     ev = {_cell_key(r): r for r in evidence}
     rows = [
@@ -1270,7 +1259,7 @@ def viability(
     spec: Mapping[str, Any],
     criteria: Mapping[str, Mapping[str, Any]],
 ) -> dict[str, Any]:
-    """Return the pre-registered viability verdict (PREREG; SCL §9).
+    """Return the pre-registered viability verdict.
 
     Primary criteria (all must pass): short-message authentication (a
     model of at least `min_params_b` at the deployment T reaches private

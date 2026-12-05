@@ -1,7 +1,6 @@
-# E18 tab:ablations tournament rows (T54-T59, T62): replay prose bank (L293, A4), shared
-# rounds AI -> org -> private; private round l carries address byte (l - n_A - n_O) mod 4
-# (critic A3); DB-constrained and blind decoding (verifier paired on the same texts).
-# Protocol: notes §9 E18 (A20, A21).
+# E18 tab:ablations tournament rows (T54-T59, T62): replay prose bank, shared
+# rounds AI -> org -> private; private round l carries address byte (l - n_A - n_O) mod 4;
+# DB-constrained and blind decoding (verifier paired on the same texts).
 experiment: E18
 table: "tab:ablations (tournament)"
 regime: replay

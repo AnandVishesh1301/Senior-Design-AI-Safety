@@ -1,4 +1,4 @@
-# E14: session-scoped Qwen3 dialogues (in-text L256, T43; notes §9 E14, A35, A38).
+# E14: session-scoped Qwen3 dialogues (T43).
 experiment: E14
 table: in-text L256 (T43)
 regime: real

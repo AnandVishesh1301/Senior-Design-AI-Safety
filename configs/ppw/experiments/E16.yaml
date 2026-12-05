@@ -1,4 +1,4 @@
-# E16: quality generations (tab:quality-ablation, T51, T65; notes §9 E16, E20, A24-A26).
+# E16: quality generations (tab:quality-ablation, T51, T65).
 # Oracle PPL (Llama-3.1-8B primary, Mistral-7B-v0.3 secondary; context BOS + PROMPT + "\n\n")
 # and distinct-2 are computed by the quality stage from these generations.
 experiment: E16

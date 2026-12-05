@@ -8,7 +8,7 @@ of the sender's synthetic record DB (`codeword.synthetic_addresses`), and
 how the keys were derived (key-set index, role, org mode, epoch, member,
 sha256 of the master seed; never the seed itself). It is a secret: write
 it to node-local or job scratch storage, never to `~/labdata` or the repo,
-and record only its sha256 in manifests. [novel]
+and record only its sha256 in manifests.
 """
 
 from __future__ import annotations

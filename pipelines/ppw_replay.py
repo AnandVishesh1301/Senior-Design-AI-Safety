@@ -1,33 +1,14 @@
 """PPW stage S3 `replay`: per-trial records of the replay experiments (CPU).
 
-A cell is (experiment, shard): `configs/ppw/experiments/<E>.yaml` (regime
-`replay`, `ppw.experiments`) and the shard's trial range of every arm.
-The replay bank of the prep run-set (`bank_run_set`, `bank_stage`,
-`bank_cell`; model `bank_model_key`) is resolved through its cell manifest
-and sha256-checked; the arm's classes select a sub-bank (prose for the
-appendix tables, per-class banks for E22). Workspace notes
-`20261006_ppw_experiments.md` §4-5, §9 (E01-E24), critic decisions #6, #7.
-
-Per trial and generation unit, one text is drawn with `ppw.replay` (PPW
-writers, `splice`) or the tournament / tilt sampler on relabeled bank
-rows (`reweighted_message`), then verified in every decision cell of the
-unit: `decode.verify_artifact` with p_hat := the recorded distribution
-(E10 adds the HMM span authority of `ppw.localize`), or the tournament
-binomial detectors (`tournament.decode_db` / `decode_blind`). Records are
-JSONL and parquet in the light dir. Trials run in a spawn process pool
-(`os.sched_getaffinity`); every result depends only on (run_set_id,
-experiment, cell, trial), so records do not depend on the worker count.
-Finished trials are appended to a partial file, and a restarted cell with
-the same identity resumes from it.
-
-[novel] Keys and DBs: key set `trial mod keysets`; the recipient's DB is
-`N` synthetic records `pi(i)`, the true record a uniform row; colleague
-and external addresses are uniform 32-bit values. Anonymous-token org
-tokens are issued per trial with RFC 9497 VOPRF and verified by a fresh
-service per verification (E=1, at most 64 claims). Tournament senders
-use the shared-key org; tilt lambda solves a replay perplexity ratio
-(`calibrate_tilt`, plan R4); weighted rounds use per-depth match rates
-of a separate calibration split (E19, A22).
+A cell is (experiment, shard). The replay bank of the prep run-set is
+resolved through its cell manifest and sha256-checked; the arm's classes
+select a sub-bank. Per trial and generation unit one text is drawn
+(`ppw.replay`, or the tournament / tilt sampler on relabeled bank rows)
+and verified in every decision cell of the unit with p_hat := the
+recorded distribution. Key set `trial mod keysets`; the recipient's DB
+is `N` synthetic records `pi(i)`, the true record a uniform row. Trials
+run in a spawn process pool; every result depends only on (run_set_id,
+experiment, cell, trial). A restarted cell resumes from its partial file.
 """
 
 from __future__ import annotations
@@ -340,7 +321,7 @@ def tilt_log_ratio(
 def calibrate_tilt(
     A: np.ndarray, B: np.ndarray, n_rounds: int, target: float
 ) -> float:
-    """Return the lam whose replay perplexity ratio equals `target` (R4).
+    """Return the lam whose replay perplexity ratio equals `target`.
 
     Args:
         A: (T, L + 1) entropy contributions per bit count.

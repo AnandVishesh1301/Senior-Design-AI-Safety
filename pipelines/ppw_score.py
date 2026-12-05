@@ -1,24 +1,14 @@
 """PPW S5 real scoring: retokenized texts and matched-scorer p_hat.
 
-GPU stage after realgen. A cell is (experiment, shard): for each of the
-shard's generations (realgen cells of this run-set, source experiment
-`generations`), every prefix length n and word-edit condition of the
-experiment config, the first n generated tokens (trailing EOS dropped)
-are decoded, edited (stage-independent seed, `ppw.realeval.edit_seed`)
-and retokenized with the generator's tokenizer (experiments notes §2.5,
-§5.2). Each distinct observed sequence is scored once per prefix by the
-matched scorer (the generator's Hub id and revision): p_hat of the
-observed token and, for match/dual, the top-k candidates
-(`ppw_hf_io.score_texts`). Prefixes: `generic` (the registry's generic
-user turn), `true` (the generation's prompt) and `empty` (empty user
-turn, ablation). A clean prefix whose ids start the longest clean
-prefix's ids reads that sequence's rows; otherwise it is rescored (spec
-E7). Scores are cached in the cell by (prefix, observed ids), i.e. by
-(text sha256, scorer id@rev, prefix id). Experiments without scored
-verifiers store the ids only (prefix `none`, p_hat NaN).
-
-Outputs follow the `ppw_scale_score` layout (`conditions.jsonl` + score
-arrays; arrays go to the heavy dir above the light budget).
+GPU stage after realgen. A cell is (experiment, shard): for each
+generation, prefix length n and word-edit condition, the first n
+generated tokens are decoded, edited (`ppw.realeval.edit_seed`) and
+retokenized with the generator's tokenizer, and each distinct observed
+sequence is scored once per prefix by the matched scorer. Prefixes:
+`generic`, `true` (the generation's prompt) and `empty`. A clean prefix
+whose ids start the longest clean prefix's ids reads that sequence's
+rows. Experiments without scored verifiers store the ids only (prefix
+`none`, p_hat NaN). Outputs follow the `ppw_scale_score` layout.
 """
 
 from __future__ import annotations
@@ -356,7 +346,7 @@ def condition_metrics(
     exp: RE.RealExperiment,
     entry: ModelEntry,
 ) -> dict[str, Any]:
-    """Round-trip and prefix-reuse rates of the clean conditions (E7)."""
+    """Round-trip and prefix-reuse rates of the clean conditions."""
     clean = [c for _, c in conds if c.edit_rate is None]
     lens = [len(strip_trailing(g.gen_token_ids, entry.eos_ids)) for g in gens]
     longest: dict[str, int] = {}

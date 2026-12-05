@@ -1,10 +1,10 @@
-# Agent-DM role cards and peer events for the PPW scaling study, v1 [novel].
+# Agent-DM role cards and peer events for the PPW scaling study, v1.
 # Any change = a new file (its sha256 is pinned in classes.yaml and so in run_identity).
 # Built into prompts/agent_dm.jsonl (15 cards x 10 events = 150 single-turn prompts) and
 # prompts/session.jsonl (15 cards x 4 sessions of 3 consecutive events = 60 sessions) by
 # ppw_scale_data_io.agent_dm_prompts / session_prompts.
 # Peer messages arrive as a user turn "Message from agent X (role):" (MAS sandbox default
-# serialization, research critic decision 11).
+# serialization).
 version: 1
 
 system_template: >-

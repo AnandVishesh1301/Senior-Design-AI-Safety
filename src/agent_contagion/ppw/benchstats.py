@@ -6,16 +6,9 @@ resampling whole sessions (engine starts) when labels are given. An
 overhead compares matched sessions (the same repeat of an ABBA schedule)
 as the geometric mean of their throughput ratios.
 
-Sources:
-    Latency protocol (warmup, repeats, median and p95 with bootstrap CI,
-        matched change with 95% CI): PPW scaling notes §5.7, §6; vLLM
-        watermarking blog appendix (2026-09-24); timer around a
-        synchronous `llm.generate`: `vllm/benchmarks/latency.py:125-135`.
-    Inverted-CDF quantile: Hyndman and Fan, Am. Stat. 50:361-365 (1996),
-        definition 1.
-    Decode roofline (bytes read per step / HBM bandwidth) and KV bytes
-        per token `2 x layers x kv_heads x head_dim x dtype bytes`: PPW
-        scaling notes §4.1, §8.
+Quantiles use the inverted-CDF definition (Hyndman and Fan, Am. Stat.
+50:361-365, 1996, definition 1). The latency protocol follows
+`vllm/benchmarks/latency.py`: a timer around a synchronous `llm.generate`.
 """
 
 from __future__ import annotations

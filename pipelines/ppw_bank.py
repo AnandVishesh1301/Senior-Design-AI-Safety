@@ -125,7 +125,7 @@ def bank_metrics(bank: Bank, gates: Mapping[str, Any]) -> dict[str, Any]:
     """Entropy, evidence and tail summaries plus the S2 gate inputs.
 
     Evidence per token is `H - 1 + sum p^2` (nats; the KL of the watermark
-    alternative from the null, experiments notes E05d). Gate (ii) counts
+    alternative from the null). Gate (ii) counts
     generated tokens without EOS and leaves out samples cut by the position
     quota before `prose_min_tokens`.
     """

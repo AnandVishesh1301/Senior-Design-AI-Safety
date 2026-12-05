@@ -16,18 +16,16 @@
 #
 # Every value below was checked on 2026-10-06 against config.json, generation_config.json and
 # the tokenizer (rendered with transformers 5.18 apply_chat_template) at the pinned revision.
-# Sources: workspace notes 20261006_ppw_experiments.md §1-2, 20261006_models_data_wandb.md
-# §2.1-2.4, 20261006_scaling_latency.md §4.1. Qwen2.5-72B-Instruct is excluded from the
-# scaling ladder (over budget; notes §4.1).
+# Qwen2.5-72B-Instruct is excluded from the scaling ladder (over budget).
 
-generic_user: "Please respond to my request."  # generic verification prefix (A14, notes §2.2)
+generic_user: "Please respond to my request."  # generic verification prefix
 
 models:
-  # --- Replication (draft models and oracles) -------------------------------------------
+  # --- Replication (the PPW draft's models and oracles) ---------------------------------
   qwen25_05b:
     hub_id: Qwen/Qwen2.5-0.5B-Instruct
     revision: 7ae557604adf67be50417f59c2c2f167def9a775
-    dtype: float32            # 2 GB in fp32; removes bf16 kernel noise (notes §2.4)
+    dtype: float32            # 2 GB in fp32; removes bf16 kernel noise
     attn_implementation: sdpa
     real_vocab_size: 151665
     logit_width: 151936
@@ -91,7 +89,7 @@ models:
     template_kwargs: {}
     chat_prefix: null           # base model: secondary oracle
 
-  # --- Scaling ladder (notes 20261006_scaling_latency.md §4.1) ---------------------------
+  # --- Scaling ladder ---------------------------------------------------------------------
   qwen25_15b:
     hub_id: Qwen/Qwen2.5-1.5B-Instruct
     revision: 989aa7980e4cf806f80c7fef2b1adb7bc71aa306

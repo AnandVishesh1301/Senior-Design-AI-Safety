@@ -1,13 +1,13 @@
-"""Exponential-tilt baseline sampler (spec §11.3, D:L324).
+"""Exponential-tilt baseline sampler.
 
 At each tournament-eligible position, `p'(x) ∝ p(x) exp(lam s(x))` with
 `s(x) = sum_l (2 g_l(x) - 1)` over the same L keyed round bits as the
 tournament (`tournament.round_bits`), then x ~ p' with an RNG independent
-of every key. [novel: s and lam, plan decision R4] Detection reuses the
-tournament's per-layer binomial counts and private decoders
-(`tournament.tournament_evidence`, `layer_log_p`, `decode_db`,
-`decode_blind`). In this sum form, `lam` equals `lam_mean / (2 L)` of the
-mean-bit form in the experiments notes (E20).
+of every key. Detection reuses the tournament's per-layer binomial counts
+and private decoders (`tournament.tournament_evidence`, `layer_log_p`,
+`decode_db`, `decode_blind`). `s` and `lam` are not specified in the PPW
+draft; in this sum form `lam` equals `lam_mean / (2 L)` of a mean-bit
+form.
 """
 
 from __future__ import annotations

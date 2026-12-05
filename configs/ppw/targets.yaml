@@ -1,21 +1,20 @@
 # PPW replication target table, v1 (any change = a new version; its sha256 is in run_identity).
-# Every number of Daniel's draft (main_9_29.tex, main text + appendix) as transcribed in the
-# workspace notes 20261006_ppw_experiments.md §7 (T1-T78), cross-checked against the .tex lines.
-# Read by pipelines/ppw_aggregate.py; parsed by ppw/targets.py (parse_target_table).
-# Acceptance rules: notes §12 (12.1 consistency, 12.2 claims Q1-Q15, 12.4 verdict); the null
-# criteria (12.3) are in configs/ppw/experiments/E15.yaml.
+# Every number of the PPW draft (unpublished; main text + appendix), T1-T78, cross-checked
+# against its .tex lines (`tex`, `(L...)`).
+# Read by pipelines/ppw_aggregate.py; parsed by ppw/targets.py (parse_target_table), which
+# holds the acceptance rules; the null criteria are in configs/ppw/experiments/E15.yaml.
 #
 # Target fields:
-#   id        unique; target = §7 row (T1..T78); table = LaTeX label or text:<topic>;
+#   id        unique; target = target number (T1..T78); table = LaTeX label or text:<topic>;
 #             row/col = position in the paper-style table; tex = draft line(s).
 #   kind      rate | mean | ratio | count.
-#   role      target (default; counts toward the §12.1 consistent fraction) | restatement
-#             (repeats `restates`, same reported value; not counted twice) | null (a §12.3
-#             zero; must be 0) | info (reported only: tilt rows (E20 is qualitative), absolute
+#   role      target (default; counts toward the consistent fraction) | restatement
+#             (repeats `restates`, same reported value; not counted twice) | null
+#             (must be 0) | info (reported only: tilt rows (E20 is qualitative), absolute
 #             PPL under another oracle, null trial counts, hardware-dependent costs).
 #   value     reported value or [lo, hi] range; decimals = its decimal places (default 2).
-#   n_paper   the draft's n: 200 where stated or implied (replay captions, L146; A43), 75 for
-#             tab:models, 20 dialogues, 70 regeneration pairs, else 70 (§12.1).
+#   n_paper   the draft's n: 200 where stated or implied (replay captions, L146), 75 for
+#             tab:models, 20 dialogues, 70 regeneration pairs, else 70.
 #   ratio     band [lo, hi] (our CI must overlap) or above (our CI lower limit must exceed).
 #   measure   experiment (or list) + cell factors + metric over per-trial records, or
 #             source {run_set: self|prep, stage, cell, key} for a value in a stage's
@@ -40,9 +39,9 @@ version: 1
 defaults: {decimals: 2, role: target}
 
 acceptance:
-  validated: 0.90      # §12.4
-  partial: 0.75        # §12.4
-  mean_rel_tol: 0.05   # §12.1 means: CI widened by 5% relative [novel]
+  validated: 0.90
+  partial: 0.75
+  mean_rel_tol: 0.05   # means: CI widened by 5% relative
   alpha: 0.05
   n_boot: 2000
   seed: 0
@@ -91,14 +90,14 @@ targets:
   - {id: T5.dual.priv.100, target: T5, table: "text:power (L154)", row: "Dual private", col: "100", tex: L154, kind: rate, role: restatement, value: 1.0, n_paper: 200, restates: T4.dual.priv.100}
   - {id: T5.dual.ai.50, target: T5, table: "text:power (L154)", row: "Dual AI", col: "50", tex: L154, kind: rate, role: restatement, value: 0.97, n_paper: 200, restates: T4.dual.ai.50}
   - {id: T5.dual.org.100, target: T5, table: "text:power (L154)", row: "Dual org", col: "100", tex: L154, kind: rate, role: restatement, value: 0.99, n_paper: 200, restates: T4.dual.org.100}
-  # T6-T7 (L172): chunk-size comparison, separate run from tab:replay (E02); n=200 assumed (A43)
+  # T6-T7 (L172): chunk-size comparison, separate run from tab:replay (E02); n=200 assumed
   - {id: T6.4x12.lr.priv.75, target: T6, table: "text:chunk-size (L172)", row: "Likelihood private", col: "4x12 @75", tex: L172, kind: rate, value: 0.65, n_paper: 200, experiment: E02, cell: {codeword: "4x12", verifier: lr, n: 75}, metric: priv_correct}
   - {id: T6.3x16.lr.priv.75, target: T6, table: "text:chunk-size (L172)", row: "Likelihood private", col: "3x16 @75", tex: L172, kind: rate, value: 0.85, n_paper: 200, experiment: E02, cell: {codeword: "3x16", verifier: lr, n: 75}, metric: priv_correct}
   - {id: T6.4x12.lr.priv.100, target: T6, table: "text:chunk-size (L172)", row: "Likelihood private", col: "4x12 @100", tex: L172, kind: rate, value: 0.88, n_paper: 200, experiment: E02, cell: {codeword: "4x12", verifier: lr, n: 100}, metric: priv_correct}
   - {id: T6.3x16.lr.priv.100, target: T6, table: "text:chunk-size (L172)", row: "Likelihood private", col: "3x16 @100", tex: L172, kind: rate, value: 0.97, n_paper: 200, experiment: E02, cell: {codeword: "3x16", verifier: lr, n: 100}, metric: priv_correct}
   - {id: T7.4x12.text.priv.100, target: T7, table: "text:chunk-size (L172)", row: "Text-only private", col: "4x12 @100", tex: L172, kind: rate, value: 0.4, n_paper: 200, experiment: E02, cell: {codeword: "4x12", verifier: text, n: 100}, metric: priv_correct}
   - {id: T7.3x16.text.priv.100, target: T7, table: "text:chunk-size (L172)", row: "Text-only private", col: "3x16 @100", tex: L172, kind: rate, value: 0.54, n_paper: 200, experiment: E02, cell: {codeword: "3x16", verifier: text, n: 100}, metric: priv_correct}
-  # T8-T12 tab:real (L184-188): real Qwen2.5 prose (C1-C3), 4x12; n unknown -> 70 (§12.1)
+  # T8-T12 tab:real (L184-188): real Qwen2.5 prose (C1-C3), 4x12; n unknown -> 70
   - {id: T8.50, target: T8, table: "tab:real", row: "AI, generic prefix", col: "50", tex: L184, kind: rate, value: 0.57, n_paper: 70, experiment: E03, cell: {verifier: lr, prefix: generic, n: 50, content_class: [C1, C2, C3]}, metric: ai_detect}
   - {id: T8.100, target: T8, table: "tab:real", row: "AI, generic prefix", col: "100", tex: L184, kind: rate, value: 0.96, n_paper: 70, experiment: E03, cell: {verifier: lr, prefix: generic, n: 100, content_class: [C1, C2, C3]}, metric: ai_detect}
   - {id: T8.150, target: T8, table: "tab:real", row: "AI, generic prefix", col: "150", tex: L184, kind: rate, value: 0.99, n_paper: 70, experiment: E03, cell: {verifier: lr, prefix: generic, n: 150, content_class: [C1, C2, C3]}, metric: ai_detect}
@@ -118,7 +117,7 @@ targets:
   - {id: T12.100, target: T12, table: "tab:real", row: "Private, text-only", col: "100", tex: L188, kind: rate, value: 0.31, n_paper: 70, experiment: E03, cell: {verifier: text, n: 100, content_class: [C1, C2, C3]}, metric: priv_correct}
   - {id: T12.200, target: T12, table: "tab:real", row: "Private, text-only", col: "200", tex: L188, kind: rate, value: 0.76, n_paper: 70, experiment: E03, cell: {verifier: text, n: 200, content_class: [C1, C2, C3]}, metric: priv_correct}
   - {id: T10.restated.200, target: T10, table: "text:real (L174)", row: "Private, generic", col: "200", tex: L174, kind: rate, role: restatement, value: 0.97, n_paper: 70, restates: T10.200}
-  # T13 (L174): mean token entropy, real openings (first 100 generated tokens, A40) vs replay bank
+  # T13 (L174): mean token entropy, real openings (first 100 generated tokens) vs replay bank
   - {id: T13.openings, target: T13, table: "text:entropy (L174)", row: "Mean entropy (nats)", col: "real openings", tex: L174, kind: mean, value: 1.77, experiment: E03, cell: {verifier: entropy, content_class: [C1, C2, C3]}, metric: entropy_open_mean, note: "per-generation mean H over the first 100 generated tokens of the E03 prose texts (E05b, A40)"}
   - {id: T13.openings.plain, target: T13, table: "text:entropy (L174)", row: "Mean entropy (nats)", col: "real openings, plain T=1 check", tex: L174, kind: mean, role: info, value: 1.77, experiment: E05, cell: {verifier: entropy}, metric: entropy_open_mean, note: "E05b check: the race is distribution-preserving, so plain openings should match"}
   - {id: T13.bank, target: T13, table: "text:entropy (L174)", row: "Mean entropy (nats)", col: "replay bank", tex: L174, kind: mean, value: 2.05, source: {run_set: prep, stage: bank, cell: all, key: entropy_nats.overall}, note: "reported as approximately 2.05; A4 bank decision"}
@@ -129,7 +128,7 @@ targets:
   - {id: T15.match_win_rate.generic, target: T15, table: "text:match-win (L193)", row: "General-layer race win", col: "generic prefix", tex: L193, kind: mean, value: 0.84, decimals: 2, experiment: E06, cell: {verifier: match_win, prefix: generic, n: 200, content_class: [C1, C2, C3]}, metric: match_win_rate, weight: mw_slots}
   - {id: T15.match_win_rate.true, target: T15, table: "text:match-win (L193)", row: "General-layer race win", col: "true prefix", tex: L193, kind: mean, value: 0.994, decimals: 3, experiment: E06, cell: {verifier: match_win, prefix: "true", n: 200, content_class: [C1, C2, C3]}, metric: match_win_rate, weight: mw_slots}
   - {id: T15.match_null_rate.generic, target: T15, table: "text:match-win (L193)", row: "Null win probability", col: "generic prefix", tex: L193, kind: mean, value: 0.42, decimals: 2, experiment: E06, cell: {verifier: match_win, prefix: generic, n: 200, content_class: [C1, C2, C3]}, metric: match_null_rate, weight: mw_slots}
-  # T16-T19 tab:edits (L206-209): replay mixed token edits, likelihood, 4x12; n=200 assumed (A43)
+  # T16-T19 tab:edits (L206-209): replay mixed token edits, likelihood, 4x12; n=200 assumed
   - {id: T16.q0, target: T16, table: "tab:edits", row: "h=1, 100 tokens", col: Clean, tex: L206, kind: rate, value: 0.91, n_paper: 200, experiment: E07, cell: {h: 1, n: 100, edit_rate: 0.0, verifier: lr}, metric: priv_correct}
   - {id: T16.q5, target: T16, table: "tab:edits", row: "h=1, 100 tokens", col: "5%", tex: L206, kind: rate, value: 0.77, n_paper: 200, experiment: E07, cell: {h: 1, n: 100, edit_rate: 0.05, verifier: lr}, metric: priv_correct}
   - {id: T16.q10, target: T16, table: "tab:edits", row: "h=1, 100 tokens", col: "10%", tex: L206, kind: rate, value: 0.66, n_paper: 200, experiment: E07, cell: {h: 1, n: 100, edit_rate: 0.1, verifier: lr}, metric: priv_correct}
@@ -155,7 +154,7 @@ targets:
   - {id: T22.q0, target: T22, table: "text:edits (L196)", row: "Real word edits @200", col: "0%", tex: L196, kind: rate, value: 0.92, n_paper: 70, experiment: E09, cell: {verifier: lr, prefix: generic, n: 200, edit_rate: 0.0, content_class: [C1, C2, C3]}, metric: priv_correct}
   - {id: T22.q5, target: T22, table: "text:edits (L196)", row: "Real word edits @200", col: "5%", tex: L196, kind: rate, value: 0.79, n_paper: 70, experiment: E09, cell: {verifier: lr, prefix: generic, n: 200, edit_rate: 0.05, content_class: [C1, C2, C3]}, metric: priv_correct}
   - {id: T22.q10, target: T22, table: "text:edits (L196)", row: "Real word edits @200", col: "10%", tex: L196, kind: rate, value: 0.61, n_paper: 70, experiment: E09, cell: {verifier: lr, prefix: generic, n: 200, edit_rate: 0.1, content_class: [C1, C2, C3]}, metric: priv_correct}
-  # T23-T28 tab:splice (L224-229): replay 3x16 likelihood (A16); mode whole/scan; HMM span metrics of scan; n=200
+  # T23-T28 tab:splice (L224-229): replay 3x16 likelihood; mode whole/scan; HMM span metrics of scan; n=200
   - {id: T23.whole, target: T23, table: "tab:splice", row: "Owner 100 + external 100", col: Whole, tex: L224, kind: rate, value: 0.26, n_paper: 200, experiment: E10, cell: {composition: "O100+E100", mode: whole, verifier: lr}, metric: priv_correct}
   - {id: T23.scan, target: T23, table: "tab:splice", row: "Owner 100 + external 100", col: Scan, tex: L224, kind: rate, value: 0.82, n_paper: 200, experiment: E10, cell: {composition: "O100+E100", mode: scan, verifier: lr}, metric: priv_correct}
   - {id: T23.foreign_mean, target: T23, table: "tab:splice", row: "Owner 100 + external 100", col: "Foreign mean", tex: L224, kind: mean, value: 0.002, decimals: 3, experiment: E10, cell: {composition: "O100+E100", mode: scan, verifier: lr}, metric: foreign_mean}
@@ -256,7 +255,7 @@ targets:
   - {id: T49.N3.match, target: T49, table: "text:calibration (L273)", row: "AI rejections at nominal 1e-2", col: "N3 match", tex: L273, kind: rate, value: 0.0007, n_paper: 4020, decimals: 4, experiment: E15, cell: {study: N3, verifier: match}, metric: ai_logp, threshold: 0.01}
   - {id: T49.N3.dual, target: T49, table: "text:calibration (L273)", row: "AI rejections at nominal 1e-2", col: "N3 dual", tex: L273, kind: rate, value: 0.001, n_paper: 4020, decimals: 4, experiment: E15, cell: {study: N3, verifier: dual}, metric: ai_logp, threshold: 0.01}
   - {id: T50.bound, target: T50, table: "text:calibration (L273)", row: "Zero-failure 95% bound", col: "20,592 trials", tex: L275, kind: ratio, role: info, value: 0.000146, decimals: 6, note: "arithmetic (rule of three); ours: verdict.json null.misattribution.tally_bound_95"}
-  # T51-T53 (L277): quality (E16 arms, quality stage) and cost (E17, cost stage); only PPL ratios are targets (A2)
+  # T51-T53 (L277): quality (E16 arms, quality stage) and cost (E17, cost stage); only PPL ratios are targets
   - {id: T51.ppw_3x16, target: T51, table: "text:quality-cost (L277)", row: "Oracle PPL ratio vs unwatermarked", col: ppw_3x16, tex: L277, kind: ratio, value: 0.97, band: [0.9, 1.1], source: {stage: quality, cell: oracle-llama31-8b, key: ratio_vs_unwatermarked.ppw_3x16}, note: "draft 7.6-8.3 vs 7.9-8.5 under Llama-3.2-1B; ratio band per \u00a712.1"}
   - {id: T51.ppw_3x16.mistral, target: T51, table: "text:quality-cost (L277)", row: "Oracle PPL ratio (Mistral-7B)", col: ppw_3x16, tex: L277, kind: ratio, role: info, value: 0.97, source: {stage: quality, cell: oracle-mistral7b-v03, key: ratio_vs_unwatermarked.ppw_3x16}, note: "secondary oracle (ablation)"}
   - {id: T51.ppw_4x12, target: T51, table: "text:quality-cost (L277)", row: "Oracle PPL ratio vs unwatermarked", col: ppw_4x12, tex: L277, kind: ratio, value: 0.97, band: [0.9, 1.1], source: {stage: quality, cell: oracle-llama31-8b, key: ratio_vs_unwatermarked.ppw_4x12}, note: "draft 7.6-8.3 vs 7.9-8.5 under Llama-3.2-1B; ratio band per \u00a712.1"}
@@ -314,7 +313,7 @@ targets:
   - {id: T62.ai_only.50, target: T62, table: "text:tournament (L319)", row: "AI-only AI", col: "50", tex: L319, kind: rate, role: restatement, value: 0.98, n_paper: 200, restates: T57.ai.50}
   - {id: T62.priv_only.100, target: T62, table: "text:tournament (L319)", row: "Private-only private", col: "100", tex: L319, kind: rate, role: restatement, value: 0.89, n_paper: 200, restates: T56.priv.100}
   - {id: T62.default_ai.50, target: T62, table: "text:tournament (L319)", row: "Default AI", col: "50", tex: L319, kind: rate, role: restatement, value: 0.4, n_paper: 200, restates: T54.ai.50}
-  # T63-T64 (L322): weighted tournament rounds, follow-up run (E19); n=200 assumed (A43)
+  # T63-T64 (L322): weighted tournament rounds, follow-up run (E19); n=200 assumed
   - {id: T63.unweighted.100, target: T63, table: "text:weighted (L322)", row: "Default 2/3/20 private @100", col: unweighted, tex: L322, kind: rate, value: 0.57, n_paper: 200, experiment: E19, cell: {rounds: "2/3/20", weighting: unweighted, verifier: binomial_db, n: 100}, metric: priv_correct}
   - {id: T63.weighted.100, target: T63, table: "text:weighted (L322)", row: "Default 2/3/20 private @100", col: weighted, tex: L322, kind: rate, value: 0.62, n_paper: 200, experiment: E19, cell: {rounds: "2/3/20", weighting: weighted, verifier: binomial_db, n: 100}, metric: priv_correct}
   - {id: T64.unweighted.50, target: T64, table: "text:weighted (L322)", row: "Private-only 32 @50", col: unweighted, tex: L322, kind: rate, value: 0.13, n_paper: 200, experiment: E19, cell: {rounds: "0/0/32", weighting: unweighted, verifier: binomial_db, n: 50}, metric: priv_correct}
@@ -375,7 +374,7 @@ targets:
   - {id: T74.likely, target: T74, table: "text:tournament-null (L367)", row: "Human text", col: "likely statuses", tex: L367, kind: count, value: 1, n_paper: 8040, experiment: E24, cell: {n: 100}, metric: priv_likely}
   - {id: T75.same_org, target: T75, table: "text:tournament-null (L367)", row: "Cross-key authentications", col: same_org, tex: L367, kind: count, role: "null", value: 0, experiment: E24x, cell: {composition: C100}, metric: priv_auth}
   - {id: T75.other_org, target: T75, table: "text:tournament-null (L367)", row: "Cross-key authentications", col: other_org, tex: L367, kind: count, role: "null", value: 0, experiment: E24x, cell: {composition: E100}, metric: priv_auth}
-  # T76-T78 (L369): relationship resolution, real prose, tournament arms (A30) (E25); n unknown -> 70
+  # T76-T78 (L369): relationship resolution, real prose, tournament arms (E25); n unknown -> 70
   - {id: T76.same_harness.100, target: T76, table: "text:relationship (L369)", row: "Correct resolution", col: "same_harness @100", tex: L369, kind: rate, value: 0.3, n_paper: 70, experiment: E25, cell: {condition: same_harness, sampler: tournament, n: 100}, metric: resolution_correct}
   - {id: T76.same_harness.200, target: T76, table: "text:relationship (L369)", row: "Correct resolution", col: "same_harness @200", tex: L369, kind: rate, value: 0.81, n_paper: 70, experiment: E25, cell: {condition: same_harness, sampler: tournament, n: 200}, metric: resolution_correct}
   - {id: T76.same_project.100, target: T76, table: "text:relationship (L369)", row: "Correct resolution", col: "same_project @100", tex: L369, kind: rate, value: 0.24, n_paper: 70, experiment: E25, cell: {condition: same_project, sampler: tournament, n: 100}, metric: resolution_correct}
@@ -384,9 +383,9 @@ targets:
   - {id: T77.external.200, target: T77, table: "text:relationship (L369)", row: "Correct resolution", col: "external @200", tex: L369, kind: rate, value: 0.76, n_paper: 70, experiment: E25, cell: {condition: external, sampler: tournament, n: 200}, metric: resolution_correct}
   - {id: T78.higher_than_true, target: T78, table: "text:relationship (L369)", row: "Higher-than-true relationship", col: all, tex: L369, kind: count, role: "null", value: 0, experiment: E25, cell: {}, metric: higher_than_true}
 
-# Pre-registered qualitative claims (§12.2). Operators (ppw/targets.py): lt/gt point direction;
+# Pre-registered qualitative claims. Operators (ppw/targets.py): lt/gt point direction;
 # ll/gg CI of the difference excludes 0; le/ge not significantly violated; approx CI contains 0
-# (rate vs constant: Clopper-Pearson CI meets the rounding interval); eq exact; zero count 0. [novel]
+# (rate vs constant: Clopper-Pearson CI meets the rounding interval); eq exact; zero count 0.
 claims:
   - id: Q1
     text: "Replay private: text-only < likelihood <= max(match, dual) at each n (paired)"

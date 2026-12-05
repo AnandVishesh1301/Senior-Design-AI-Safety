@@ -1,8 +1,8 @@
-# E11 tab:org (T31-T34): organization modes. Token mode = RFC 9497 VOPRF tags (plan R3, V6),
+# E11 tab:org (T31-T34): organization modes. Token mode = RFC 9497 VOPRF tags,
 # 56-bit payload in four 14-bit chunks over org slots, exact 64-best list decoding, one epoch
-# (E=1, so at most 64 service checks: verifier note E6). Shared-key membership @100 (T33).
+# (E=1, so at most 64 service checks). Shared-key membership @100 (T33).
 # External-org false acceptance: 1,000 texts per n from org X verified by org R (T34).
-# Protocol: notes §9 E11 (A39); private layer not decoded.
+# The private layer is not decoded.
 experiment: E11
 table: "tab:org"
 regime: replay

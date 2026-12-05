@@ -1,6 +1,5 @@
-# PPW replication run-set (plan .claude/plans/ppw_replication.plan.md, phase 4; workspace notes
-# 20261006_ppw_experiments.md §9-12). Every table and in-text number of the draft
-# (configs/ppw/targets.yaml) from the experiment configs configs/ppw/experiments/E*.yaml, read
+# PPW replication run-set. Every table and in-text number of the PPW draft (unpublished;
+# configs/ppw/targets.yaml) from the experiment configs configs/ppw/experiments/E*.yaml, read
 # by every stage through ppw_experiments_io (one schema, ppw.experiments). Inputs come from the
 # prep run-set 20261007_ppw-prep through its manifests: the Qwen2.5 replay bank (bank/all,
 # tars-local), null passages + word unigrams (nullprep/all) and null scores (nullscore/*).
@@ -9,8 +8,8 @@
 #
 #   replay, replay-tilt  CPU on tars (bank on tars local disk): replay experiments x 8 shards.
 #                        replay-tilt = E20; its calibration also fixes the E16 tilt lambdas
-#                        (plan R4), so realgen-e16tilt waits only for it.
-#   realgen-<exp>        GPU, A100 holds `probes` on tars (plan R9): one stage per experiment,
+#                       , so realgen-e16tilt waits only for it.
+#   realgen-<exp>        GPU, A100 holds `probes` on tars: one stage per experiment,
 #                        grid = its generation arms (x models for E13).
 #   score, score-models  GPU: retokenized texts + matched-scorer p_hat (+ top-64); E13 is split
 #                        per generator (one scorer per cell).
@@ -19,8 +18,7 @@
 #   quality              GPU: oracle PPL + distinct-2 of the E16 texts (Llama-3.1-8B, Mistral-7B).
 #   cost, cost-ada       E17 sampler overhead on A100 and Ada; verify cost on the tars bank.
 #   aggregate            CPU: target table, claims, null criteria, verdict; W&B headline.
-# Replay tables E01/E02/E07/E10/E11 use the full bank (A4 decision on the full prep bank,
-# PREREG change log 2026-10-06 23:50).
+# Replay tables E01/E02/E07/E10/E11 use the full bank.
 run_set_id: 20261007_ppw-repl
 project: senior-design-ai-safety
 max_attempts: 3
@@ -46,9 +44,9 @@ stages:
     params: *replay
     requirements: *replay_cpu
 
-  # --- real generations (GPU, A100, plan R9) -------------------------------------------------
+  # --- real generations (GPU) ----------------------------------------------------------
   # Qwen2.5-0.5B fp32: 2 GB weights + fp32 KV 24.6 KB/token x 35 x ~350 tokens < 10 GiB;
-  # gemma-2-2b fp32 eager ~20 GiB; Qwen3-4B bf16 ~24 GiB (notes §10). Holds are 48 GiB.
+  # gemma-2-2b fp32 eager ~20 GiB; Qwen3-4B bf16 ~24 GiB. Holds are 48 GiB.
   - name: realgen-e03
     module: scripts.ppw_realgen
     grid: {arm: [ppw, ppw_agent_ext]}
@@ -214,7 +212,7 @@ stages:
       gen_stage: [realgen-e16, realgen-e16tilt]
       reference_arm: unwatermarked
       prose_classes: [C1, C2, C3]
-      tilt_targets: {weak: 1.1207, default: 1.7232}   # E20 replay targets (plan R4)
+      tilt_targets: {weak: 1.1207, default: 1.7232}   # E20 replay targets
       n_boot: 2000
       seed: 0
       batch_size: 16
@@ -236,7 +234,7 @@ stages:
     module: scripts.ppw_cost
     grid: {gpu_class: [Ada]}
     params: {<<: *cost, parts: [sampler], bank_run_set: null}   # the bank is tars-local
-    # Unshared probes hold on timon 4 (timing needs an uncontended GPU, critic B6).
+    # Unshared probes hold on timon 4 (timing needs an uncontended GPU).
     requirements:
       gpus: 1
       use_held: true

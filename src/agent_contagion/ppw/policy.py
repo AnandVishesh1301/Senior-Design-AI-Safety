@@ -1,25 +1,14 @@
-"""PPW provenance -> relationship -> authority, and the context compiler (§10).
+"""PPW provenance -> relationship -> authority, and the context compiler.
 
-Records follow D:L41 (agent, project, harness, session, revocation, taint;
-types and the org field [novel]). Relationships are ordered
-`SAME_HARNESS > SAME_PROJECT > SAME_ORG > EXTERNAL_AGENT > UNKNOWN` with
-REVOKED and TAINTED flags (D:L36, D:L369). Resolution [novel, spec §10.2]:
-an AUTHENTICATED private record gives the closest level whose identity
-matches the recipient hierarchically (harness ids are scoped to their
-project, projects to their org; a record of another org gives
-EXTERNAL_AGENT, so no relationship is higher than true); else an accepted
-org test gives SAME_ORG; else an accepted general test gives EXTERNAL_AGENT;
-else UNKNOWN. A LIKELY private status never upgrades (D:L113).
-
-Authority [novel table; constraints D:L138]: harness -> instruct (within the
-delegated task scope), project -> suggest, org -> information, external and
-unknown -> data; REVOKED -> data; TAINTED caps at information. Provenance
-never grants more than task-scoped instructions: high-authority actions
-need a live authorized channel (D:L43, D:L138), outside this module.
-
-The compiler gives each trusted token span its relationship and envelopes
-everything else as unknown external content, inside envelopes keyed by a
-fresh random boundary per artifact that the text never contains [novel].
+Relationships are ordered `SAME_HARNESS > SAME_PROJECT > SAME_ORG >
+EXTERNAL_AGENT > UNKNOWN`, with REVOKED and TAINTED flags. Only an
+AUTHENTICATED private record resolves above SAME_ORG, to the closest
+level whose identity matches the recipient, so no relationship is higher
+than true; an accepted org test gives SAME_ORG, an accepted general test
+EXTERNAL_AGENT. Default authority: harness -> instruct (within the
+delegated task scope), project -> suggest, org -> information, else data.
+The compiler wraps trusted spans, and everything else as unknown external
+content, in envelopes keyed by a random boundary absent from the text.
 """
 
 from __future__ import annotations
@@ -116,7 +105,7 @@ def _check_time(value: object, name: str) -> float:
 
 @dataclass(frozen=True)
 class ProvenanceRecord:
-    """One generator record of an owner's local DB (D:L41).
+    """One generator record of an owner's local DB.
 
     Attributes:
         record_id: Record index i.
@@ -185,10 +174,10 @@ class ProvenanceRecord:
 
 
 class RecordDB:
-    """An owner's local record DB keyed by address (D:L41).
+    """An owner's local record DB keyed by address.
 
     Records are never deleted: a deleted record's texts would fall outside
-    both private guards (spec E3). Revocation and taint are kept in place.
+    both private guards. Revocation and taint are kept in place.
     """
 
     def __init__(self, records: Iterable[ProvenanceRecord] = ()) -> None:
@@ -368,7 +357,11 @@ def resolve_relationship(
     db: RecordDB,
     now: float,
 ) -> Resolution:
-    """Resolve verifier evidence into a relationship and authority (§10.2).
+    """Resolve verifier evidence into a relationship and authority.
+
+    Harness ids are scoped to their project and projects to their org; a
+    record of another org gives EXTERNAL_AGENT. A LIKELY private status
+    never upgrades.
 
     Args:
         evidence: Verifier decisions for the artifact or span.
@@ -538,7 +531,7 @@ def compile_context(
     spans: Sequence[TrustSpan],
     boundary: str | None = None,
 ) -> CompiledContext:
-    """Compile an artifact into relationship envelopes (§10.4).
+    """Compile an artifact into relationship envelopes.
 
     Each span's characters run from its first token's start to its last
     token's end offset; characters of any token outside the trusted spans

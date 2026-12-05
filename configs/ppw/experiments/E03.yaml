@@ -1,24 +1,24 @@
-# E03: real Qwen2.5 prose (tab:real, T8-T12; experiments notes §9 E03).
+# E03: real Qwen2.5 prose (tab:real, T8-T12).
 # Generation = stage S4 realgen (pipelines/ppw_realgen.py, block `generation`); the other
 # fields drive scoring/verification. Shared schema: ppw/experiments.py (replay agent).
 experiment: E03
 table: tab:real
 regime: real
-codeword: 4x12            # "initial real-Qwen studies" (A15)
+codeword: 4x12            # "initial real-Qwen studies"
 shares: [0.25, 0.25, 0.5]
 k_P: 8
 h: 2
 N: 100000
 keysets: 20
 verifiers: [lr, text, dual]   # rows 1-4 lr; row 5 text-only @100/200; dual = ablation (bridge to tab:models)
-lengths: [50, 100, 150, 200]  # generated-token prefixes (A10)
-trials_per_cell: 210          # 30 prose prompts x 7 (A13)
-prefixes: [generic, "true", empty]  # true = row 4 diagnostic; empty = ablation (A14)
+lengths: [50, 100, 150, 200]  # generated-token prefixes
+trials_per_cell: 210          # 30 prose prompts x 7
+prefixes: [generic, "true", empty]  # true = row 4 diagnostic; empty = ablation
 models: [qwen25_05b]
 scan: false
 hmm: false
 edits: null
-analyses: [entropy]       # openings (E05b, A40) of the PPW texts
+analyses: [entropy]       # openings (E05b) of the PPW texts
 seed: 3
 notes: >-
   Prose = C1-C3 (A12). Short generations drop out of a column (A11). The same generations

@@ -3,21 +3,19 @@
 # configs/ppw/models.yaml (vocabulary sizes, EOS ids, chat prefix, template kwargs) and its
 # hub_id / revision must equal the base entry (checked; a mismatch raises).
 #
-# Sources: workspace notes 20261006_scaling_latency.md §4.1 (ladder, priorities),
-# 20261006_models_data_wandb.md §2.1-2.4 (full SHAs, sizes, template quirks),
-# 20261006_research_critic.md B7 (memory budgets: Ada <= 38 GiB per GPU, timon GPU 7 <= 30;
-# A100 ~60; 32B TP=2 on the tars NVLink pair 2-3 at <= 60 per GPU; 14B on tars).
-# gpu_mem_gb values are [estimate]: weights + KV for max_num_seqs x max_model_len headroom +
-# ~2 GiB for the PPW processor scratch (not counted by vLLM's profiler, engineering notes
-# §1.7); replace them from the S0 memory-probe smoke.
+# Memory budgets per GPU: RTX 6000 Ada <= 38 GiB, A100 ~60 GiB; 32B runs TP=2 on an NVLink
+# A100 pair at <= 60 GiB per GPU.
+# gpu_mem_gb values are estimates: weights + KV for max_num_seqs x max_model_len headroom +
+# ~2 GiB for the PPW processor scratch (not counted by vLLM's profiler); replace them from
+# the S0 memory-probe smoke.
 # Excluded: Qwen2.5-72B (needs TP=4 A100, over budget; predicted via the d-bar law) and
-# thinking-mode Qwen3 (needs answer-span scope in the processor, notes §1.3).
+# thinking-mode Qwen3 (needs answer-span scope in the processor).
 version: 1
 
 engine:
   max_model_len: 4096        # longest prompt (tools ~1.5k tokens) + 600 new tokens, sessions
   max_num_seqs: 64           # bounds the processor's B x V float64 scratch (~1 GB at V=152k)
-  async_scheduling: false    # [novel] safe default until the HF-vs-vLLM golden smoke passes
+  async_scheduling: false    # safe default until the HF-vs-vLLM golden smoke passes
 
 gpu_classes:
   ada:
@@ -85,7 +83,7 @@ models:
     revision: cf98f3b3bbb457ad9e2bb7baf9a0125b6b88caa8
     dtype: bfloat16
     params_b: 14.77
-    gpu_class: a100           # 29.5 GB weights leave ~4 GiB KV at 38 GiB on Ada (critic B7)
+    gpu_class: a100           # 29.5 GB weights leave ~4 GiB KV at 38 GiB on Ada
     tensor_parallel: 1
     gpu_mem_gb: 50
     system_role: true
@@ -116,7 +114,7 @@ models:
     gpu_mem_gb: 32
     system_role: true
     tool_mode: template
-    priority: must            # first in the grid: gates the MAS PPW arm (critic decision 12)
+    priority: must            # first in the grid: gates the MAS PPW arm
   llama31_8b_instruct:
     base_key: llama31_8b_instruct
     hub_id: meta-llama/Llama-3.1-8B-Instruct

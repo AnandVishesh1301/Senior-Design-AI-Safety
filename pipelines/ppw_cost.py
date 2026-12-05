@@ -1,28 +1,14 @@
 """PPW S10 cost: sampler overhead (GPU) and verification cost (CPU), E17.
 
-A cell is one GPU class (`gpu_class`, recorded and checked against the
-device name). Parts (`parts`):
-
-- `sampler`: the manual HF loop (`ppw_hf_io.decode_batch`) on the E17
-  model (Qwen2.5-0.5B fp32) with the plain chooser and the PPW chooser
-  (`ppw_gen_io.PPWChooser`, C3x16, bench key set and records), each
-  wrapped in `ppw_gen_io.TimedChooser` (CUDA-synchronized). Per batch
-  size, warmup then `repeats` sessions alternating plain/PPW (ABBA);
-  every session generates `lengths[0]` tokens per row without EOS.
-  Sampler time = time in the chooser; model time = the rest of the loop
-  (forward, softmax). Reported: medians/p95 with bootstrap CIs
-  (`benchstats.summarize_timings`), PPW sampler/model time (the draft's
-  "11% of model time", T52) and the matched throughput overhead vs plain
-  (`benchstats.matched_overhead`). Other compute processes on the GPU
-  mark the cell `contended` (no absolute claim then; critic B6).
-- `verify`: single-thread NumPy (`threadpool_limits(1)`, CPU model
-  recorded) on watermarked replay messages from the prep bank
-  (`ppw_throughput.replay_messages`; p_hat = the recorded distribution,
-  so the scorer pass is excluded): per message `verify_artifact` wall and
-  stage times, and the private chunk-table time per P slot (2^w
-  hypotheses; match with top-64 + observed candidates, T53).
-
-Workspace notes `20261006_ppw_experiments.md` §9 E17, A33, A34.
+A cell is one GPU class (`gpu_class`, checked against the device name).
+Part `sampler` times the manual HF loop (`ppw_hf_io.decode_batch`) with
+the plain and the PPW chooser in alternating (ABBA) sessions: sampler
+time is the time in the chooser, model time the rest of the loop. Other
+compute processes on the GPU mark the cell `contended` (no absolute
+claim then). Part `verify` times single-thread NumPy verification of
+watermarked replay messages from the prep bank (p_hat = the recorded
+distribution, so the scorer pass is excluded) and the private
+chunk-table time per P slot.
 """
 
 from __future__ import annotations

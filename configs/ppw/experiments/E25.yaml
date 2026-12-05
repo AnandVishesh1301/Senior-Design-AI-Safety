@@ -1,4 +1,4 @@
-# E25: relationship resolution (in-text L369, T76-T78; notes §9 E25, A30).
+# E25: relationship resolution (T76-T78).
 experiment: E25
 table: in-text L369 (T76-T78)
 regime: real
@@ -8,11 +8,11 @@ k_P: 8
 h: 2
 N: 100000
 keysets: 20
-verifiers: [dual]         # PPW extension arms; tournament arms: binomial + DB decoding (A30)
+verifiers: [dual]         # PPW extension arms; tournament arms: binomial + DB decoding
 tournament: {n_A: 2, n_O: 3, n_P: 20}
 analyses: [relationship]
 lengths: [100, 200]
-trials_per_cell: 210      # per sender class (A13)
+trials_per_cell: 210      # per sender class
 prefixes: [generic]
 models: [qwen25_05b]
 scan: false

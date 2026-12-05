@@ -1,8 +1,8 @@
-# E13: entropy across models (tab:models, T41, T42; notes §9 E13).
+# E13: entropy across models (tab:models, T41, T42).
 experiment: E13
 table: tab:models
 regime: real
-codeword: 3x16            # A15
+codeword: 3x16
 shares: [0.25, 0.25, 0.5]
 k_P: 8
 h: 2
@@ -12,7 +12,7 @@ verifiers: [dual]
 lengths: [100, 200, 300]  # report observed retokenized lengths (L259)
 trials_per_cell: 90       # 30 prose prompts x 3 (draft: ~75; report n per column)
 prefixes: [generic]
-models: [gemma2_2b, qwen3_4b_nothink, qwen3_4b_2507]   # -2507 = diagnostic arm (A1), not a target
+models: [gemma2_2b, qwen3_4b_nothink, qwen3_4b_2507]   # -2507 = diagnostic arm, not a target
 scan: false
 hmm: false
 edits: null

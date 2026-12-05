@@ -1,38 +1,14 @@
 """PPW replication target table, qualitative claims, null criteria, verdict.
 
-Implements the acceptance rules of the workspace notes
-`20261006_ppw_experiments.md` §12 over per-trial records (mappings with
-the shared record schema: experiment, regime, cell, trial, keyset,
-ai_logp, ai_detect, org_logp, org_detect, priv_status, priv_correct,
-misattribution, log_B_FA, ...). Pure: the IO layer loads the records and
-resolves `metrics` sources (values read from stage metrics files) into a
-lookup table.
-
-- §12.1 per-target consistency. Rates: `evalstats.replication_consistent`
-  (Newcombe hybrid-score CI of ours - reported at the rounding endpoint
-  closest to ours; Clopper-Pearson at reported 0 or 1). Means: the
-  reported value (or range) intersects our CI widened by 5% relative.
-  Ratios (oracle PPL): our CI overlaps the target band, or lies above a
-  bound. Counts: zero for null criteria, else the reported rate lies in
-  our Clopper-Pearson CI.
-- §12.2 claims Q1-Q15: conditions between measures (rates, means, AUCs,
-  per-group maxima, metric values, counts).
-- §12.3 null criteria: exact one-sided binomial tail tests with Holm,
-  zero misattributions with the `1 - 0.05^(1/n)` bound, zero private
-  authentications on human and cross-key text, no invalid outputs, the
-  brute-force audit agreeing with the threshold algorithm.
-- §12.4 verdict: validated / partially validated / not validated, or
-  incomplete while any target, claim or criterion lacks data.
-
-Comparison operators [novel operationalization of §12.2's wording], on
-d = left - right with its 95% CI [lo, hi]: `lt`/`gt` the point direction;
-`ll`/`gg` (much less/greater) the CI excludes 0 in that direction;
-`le`/`ge` not significantly violated (lo <= 0 / hi >= 0); `approx` the CI
-contains 0 (a rate against a constant: its Clopper-Pearson CI meets the
-constant's 2-decimal rounding interval); `eq` exact equality of points;
-`zero` a count of 0. The CI of d is a paired bootstrap when both sides
-hold one value per common unit (trial), else Newcombe for two rates, else
-the interval difference [lo_L - hi_R, hi_L - lo_R] (CI overlap).
+Acceptance rules over per-trial records (mappings with the shared record
+schema). Pure: the IO layer loads the records and resolves `metrics`
+sources into a lookup table. A rate target is consistent by
+`evalstats.replication_consistent`; a mean when the reported value
+intersects our CI widened by 5% relative; a ratio when our CI overlaps
+the target band; a count when it is zero (null rows) or the reported
+rate lies in our Clopper-Pearson CI. The verdict is validated, partially
+validated or not validated, or incomplete while any target, claim or
+criterion lacks data.
 """
 
 from __future__ import annotations
@@ -114,20 +90,21 @@ class Measure:
 
 @dataclass(frozen=True)
 class Target:
-    """One reported number of the draft (experiments notes §7).
+    """One reported number of the PPW draft.
 
     Attributes:
         id: Unique id (`T1.text.ai.50`).
-        target: Row of the §7 table (T1..T78).
+        target: Target number (T1..T78).
         table: LaTeX table label or `text:<topic>` for in-text numbers.
         row: Row label in the paper-style table.
         col: Column label in the paper-style table.
         tex: Draft line(s).
         kind: rate, mean, ratio or count.
-        role: target (counts toward §12.1), restatement (duplicates
-            `restates`), null (a §12.3 zero), info (reported only).
+        role: target (counts toward the consistent fraction),
+            restatement (duplicates `restates`), null (must be zero),
+            info (reported only).
         value: Reported value, a (lo, hi) range, or None.
-        n_paper: The draft's sample size (§12.1; 70 when unknown).
+        n_paper: The draft's sample size (70 when unknown).
         decimals: Decimal places of the reported value.
         measure: How ours is computed; None for pure info rows.
         band: Ratio targets: our CI must overlap this band.
@@ -158,6 +135,14 @@ class Target:
 class Condition:
     """One comparison of a claim: `left op right`.
 
+    With d = left - right and its 95% CI [lo, hi]: `lt`/`gt` the point
+    direction; `ll`/`gg` the CI excludes 0 in that direction; `le`/`ge`
+    lo <= 0 / hi >= 0; `approx` the CI contains 0 (a rate against a
+    constant: its Clopper-Pearson CI meets the constant's 2-decimal
+    rounding interval); `eq` equal points; `zero` a count of 0. The CI
+    of d is a paired bootstrap when both sides hold one value per common
+    unit, else Newcombe for two rates, else the interval difference.
+
     Attributes:
         op: One of `OPS`.
         left: Left measure.
@@ -173,7 +158,7 @@ class Condition:
 
 @dataclass(frozen=True)
 class Claim:
-    """A pre-registered qualitative claim (§12.2); all conditions must hold.
+    """A pre-registered qualitative claim; all conditions must hold.
 
     Attributes:
         id: Q1..Q15.
@@ -190,7 +175,7 @@ class Claim:
 
 @dataclass(frozen=True)
 class Acceptance:
-    """Verdict thresholds and statistics settings (§12.1, §12.4).
+    """Verdict thresholds and statistics settings.
 
     Attributes:
         validated: Consistent fraction needed for "validated".
@@ -246,7 +231,7 @@ class TargetTable:
 
 @dataclass(frozen=True)
 class NullSpec:
-    """Null and calibration criteria (§12.3; `configs/ppw/experiments/E15`).
+    """Null and calibration criteria (`configs/ppw/experiments/E15`).
 
     Attributes:
         alphas: Study (experiment) -> nominal levels tested.
@@ -297,7 +282,7 @@ class Value:
 
 @dataclass(frozen=True)
 class TargetResult:
-    """Our value for one target and its §12.1 verdict.
+    """Our value for one target and its consistency verdict.
 
     Attributes:
         target: The target.
@@ -892,7 +877,7 @@ def _evaluate_auc(
 
 
 # ---------------------------------------------------------------------------
-# §12.1 targets
+# Targets
 # ---------------------------------------------------------------------------
 
 
@@ -913,7 +898,7 @@ def _sign(x: float) -> int:
 
 
 def check_target(t: Target, ours: Value, acc: Acceptance) -> TargetResult:
-    """Decide one target's §12.1 status from our value.
+    """Decide one target's status from our value.
 
     Args:
         t: The target.
@@ -1019,7 +1004,7 @@ def evaluate_targets(
 
 
 # ---------------------------------------------------------------------------
-# §12.2 claims
+# Claims
 # ---------------------------------------------------------------------------
 
 
@@ -1114,7 +1099,7 @@ def evaluate_claims(
 
 
 # ---------------------------------------------------------------------------
-# §12.3 null criteria
+# Null criteria
 # ---------------------------------------------------------------------------
 
 
@@ -1187,13 +1172,13 @@ def _count(rows: Sequence[Mapping[str, Any]], metric: str) -> tuple[int, int]:
 
 
 def null_criteria(data: Records, spec: NullSpec) -> dict[str, Any]:
-    """Evaluate the §12.3 null and calibration criteria.
+    """Evaluate the null and calibration criteria.
 
     Criteria (each True, False or None when its data are missing):
     `tails` (no Holm rejection; every study tested), `misattributions`
     (zero over all replay and real records), `null_auth` (zero private
     authentications on null and cross-key records), `invalid` (no record
-    flagged invalid, A29), `audits` (brute force agrees with the
+    flagged invalid), `audits` (brute force agrees with the
     threshold algorithm on >= audit_min passages per audited study).
 
     Returns:
@@ -1258,7 +1243,7 @@ def null_criteria(data: Records, spec: NullSpec) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# §12.4 verdict and rendering
+# Verdict and rendering
 # ---------------------------------------------------------------------------
 
 
@@ -1268,7 +1253,7 @@ def verdict(
     null: Mapping[str, Any],
     acc: Acceptance,
 ) -> dict[str, Any]:
-    """Return the §12.4 verdict.
+    """Return the replication verdict.
 
     Validated: consistent fraction >= `acc.validated`, every claim and
     every null criterion holds. Partially validated: null criteria hold
@@ -1414,7 +1399,7 @@ def render_markdown(
         f"{verdict_['n_evaluated']} evaluated targets consistent, "
         f"{len(verdict_['missing'])} missing).",
         "",
-        "Entries: ours (reported) mark; ok = consistent per §12.1, FAIL ="
+        "Entries: ours (reported) mark; ok = consistent, FAIL ="
         " inconsistent, missing = no data, info = reported only.",
     ]
     tables: dict[str, list[TargetResult]] = {}
@@ -1436,7 +1421,7 @@ def render_markdown(
         for row in rows:
             entries = [" / ".join(cells.get((row, c), ["-"])) for c in cols]
             lines.append(f"| {row} | " + " | ".join(entries) + " |")
-    lines += ["", "## Qualitative claims (§12.2)", ""]
+    lines += ["", "## Qualitative claims", ""]
     lines.append("| Claim | Holds | Conditions |")
     lines.append("|---|---|---|")
     for c in claims:
@@ -1456,7 +1441,7 @@ def render_markdown(
             + "; ".join(parts)
             + " |"
         )
-    lines += ["", "## Null and calibration criteria (§12.3)", ""]
+    lines += ["", "## Null and calibration criteria", ""]
     for name, ok in null.get("criteria", {}).items():
         lines.append(f"- {name}: {ok}")
     mis = null.get("misattribution", {})

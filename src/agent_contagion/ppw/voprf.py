@@ -1,25 +1,14 @@
 """RFC 9497 OPRF/VOPRF over ristretto255-SHA512, built on libsodium (rbcl).
 
 Implements modeOPRF (0x00) and modeVOPRF (0x01) of RFC 9497 with the
-ristretto255-SHA512 suite (RFC 9497 §4.1): contextString (§3.1),
-DeriveKeyPair (§3.2.1), Blind / BlindEvaluate / Finalize / Evaluate
-(§3.3.1-3.3.2), the batched DLEQ proof GenerateProof / VerifyProof /
-ComputeComposites (§2.2), and expand_message_xmd with SHA-512
-(RFC 9380 §5.3.1) for HashToGroup (RFC 9380 App. B) and HashToScalar.
-POPRF mode is not implemented.
-
-Group elements and scalars are passed as their canonical 32-byte
-serializations (scalars little-endian, < group order); a proof is the
-64-byte concatenation ``c || s``. Elements received from a peer are
-validated (canonical, in the group, not the identity) and raise
-``DeserializeError`` otherwise.
-
-PPW use (spec §8.3; §15 row 32, novel): the draft's 2HashDH VOPRF
-``F_k(t) = H2(t, H1(t)^k)`` is instantiated as RFC 9497 modeVOPRF,
-ristretto255-SHA512, on rbcl's bundled libsodium. Finalize does not hash
-pkS, so binding to the committed key comes only from VerifyProof:
-``finalize`` raises ``VerifyError`` before unblinding. Research code:
-timing side channels beyond libsodium's own are not addressed.
+batched DLEQ proof and expand_message_xmd with SHA-512 (RFC 9380 §5.3.1);
+POPRF mode is not implemented. Group elements and scalars are passed as
+canonical 32-byte serializations (scalars little-endian, < group order);
+a proof is the 64-byte ``c || s``. Elements from a peer are validated
+and raise ``DeserializeError`` otherwise. Finalize does not hash pkS, so
+binding to the committed key comes only from VerifyProof: ``finalize``
+raises ``VerifyError`` before unblinding. Research code: timing side
+channels beyond libsodium's own are not addressed.
 """
 
 from __future__ import annotations
@@ -100,7 +89,7 @@ def _check_input(data: bytes, name: str) -> None:
 
 
 def context_string(mode: int) -> bytes:
-    """Return ``"OPRFV1-" || I2OSP(mode, 1) || "-" || identifier`` (§3.1).
+    """Return ``"OPRFV1-" || I2OSP(mode, 1) || "-" || identifier``.
 
     Args:
         mode: ``MODE_OPRF`` or ``MODE_VOPRF``.

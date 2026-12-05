@@ -1,36 +1,14 @@
 """vLLM 0.30.0 V1 logits processors: served PPW and a no-op baseline.
 
-`PPWLogitsProcessor` runs the PPW exponential race of `ppw.sampler` inside
-vLLM's V1 sampler, before penalties and temperature (non-argmax-invariant
-stage), with the bit-exact torch PRF and race of `ppw_torch`. At a race
-slot it keeps only the winner's logit (0) and sets every other to -inf;
-at every other position vLLM samples normally with its own (seeded)
-generator. Slots follow `sampler.begin_step` on the request's live output
-ids: prompt skip (t < h), first occurrence of each context within the
-request (message scope), layer, key and hypothesis. Ids >= len(tokenizer)
-(padded LM-head rows) are masked for PPW and PLAIN requests and never take
-part in a race.
-
-Server launch (through `serving_io.vllm_server`, which passes `os.environ`
-to the server):
-
-- env `PYTHONPATH=<code root>/src:<code root>` (labkit sets it for jobs)
-  and `PPW_KEYRING_PATH=<keyring file>` (`ppw_keyfile_io`, mode 0600);
-- `extra_args=["--logits-processors",
-  "agent_contagion.ppw_vllm:PPWLogitsProcessor",
-  "--generation-config", "vllm"]` (or `...:NoopLogitsProcessor` for the
-  overhead baseline). Do not set `VLLM_USE_V2_MODEL_RUNNER=1`: custom
-  processors need Model Runner V1.
-
-Requests carry flat `vllm_xargs` (`PPWRequest.to_xargs`): key-set handle,
-record index, nonce seed, codeword, h; never key material. PPW requests
-must sample the untruncated distribution: T > 0, top_p = 1, top_k = 0,
-min_p = 0, no penalties, logit edits, min_tokens, thinking budget,
-structured outputs or n > 1 (`validate_params`, HTTP 400 otherwise).
-Session-scoped nonces are unsupported here: the processor sees one
-request at a time. The keyring is read once at server start. Race scratch
-memory (about 10 x `ROW_CHUNK` x vocab x 8 bytes, ~0.4 GB at 152k ids)
-is outside vLLM's memory profile: include it in `gpu_mem_gb`.
+Launch through `serving_io.vllm_server` with env
+`PYTHONPATH=<code root>/src:<code root>` and `PPW_KEYRING_PATH=<keyring
+file>` (`ppw_keyfile_io`, mode 0600), and `extra_args=["--logits-processors",
+"agent_contagion.ppw_vllm:PPWLogitsProcessor", "--generation-config",
+"vllm"]` (`...:NoopLogitsProcessor` for the overhead baseline). Custom
+processors need Model Runner V1: do not set `VLLM_USE_V2_MODEL_RUNNER=1`.
+Race scratch memory (about 10 x `ROW_CHUNK` x vocab x 8 bytes, ~0.4 GB
+at 152k ids) is outside vLLM's memory profile: include it in
+`gpu_mem_gb`.
 """
 
 from __future__ import annotations
@@ -117,7 +95,7 @@ def request_params(codeword: str, h: int) -> PPWParams:
 
 
 def derive_nonces(nonce_seed: int, p: PPWParams) -> tuple[int, int]:
-    """Return the message nonces (nu_P, nu_O) of a nonce seed. [novel]
+    """Return the message nonces (nu_P, nu_O) of a nonce seed.
 
     `d = u64le(BLAKE2b-64(u64le(seed), person="ppw1.nonce"))`;
     `nu_P = d mod 2^k_P`, `nu_O = (d >> 16) mod 2^k_O`. Reproducible per
@@ -141,6 +119,9 @@ def derive_nonces(nonce_seed: int, p: PPWParams) -> tuple[int, int]:
 @dataclass(frozen=True)
 class PPWRequest:
     """Per-request PPW settings, carried as flat `vllm_xargs`.
+
+    Never key material. A PPW request must sample the untruncated
+    distribution (`sampling_violations`; HTTP 400 otherwise).
 
     Attributes:
         mode: PPW, PLAIN or NOOP.
@@ -291,7 +272,18 @@ class _Row:
 
 
 class PPWLogitsProcessor(LogitsProcessor):
-    """PPW exponential-race sampler as a vLLM V1 batch logits processor."""
+    """PPW exponential-race sampler as a vLLM V1 batch logits processor.
+
+    Runs before penalties and temperature (non-argmax-invariant stage)
+    with the bit-exact torch PRF and race of `ppw_torch`. At a race slot
+    it keeps only the winner's logit (0) and sets every other to -inf; at
+    every other position vLLM samples normally with its own generator.
+    Slots follow `sampler.begin_step` on the request's live output ids.
+    Message scope only: the processor sees one request at a time. Ids
+    >= len(tokenizer) (padded LM-head rows) are masked for PPW and PLAIN
+    requests and never take part in a race. The keyring is read once at
+    server start.
+    """
 
     @classmethod
     def validate_params(cls, sampling_params: SamplingParams) -> None:

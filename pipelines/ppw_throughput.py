@@ -1,32 +1,14 @@
 """PPW scaling S3/S5: serving-throughput and verification-latency benches.
 
-Cell kinds (`params.kind`), per PPW scaling notes §4.10-4.11, §5.7-5.8, §6:
-
-- `serve`: output tokens/s and per-token latency of engine arms on one
-  model: vLLM Model Runner V1 without / with a no-op / with the PPW logits
-  processor, V2 without / with the built-in Gumbel watermark, and the HF
-  decode loop with the plain / PPW chooser. Fixed workload: `input_len`
-  random prompt ids in `[0, prompt_id_high)` (as `vllm bench latency`,
-  `vllm/benchmarks/latency.py:113-121`), `output_len` tokens with
-  `ignore_eos`, T = 1 without truncation or penalties, prefix caching off.
-  Per batch size: `warmup` then `timed` synchronous iterations. Arms run in
-  ABBA order over `repeats` (a seeded permutation, then its reverse); one
-  (arm, repeat) is one session. Overheads pair sessions by repeat
-  (`benchstats.matched_overhead`); PPW arms rotate `ppw.n_keys` key sets.
-- `verify`: wall time of `ppw.decode.verify_artifact` per message, per
-  statistic x record-DB size N x scored length L x thread count, on
-  watermarked and unwatermarked replay messages drawn from a recorded bank
-  (`p_hat` = the recorded p; the scorer forward is excluded). N uses nested
-  synthetic DBs (record i has address pi(i)); true records come from the
-  first `n_true_records` indices, so every N holds them.
-
-Every session runs in its own subprocess (`session_main`) with its own
-environment (runner switch, thread counts, keyring path); its files live in
-`sessions/<env_key>/`, and a finished session is reused on retry when node,
-GPUs and identity match. GPU sessions are bracketed by nvidia-smi reads
-(name, driver, clocks, memory, other compute processes); another process
-on a used GPU marks the session `contended`. A session's processes must be
-gone after it (GPU memory released), else the cell fails.
+Kind `serve`: output tokens/s and per-token latency of engine arms on one
+model, on a fixed workload of random prompt ids (as `vllm bench latency`)
+with `ignore_eos` at T = 1; arms run in ABBA order over `repeats` and
+overheads pair sessions by repeat. Kind `verify`: wall time of
+`ppw.decode.verify_artifact` per message on replay messages (the scorer
+forward is excluded) over nested synthetic DBs. Every session runs in
+its own subprocess with files in `sessions/<env_key>/` and is reused on
+retry when node, GPUs and identity match; another process on a used GPU
+marks the session `contended`.
 """
 
 from __future__ import annotations

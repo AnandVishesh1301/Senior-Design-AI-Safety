@@ -1,18 +1,14 @@
 """PPW S6 null scoring: scorer p_hat of every null-passage token.
 
-For each passage of the assigned studies and shard (the nullprep cell of the
-same run-set), the matched scorer (`model_key`; Qwen2.5-0.5B-Instruct fp32
-for PPW) gives p_hat of each observed token after the generic chat prefix
-(`ppw_hf_io.generic_prefix_ids`). Studies in `topk_studies` (race-match: N3)
-also keep the top-k candidate ids and probabilities per position. Workspace
-notes `20261006_ppw_experiments.md` §2.2, §2.5, §3.2, E15 and
-`20261006_engineering_vllm_hf.md` §10.3.
-
-The stored passage ids are the verifier tokenization (nullprep) and are
-scored as they are. Arrays go to the heavy dir, one folder per (study, L)
-group, keyed by `row` (the passage's trial index in its group); a shard
-holds one contiguous block of rows of every group. A partly run cell
-restarts from scratch; a done cell with the same identity is skipped.
+For each passage of the assigned studies and shard (the nullprep cell of
+the same run-set), the matched scorer (`model_key`) gives p_hat of each
+observed token after the generic chat prefix
+(`ppw_hf_io.generic_prefix_ids`). Studies in `topk_studies` also keep the
+top-k candidate ids and probabilities per position. The stored passage
+ids are the verifier tokenization and are scored as they are. Arrays go
+to the heavy dir, one folder per (study, L) group, keyed by `row` (the
+passage's trial index in its group). A partly run cell restarts from
+scratch.
 """
 
 from __future__ import annotations

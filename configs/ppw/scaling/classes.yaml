@@ -1,10 +1,8 @@
 # PPW scaling content classes, v1 (any change = a new file; its sha256 is in run_identity
 # and pins every prompt file below). Read by ppw_scale_data_io.load_classes().
-# Design: workspace notes 20261006_scaling_latency.md §4.4 (classes, sources, sizes,
-# priorities). Prompt files are built once from the pinned sources by
-# ppw_scale_data_io.build_prompt_file() and committed; `build` holds the builder knobs.
-# Every builder choice below is [novel] under the standing approval (PREREG
-# 20261007_ppw-scale): prompt wording, filters and the seeded samples.
+# Prompt files are built once from the pinned sources by
+# ppw_scale_data_io.build_prompt_file() and committed; `build` holds the builder knobs
+# (prompt wording, filters and the seeded samples).
 version: 1
 sample_seed: 20261007
 

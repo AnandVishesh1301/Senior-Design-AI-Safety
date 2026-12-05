@@ -1,12 +1,11 @@
-# PPW prep run-set (plan .claude/plans/ppw_replication.plan.md, phases 2-3):
-# S0 nullprep: disjoint C4 null passages N1/N2/N3/E24 (97,060) + word unigrams (§3.2, E15, E24).
-# S1 bank: Qwen2.5-0.5B replay bank, 70 prompts x 800 positions (R1, §5.1.2).
+# PPW prep run-set:
+# S0 nullprep: disjoint C4 null passages N1/N2/N3/E24 (97,060) + word unigrams (E15, E24).
+# S1 bank: Qwen2.5-0.5B replay bank, 70 prompts x 800 positions.
 # S1 bank_prose: prose banks (C1-C3, 30 prompts x 800 = 24,000 positions) for gemma-2-2b-it,
-#   non-thinking Qwen3-4B and the -2507 diagnostic (E05c, E13, A1).
+#   non-thinking Qwen3-4B and the -2507 diagnostic (E05c, E13).
 # S6 nullscore: Qwen2.5 p_hat under the generic prefix for every passage, top-64 for N3.
-# GPU stages take the A100 holds on tars (label `probes`; plan R9: one GPU class for every
-# replication GPU stage). nullscore must run where nullprep ran (tables may be tars-local).
-# Protocol: workspace notes 20261006_ppw_experiments.md §3.2, §5.1.2, §6.4, §10, E05, E15.
+# GPU stages take the A100 holds on tars (label `probes`): one GPU class for every
+# replication GPU stage. nullscore must run where nullprep ran (tables may be tars-local).
 run_set_id: 20261007_ppw-prep
 project: senior-design-ai-safety
 max_attempts: 3
@@ -26,13 +25,13 @@ stages:
       prompts_sha256: cd5e4bb8b62ebba8ce8a9f9c5735457dae28916ae6f96c8b192150def9de7739
       classes: [C1, C2, C3, C4, C5, C6, C7]
       positions_per_prompt: 800
-      top_k_store: 16384  # smoke tail-mass gate 0.00107 > 1e-3 -> top-16384 (notes §5.1.3 rule)
+      top_k_store: 16384  # smoke tail-mass gate 0.00107 > 1e-3 -> top-16384
       top_ids_store: 64
       max_new_tokens: 1024
       max_samples_per_prompt: 3
       seed: 0
       batch_size: 70
-      gates:  # §6.4 (i)-(iv); (iii) is applied by the S2 gate stage from the metrics
+      gates:  # (i)-(iv); (iii) is applied by the S2 gate stage from the metrics
         prose_classes: [C1, C2, C3]
         prose_min_tokens: 300
         prose_min_fraction: 0.9
