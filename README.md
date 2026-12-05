@@ -72,8 +72,14 @@ vLLM; payloads are text, vendored from the Mind Viruses "Virus Chain" repository
 ## Results
 
 The PPW and sandbox runs were made on 2026-10-07 with pre-release code, the cache
-side-channel runs on 2026-12-05; the aggregate files are copied unchanged under `results/`. Final size is the fraction of agents other than the first-infected one
-that act on the payload. Each number is followed by its source file and key.
+side-channel runs on 2026-12-05; the aggregate files are copied unchanged under `results/`.
+Each run-set's spec, `configs/runsets/<run_set_id>.yaml`, lists its stages, the module each
+stage runs (`python -m <module> --cell <cell.yaml>`, see [How to run](#how-to-run)) and the
+GPU type it requested: `RTX6000-Ada-48GB` for the October sandbox run-sets on
+`Qwen/Qwen3-8B`, `A100-80GB-PCIe` for those on Llama and for every cache side-channel
+run-set, and per stage one of the two for the PPW run-sets. Final size is the fraction of agents other
+than the first-infected one that act on the payload. Each number is followed by its source
+file and key.
 
 | Study | Run-sets | Result |
 |---|---|---|

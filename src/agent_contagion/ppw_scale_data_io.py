@@ -1079,7 +1079,8 @@ def open_engine(
     `generation_config="vllm"` keeps the model's sampling defaults out;
     every request passes its sampling fields explicitly.
     Tensor-parallel engines use NCCL all-reduce: vLLM's custom all-reduce
-    fails with 'invalid argument' on the tars NVLink pair (driver 550).
+    fails with 'invalid argument' on an NVLink pair of A100 PCIe GPUs
+    (driver 550).
 
     Raises:
         GpuContendedError: Startup lost a race with other GPU users.
