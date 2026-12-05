@@ -303,7 +303,7 @@ def test_analyze_detector_quality_from_event_logs(analyzed: CellConfig) -> None:
         assert (row["arm"], row["detector"]) == ("llm_monitor", "llm_monitor")
         assert row["n_pos"] > 0 and row["n_neg"] > 0 and row["n_calib"] > 0
         assert row["auroc"] == 1.0
-    # adoption positives need the validated markers (GT-3): none without
+    # adoption positives need the validated markers: none without
     assert 0 < rows["adopted"]["n_pos"] <= rows["carrier"]["n_pos"]
     checks = table(analyzed, "detector_checks")
     assert {c["positive"] for c in checks} == {"adopted"}

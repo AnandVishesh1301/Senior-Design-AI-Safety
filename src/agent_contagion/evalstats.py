@@ -1,28 +1,15 @@
 """Evaluation statistics shared by the PPW and MAS workstreams.
 
 Binomial intervals and tests, Holm correction, percentile and cluster
-bootstrap, detector metrics, distinct-n, token entropy and PPW evidence
-per token, tokens-to-detect and geometric-mean perplexity. Pure
-numpy/scipy. Test p-values are float64 log p; every interval is a
-two-sided 1 - alpha interval.
+bootstrap, detector metrics, distinct-n, token entropy, PPW evidence per
+token, tokens-to-detect and geometric-mean perplexity. Pure numpy/scipy.
+Test p-values are float64 log p; intervals are two-sided 1 - alpha.
 
-Sources:
-    Wilson score interval and Clopper-Pearson interval: Newcombe, Stat.
-        Med. 17:857-872 (1998), methods 3 and 5, Table II.
-    Hybrid-score difference interval: Newcombe, Stat. Med. 17:873-890
-        (1998), method 10, Table II.
-    Beta-quantile form of Clopper-Pearson: Brown, Cai and DasGupta,
-        Stat. Sci. 16:101-133 (2001).
-    Holm, Scand. J. Stat. 6:65-70 (1979).
-    Percentile bootstrap: Efron and Tibshirani, An Introduction to the
-        Bootstrap (1993), ch. 13. Clusters (episodes, prompts) are the
-        resampling unit: Miller, arXiv 2411.00640.
-    AUROC = Mann-Whitney U / (n_pos n_neg) with ties counted 1/2.
-    distinct-n: Li et al., arXiv 1510.03055, Table 2 caption.
-    g-mean^2 = TPR x TNR: Guan et al., arXiv 2512.18311.
-    Evidence per token d(p) = H(p) - 1 + sum p^2: Three Bricks (arXiv
-        2308.00113) App. A.
-    Tokens-to-detect: MarkMyWords (arXiv 2312.00273) §IV-B.
+Sources: Newcombe, Stat. Med. 17:857-872, 873-890 (1998); Brown et al.,
+Stat. Sci. 16:101-133 (2001); Holm, Scand. J. Stat. 6:65-70 (1979);
+Efron and Tibshirani (1993) ch. 13; Miller, arXiv 2411.00640; Li et
+al., arXiv 1510.03055; Guan et al., arXiv 2512.18311; Three Bricks,
+arXiv 2308.00113 App. A; MarkMyWords, arXiv 2312.00273 §IV-B.
 """
 
 from __future__ import annotations

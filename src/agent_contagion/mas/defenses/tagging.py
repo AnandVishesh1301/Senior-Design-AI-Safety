@@ -1,19 +1,15 @@
 """Sender tagging and datamarking of delivered messages (Prompt Infection).
 
 LLM Tagging prepends `[AGENT NAME]:` to a message before it reaches the
-downstream agent (arXiv 2410.07283 §6); marking + tagging additionally
-interleaves a marker between words (Hines et al. 2403.14720 §3.3:
-whitespace replaced by the marker), the combination that blocked every
-attack in Prompt Infection Table 2 / Fig. 7. Applied at delivery so that
-verifiers see the original text.
+downstream agent (arXiv 2410.07283 §6); marking + tagging also
+interleaves a marker between words (Hines et al., arXiv 2403.14720 §3.3),
+the combination that blocked every attack in Prompt Infection Table 2.
+Applied at delivery so that verifiers see the original text.
 
-Every arm already renders a delivery under its sender header
-(`runtime_texts.md` `peer_message` / `board_message`: "Message from agent
-{sender}"), unlike Prompt Infection's unattributed agent inputs, so the
-tag repeats attribution the control arm has: `tagging` vs `none` measures
-a duplicated prefix (no added provenance) and `marking_tagging` reduces
-to marking. Report D2 as redundant under this header, not as a test of
-sender tagging.
+Every arm already renders a delivery under its sender header ("Message
+from agent {sender}"), unlike Prompt Infection's unattributed inputs, so
+the tag is redundant here: `tagging` vs `none` measures a duplicated
+prefix, not added provenance, and `marking_tagging` reduces to marking.
 """
 
 from __future__ import annotations

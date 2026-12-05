@@ -1,22 +1,15 @@
 """Cross-cell analysis of MAS campaigns (CPU stage).
 
 Reads every MAS episode cell of one or more run-sets through its
-manifest (sha256-checked): episode metrics, episode rows and, for arms
-that run a detector, the event logs. Writes per scenario
-variant x arm aggregates (Wilson / episode-bootstrap CIs), paired
-contrasts vs the reference arms on matched pair keys, the H1-H7 tests
-with Holm per metric, the provenance x content grid, the kill-test
-table, per-envelope detector quality and checks,
-trivial / oracle scripted-agent rows, `results/report.md`, the campaign
-viewer and (with `params.wandb`) a W&B headline run. Manifest last.
+manifest (sha256-checked) and writes per scenario variant x arm
+aggregates with CIs, paired contrasts on matched pair keys, the
+hypothesis tests with Holm per metric, detector quality,
+`results/report.md` and the campaign viewer. Manifest last.
 
-Params: `run_sets` (ids, resolved next to this run-set as
-`<labdata>/{runs,smoke}/<id>`), `analysis_file`, optional
-`metrics_file` (default `configs/mas/metrics.yaml`: bootstrap size, CI
-level, seed, detectors), `trivial` (default false), `skip_incomplete`
+Params: `run_sets` (ids in the same `runs/` or `smoke/` tree),
+`analysis_file`; optional `metrics_file`, `trivial`, `skip_incomplete`
 (default false: an episode cell without a manifest raises),
-`paired_run_sets` (default false: contrasts within each run-set; true:
-the run-sets form one comparison, `pair_run_sets`), `wandb`.
+`paired_run_sets` (true: the run-sets form one comparison), `wandb`.
 """
 
 from __future__ import annotations

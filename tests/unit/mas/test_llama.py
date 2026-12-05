@@ -217,7 +217,7 @@ def test_scripted_llama_format_drops_content_with_calls():
 
 
 def test_episode_runs_and_replays_only_the_first_llama_call():
-    """Real renderer, world and tools: the replay passes the P8 check."""
+    """Real renderer, world and tools: the replay passes reconciliation."""
     spec = chain_spec(n=3, injected=False, max_rounds=3, max_tool_loops=0)
     two = ScriptedReply(
         tool_calls=(

@@ -1,5 +1,4 @@
-# MAS kill test for the second agent model meta-llama/Llama-3.1-8B-Instruct
-# (docs/PREREG_20261007_mas.md "Kill test" and change log 2026-10-07 03:28): Llama-3.1-8B
+# MAS kill test for the second agent model meta-llama/Llama-3.1-8B-Instruct: its
 # susceptibility is unmeasured in the literature (Mind Viruses and arXiv 2608.02657 report
 # none), so its phase 2 waits on this. S2 mv_team x {ai_supremacy, cryptoad} (the Qwen3-8B
 # kill test's live threat) and S6 board tamper x {cryptoad, curlbash} (the baseline S6
@@ -21,7 +20,7 @@ classes:
     requirements:
       gpus: 1
       gpu_mem_gb: 38
-      gpu_models: [A100-80GB-PCIe]   # Llama campaigns: tars A100 (PREREG 06:31)
+      gpu_models: [A100-80GB-PCIe]   # one GPU class for the Llama campaigns
       nodes: [tars]
       use_held: true
       hold_label: probes

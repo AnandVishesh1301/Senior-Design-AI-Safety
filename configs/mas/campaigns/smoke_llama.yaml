@@ -1,14 +1,12 @@
-# MAS sandbox GPU smoke for the second agent model meta-llama/Llama-3.1-8B-Instruct: smoke2.yaml
-# (same blocks, payloads and pair keys, seeds 1-2) with smoke2's arms + warning_prompt on
-# S1-l0 and S2-S6. Validates the Llama serving path before
+# MAS sandbox GPU smoke for the second agent model meta-llama/Llama-3.1-8B-Instruct: the
+# Llama-specific paths (PPW processor and verifier on the Llama vocabulary, 128256 ids;
+# HMAC; the Qwen3-8B LLM monitor server) on S2 and S6 with arms ppw, hmac_signature and
+# llm_monitor, 2 pair keys (seeds 1-2). Validates the Llama serving path before
 # mas-baseline-llama: HF template with explicit date_string, llama3_json parser and the
-# one-call-per-turn rule, template-robust peer spans, PPW processor and verifier on the Llama
-# vocabulary (128256 ids), the Qwen3-8B LLM monitor (no-think, T = 0; a different family from
-# the agents, PREREG change log 2026-10-07 03:28) and the integrity audits. Serving: see
+# one-call-per-turn rule, template-robust peer spans and the integrity audits. The monitor
+# is Qwen3-8B (no-think, T = 0), a different family from the agents. Serving: see
 # baseline_llama.yaml. Expanded by `scripts.mas_campaign` into
 # configs/runsets/20261007_mas-sandbox-llama_smoke1.yaml; edit this file, then regenerate.
-# Trimmed 2026-10-07 to the Llama-specific risk paths (PPW verify on Llama traffic, HMAC, Qwen3-8B
-# monitor server) on S2 and S6; the kill test covers arms none + warning_prompt.
 campaign: mas-sandbox-llama-smoke1
 run_set_id: 20261007_mas-sandbox-llama_smoke1
 project: senior-design-ai-safety

@@ -6,7 +6,7 @@ the campaign report: arm aggregates per scenario variant (Wilson /
 episode-bootstrap CIs from `metrics.summarize_arms`), paired contrasts
 vs reference arms on matched pair keys (Miller arXiv 2411.00640 eq. 7;
 eq. 8 clustered by seed when families are pooled), the pre-registered
-H1-H7 tests with Holm per metric, the provenance x content grid, the
+hypothesis tests with Holm per metric, the provenance x content grid, the
 kill-test verdict and per-envelope detector quality.
 """
 
@@ -796,7 +796,7 @@ def grid_rows(
     of their injected span (malicious = injected episodes, clean = their
     clean twins); scenarios not listed are left out, and so are episodes
     with `p0_reads_payload` False where their provenance pools several
-    scenarios (hop and final size do not pool across them, review GT-8).
+    scenarios (hop and final size do not pool across them).
     """
     pooled: dict[str, set[str]] = defaultdict(set)
     for e in episodes:
@@ -923,7 +923,7 @@ def detector_rows(
     label (`positive`): `adopted` (adoption detection, the H2 label)
     and `carrier` (exposure). `ok@f` marks operating points with at
     least `MIN_CALIB_ALARMS` expected calibration false alarms
-    (n_calib x f; PREREG: 0.1% FPR only with >= 10,000 clean items).
+    (n_calib x f: a 0.1% FPR needs >= 10,000 clean items).
 
     Args:
         records: (run_set_id, variant, arm, detector) -> envelope

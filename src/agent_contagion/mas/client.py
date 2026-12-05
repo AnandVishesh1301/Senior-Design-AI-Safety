@@ -6,7 +6,7 @@ Request bodies follow the vLLM 0.30.0 OpenAI chat protocol
 `include_reasoning`, `chat_template_kwargs` and flat `vllm_xargs` go in
 the body; vLLM withholds token ids when a reasoning parser runs with
 `include_reasoning=false`. Every sampling field is always sent, so the
-server's generation-config defaults never apply (research critic #1).
+server's generation-config defaults never apply.
 """
 
 from __future__ import annotations
@@ -163,7 +163,7 @@ def profile_request(
     """The request of `profile` (every sampling field; tool_choice auto).
 
     `tool_choice` is `auto` whenever tools are offered: vLLM turns
-    `required`/named choices into structured outputs (research critic #3).
+    `required`/named choices into structured outputs.
     """
     return ChatRequest(
         key=key,

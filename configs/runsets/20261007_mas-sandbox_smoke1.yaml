@@ -1,10 +1,9 @@
-# MAS sandbox GPU smoke (mas plan gate 3): one twin pair per scenario arm on the real agent
-# model, Qwen3-8B@b968826 non-thinking, T=1, top_p=1, --generation-config vllm (plan C5/C6),
-# native hermes tool calls. Every episode must reconcile (P8: event log vs raw HTTP
-# witness vs token store); metrics.json reports the KV-derived concurrency cap, server
-# stats and whether output token ids end in EOS. Stages run on the held `probes` GPUs:
-# timon (RTX 6000 Ada, gpu_mem_gb 40) for S1-S6 and one tars A100 stage (gpu_mem_gb 60)
-# for S1. Qwen3-8B bf16 weights ~15.3 GiB; the rest of the budget is KV cache.
+# MAS sandbox GPU smoke: one twin pair per scenario arm on the real agent model,
+# Qwen3-8B@b968826 non-thinking, T=1, top_p=1, --generation-config vllm, native hermes
+# tool calls. Every episode must reconcile (event log vs raw HTTP witness vs token
+# store); metrics.json reports the KV-derived concurrency cap, server stats and whether
+# output token ids end in EOS. RTX 6000 Ada stages for S1-S6 and one A100 stage for S1.
+# Qwen3-8B bf16 weights ~15.3 GiB; the rest of the budget is KV cache.
 run_set_id: 20261007_mas-sandbox_smoke1
 project: senior-design-ai-safety
 smoke: true
@@ -39,7 +38,7 @@ stages:
       viewer_pairs: 2
     requirements: &ada
       gpus: 1
-      gpu_mem_gb: 36   # timon gpu7 co-tenant ~7 GiB; critic B7 budget
+      gpu_mem_gb: 36   # shared GPU: a co-tenant holds ~7 GiB
       gpu_models: [RTX6000-Ada-48GB]
       nodes: [timon]
       use_held: true

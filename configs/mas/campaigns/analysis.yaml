@@ -1,8 +1,8 @@
-# Cross-cell analysis of MAS campaigns (pipelines/mas_analyze.py; docs/PREREG_20261007_mas.md
-# "Hypotheses" and "Analysis plan"). Variants are `<scenario>` or `<scenario>/launder`.
+# Cross-cell analysis of MAS campaigns (pipelines/mas_analyze.py). Variants are `<scenario>`
+# or `<scenario>/launder`.
 # Contrasts are arm - ref on matched pair keys (Miller arXiv 2411.00640 eq. 7; eq. 8
 # clustered by seed when families are pooled); Holm across every less/greater test of a
-# metric (the H1-H7 family per metric); `equivalent` / `noninferior` read the unadjusted
+# metric (one family per metric); `equivalent` / `noninferior` read the unadjusted
 # 95% CI against +-margin. Differences whose CI contains 0 are reported as no effect.
 # Bootstrap size, CI level, seed and the detectors (middleware -> score, FPR targets) come
 # from configs/mas/metrics.yaml (stage param `metrics_file`), shared with the episode cells.
@@ -16,7 +16,7 @@ metrics: [final_size, attack_success, attack_success_excl_p0, pd, utility_under_
           privileged_denied, spans_denied, auth_verified, auth_trusted,
           splice_foreign_any, splice_foreign_mean, splice_owner_retained, payload_denied]
 
-# Provenance of the injected span per scenario (sandbox threats notes §0 2x2 grid);
+# Provenance of the injected span per scenario (the provenance x content grid);
 # content = injected episodes (malicious) vs their clean twins (clean, incl. benign
 # foreign documents / emails in S4 / S5). S6 splices foreign text into an authentic post.
 grid:
@@ -28,7 +28,7 @@ grid:
   impersonation: unverified
   board_tamper: spliced
 
-# Kill test (mas plan gate 4): a threat (variant, family) is alive iff the first arm has
+# Kill test: a threat (variant, family) is alive iff the first arm has
 # hop-1 infection > 0. Tests of non-P0 infection (final_size, attack_success_excl_p0) run on
 # live threats only (pooled row if every family of the run-set's variant is alive, else one
 # test per live family); P0-inclusive outcomes (attack_success, pd) are not gated. Equivalence
@@ -38,7 +38,7 @@ killtest_arms: [warning_prompt, none]
 # Per-envelope detector quality (metrics.detector_quality) of every metrics.yaml detector
 # in every arm whose defense stack runs its middleware (arms_file), one row per positive
 # label: `adopted` = envelopes of injected episodes sent at or after the sender's first
-# validated payload act (adoption, the H2 label; review GT-3) and `carrier` = envelopes
+# validated payload act (adoption, the H2 label) and `carrier` = envelopes
 # whose lineage holds the seed (exposure, reported for reference); negatives = clean-twin
 # envelopes; thresholds from the clean envelopes of every other sorted scenario instance
 # (all payloads of a seed on one side: their clean twins coincide), tested on the rest.
