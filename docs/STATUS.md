@@ -272,6 +272,22 @@ H1-H7" in `pipelines/mas_analyze.py`.
   "(plan C5)" in `pipelines/mas_episodes.py`, which waits for the user's decision.
   `eac172d` (E16 notes) came after the gate; the 123 tests that load the experiment
   files pass on it.
+- **User decisions (2026-12-04, about 21:45), all as recommended; `7e1c7cb`.** Each
+  changes an existing test outside the section 6 ledger, approved by the user:
+  (1) `probe_monitor` and `z_probe` removed from `integrity.HARNESS_IDENTIFIERS` and the
+  `probes` W&B track from `wandb_io.TRACKS`; `test_integrity.py` and `test_wandb_io.py`
+  use `z_judge` / `mas-sandbox` as sample values instead, assertions unchanged.
+  (2) "(plan C5)" dropped from the `generation_config` error (`test_mas_episodes.py`
+  now matches "generation_config must be 'vllm'"); report heading "Hypotheses H1-H7"
+  renamed "Hypotheses (Holm per metric)" because the public config has no H4
+  (`test_mas_analyze.py` checks the new heading). (3) `load_unigram` takes the results
+  root, derived as `cell_nfs.parents[3]` like `ppw_nullverify`, instead of
+  `~/labdata/<project>`; same path for real runs, so run identity is unchanged.
+  `test_ppw_score.py` moves its fake prep run under the test's root and passes that
+  root (two lines). (4) `prose_long.jsonl` is not distributed;
+  `test_load_classes_real_prompt_files_match_pins` checks the six shipped files and
+  asserts that exactly one class is left out; it passes in a `git archive` export
+  without the file (42 passed).
 
 **Phase 5 (in progress).** Branch `feat/s7-cache-channel` (pushed): the S7 code, configs
 and tests, merged with `release/public` at `d33978b`. `test_cache_channel.py` had never
