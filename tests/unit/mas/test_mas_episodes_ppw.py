@@ -11,6 +11,7 @@ import pytest
 
 import pipelines.mas_episodes as mas_episodes
 from agent_contagion.config import ConfigError
+from agent_contagion.mas.cell import PPW_PROCESSOR, ppw_config, server_args
 from agent_contagion.mas.eventlog_io import episode_paths, read_events
 from agent_contagion.mas.events import EventKind
 from agent_contagion.mas.ppw_identity import XARG_KEYS
@@ -36,19 +37,17 @@ SERVE = {
 
 
 def test_server_args_always_load_the_ppw_processor() -> None:
-    args = mas_episodes.server_args(SERVE, "native_tools")
+    args = server_args(SERVE, "native_tools")
     i = args.index("--logits-processors")
-    assert args[i + 1] == mas_episodes.PPW_PROCESSOR
+    assert args[i + 1] == PPW_PROCESSOR
     assert args[args.index("--max-logprobs") + 1] == "64"
     assert args[args.index("--generation-config") + 1] == "vllm"
-    again = mas_episodes.server_args(
-        {**SERVE, "logits_processors": [mas_episodes.PPW_PROCESSOR]}, "x"
-    )
-    assert again.count(mas_episodes.PPW_PROCESSOR) == 1
+    again = server_args({**SERVE, "logits_processors": [PPW_PROCESSOR]}, "x")
+    assert again.count(PPW_PROCESSOR) == 1
     with pytest.raises(ConfigError, match="max_logprobs"):
-        mas_episodes.server_args({**SERVE, "max_logprobs": 20}, "native_tools")
+        server_args({**SERVE, "max_logprobs": 20}, "native_tools")
     with pytest.raises(ConfigError, match="extra_args"):
-        mas_episodes.server_args(
+        server_args(
             {**SERVE, "extra_args": ["--logits-processors", "a:B"]}, "x"
         )
 
@@ -86,7 +85,7 @@ def test_server_env_sets_keyring_and_code_root_without_os_environ(
 )
 def test_ppw_config_rejects_bad_blocks(ppw: dict, match: str) -> None:
     with pytest.raises(ConfigError, match=match):
-        mas_episodes.ppw_config({"ppw": ppw})
+        ppw_config({"ppw": ppw})
 
 
 def test_ppw_entry_must_be_the_cell_model() -> None:
@@ -191,7 +190,7 @@ def test_run_cell_wires_ppw_server_requests_and_verifier(
     (served,) = ppw_fakes["served"]
     argv, env = served["argv"], served["env"]
     i = argv.index("--logits-processors")
-    assert argv[i + 1] == mas_episodes.PPW_PROCESSOR
+    assert argv[i + 1] == PPW_PROCESSOR
     assert argv[argv.index("--max-logprobs") + 1] == "64"
     keyring = heavy / mas_episodes.KEYRING_RELPATH
     assert env[KEYRING_ENV] == str(keyring)
@@ -264,7 +263,7 @@ def test_run_cell_without_ppw_arm_sends_plain_xargs_only(
     mas_episodes.run(cell(tmp_path, p))
     assert ppw_fakes["codecs"] == [] and FakeScorer.instances == []
     (served,) = ppw_fakes["served"]
-    assert mas_episodes.PPW_PROCESSOR in served["argv"]
+    assert PPW_PROCESSOR in served["argv"]
     assert KEYRING_ENV in served["env"]
     modes = {r.vllm_xargs["ppw_mode"] for r in RecordingClient.requests}
     assert modes == {"plain"}

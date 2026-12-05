@@ -20,6 +20,7 @@ import pytest
 import yaml
 
 import pipelines.mas_episodes as mas_episodes
+from agent_contagion.mas.cell import make_codec
 from agent_contagion.mas.defenses.compiler import (
     AUTHENTICATED,
     Relationship,
@@ -125,9 +126,7 @@ class Runner:
                 "arms_file": "configs/mas/defenses/arms.yaml",
             }
         )
-        self.codec = mas_episodes.make_codec(
-            self.inputs.plans, self.inputs.runtime_texts
-        )
+        self.codec = make_codec(self.inputs.plans, self.inputs.runtime_texts)
         self.plans = {p.arm: p for p in self.inputs.plans if not p.laundering}
 
     def check(

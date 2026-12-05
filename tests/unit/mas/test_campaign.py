@@ -27,6 +27,7 @@ from agent_contagion.mas.campaign_io import (
     read_payload_info,
     run_set_dir,
 )
+from agent_contagion.mas.cell import check_monitor, check_params, select_grid
 
 REPO = Path(__file__).resolve().parents[3]
 CAMPAIGNS = REPO / "configs" / "mas" / "campaigns"
@@ -307,8 +308,8 @@ def test_real_selects_within_scenario_grids(real: tuple) -> None:
         sels = stage["grid"]["select"]
         assert len({repr(s) for s in sels}) == len(sels)
         for sel in sels:
-            mas_episodes.select_grid(scenario, sel)
-            mas_episodes.check_params({**stage["params"], "select": sel})
+            select_grid(scenario, sel)
+            check_params({**stage["params"], "select": sel})
 
 
 def test_real_stage_configs_load(real: tuple) -> None:
@@ -324,7 +325,7 @@ def test_real_stage_configs_load(real: tuple) -> None:
         params = {**p, "select": sel}
         inputs = mas_episodes.load_inputs(params)
         assert len(inputs.plans) == len(sel["seeds"])
-        needed = mas_episodes.check_monitor(params, inputs.arms)
+        needed = check_monitor(params, inputs.arms)
         assert needed == ("monitor" in p)
         one = {**sel, "seeds": sel["seeds"][:1]}
         mas_episodes.prevention_audit(

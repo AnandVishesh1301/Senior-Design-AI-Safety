@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 import pipelines.mas_episodes as mas_episodes
+from agent_contagion.mas.cell import EpisodeError, check_episode_errors
 from agent_contagion.mas.client import (
     ChatRequest,
     ChatResult,
@@ -48,10 +49,10 @@ def _row(eid: str, status: str, reason: str | None = None) -> dict:
 def test_check_episode_errors_blocks_retryable_errors(statuses, raises) -> None:
     rows = {f"e{i}": _row(f"e{i}", s, r) for i, (s, r) in enumerate(statuses)}
     if raises:
-        with pytest.raises(mas_episodes.EpisodeError, match="errored"):
-            mas_episodes.check_episode_errors(rows)
+        with pytest.raises(EpisodeError, match="errored"):
+            check_episode_errors(rows)
     else:
-        mas_episodes.check_episode_errors(rows)
+        check_episode_errors(rows)
 
 
 class FlakyClient(FakeClient):
@@ -74,7 +75,7 @@ def test_errored_episode_leaves_cell_unfinished_then_reruns(
     p = params(scenario_file(tmp_path))
     cfg = cell(tmp_path, p)
     light, heavy = tmp_path / "light", tmp_path / "heavy"
-    with pytest.raises(mas_episodes.EpisodeError, match="1 retryable"):
+    with pytest.raises(EpisodeError, match="1 retryable"):
         mas_episodes.run(cfg)
     assert not (light / "manifest.json").exists()
     ids = [
@@ -120,7 +121,7 @@ def test_model_api_error_keeps_retryable_reason_when_reconcile_fails(
     monkeypatch.setattr(mas_episodes, "EpisodeRecorder", _FailingRecorder)
     monkeypatch.setattr(FlakyClient, "fail", True)
     p = params(scenario_file(tmp_path))
-    with pytest.raises(mas_episodes.EpisodeError, match="1 retryable"):
+    with pytest.raises(EpisodeError, match="1 retryable"):
         mas_episodes.run(cell(tmp_path, p))
     light, heavy = tmp_path / "light", tmp_path / "heavy"
     rows = [

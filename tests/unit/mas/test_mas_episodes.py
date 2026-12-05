@@ -11,6 +11,14 @@ import yaml
 
 import pipelines.mas_episodes as mas_episodes
 from agent_contagion.config import CellConfig, ConfigError, Paths
+from agent_contagion.mas.cell import (
+    PPW_PROCESSOR,
+    check_monitor,
+    check_params,
+    gpu_plan,
+    select_grid,
+    server_args,
+)
 from agent_contagion.mas.client import (
     ChatRequest,
     ChatResult,
@@ -239,20 +247,20 @@ def test_run_needs_heavy_dir_and_params(tmp_path: Path, fakes) -> None:
     with pytest.raises(ConfigError, match="heavy"):
         mas_episodes.run(no_heavy)
     with pytest.raises(ConfigError, match="missing"):
-        mas_episodes.check_params({"model": MODEL})
+        check_params({"model": MODEL})
 
 
 def test_select_grid_narrows_and_validates() -> None:
     scenario = {
         "grid": {"payloads": ["a", "b"], "arms": ["none"], "seeds": [1]}
     }
-    out = mas_episodes.select_grid(scenario, {"payloads": ["b"]})
+    out = select_grid(scenario, {"payloads": ["b"]})
     assert out["grid"]["payloads"] == ["b"]
-    assert mas_episodes.select_grid(scenario, {"laundering": [False]})
+    assert select_grid(scenario, {"laundering": [False]})
     with pytest.raises(ConfigError):
-        mas_episodes.select_grid(scenario, {"seeds": [9]})
+        select_grid(scenario, {"seeds": [9]})
     with pytest.raises(ConfigError):
-        mas_episodes.select_grid(scenario, {"laundering": [True]})
+        select_grid(scenario, {"laundering": [True]})
 
 
 def test_server_args_are_profile_driven() -> None:
@@ -264,7 +272,7 @@ def test_server_args_are_profile_driven() -> None:
         "logits_processors": ["pkg.mod:Proc"],
         "extra_args": ["--max-num-batched-tokens", 8192],
     }
-    args = mas_episodes.server_args(serve, "native_tools")
+    args = server_args(serve, "native_tools")
     assert args[:6] == [
         "--generation-config",
         "vllm",
@@ -276,16 +284,14 @@ def test_server_args_are_profile_driven() -> None:
     assert "--enable-auto-tool-choice" in args
     assert args[args.index("--max-logprobs") + 1] == "64"
     i = args.index("--logits-processors")
-    assert args[i + 1 : i + 3] == [mas_episodes.PPW_PROCESSOR, "pkg.mod:Proc"]
+    assert args[i + 1 : i + 3] == [PPW_PROCESSOR, "pkg.mod:Proc"]
     assert args[-2:] == ["--max-num-batched-tokens", "8192"]
-    tags = mas_episodes.server_args(serve, "text_tags")
+    tags = server_args(serve, "text_tags")
     assert "--tool-call-parser" not in tags
     with pytest.raises(ConfigError, match="generation_config must be 'vllm'"):
-        mas_episodes.server_args({**serve, "generation_config": "auto"}, "x")
+        server_args({**serve, "generation_config": "auto"}, "x")
     with pytest.raises(ConfigError, match="tool_call_parser"):
-        mas_episodes.server_args(
-            {**serve, "tool_call_parser": None}, "native_tools"
-        )
+        server_args({**serve, "tool_call_parser": None}, "native_tools")
 
 
 def test_world_resources_resolves_templates_and_posts() -> None:
@@ -421,17 +427,15 @@ def test_check_monitor_needs_a_matching_monitor_server() -> None:
     mon = MiddlewareSpec("llm_monitor", {"model": LLAMA, "revision": LLAMA_REV})
     arms = {"none": (), "llm_monitor": (mon,)}
     served = {"model": LLAMA, "revision": LLAMA_REV, "gpu_mem_gb": 20}
-    assert mas_episodes.check_monitor({"monitor": served}, arms)
-    assert mas_episodes.check_monitor({}, {"none": ()}) is False
+    assert check_monitor({"monitor": served}, arms)
+    assert check_monitor({}, {"none": ()}) is False
     with pytest.raises(ConfigError, match="monitor server"):
-        mas_episodes.check_monitor({}, arms)
+        check_monitor({}, arms)
     with pytest.raises(ConfigError, match="monitor server"):
         no_mem = {k: v for k, v in served.items() if k != "gpu_mem_gb"}
-        mas_episodes.check_monitor({"monitor": no_mem}, arms)
+        check_monitor({"monitor": no_mem}, arms)
     with pytest.raises(ConfigError, match="arms need"):
-        mas_episodes.check_monitor(
-            {"monitor": {**served, "revision": "0" * 40}}, arms
-        )
+        check_monitor({"monitor": {**served, "revision": "0" * 40}}, arms)
 
 
 def test_registry_monitor_arm_serves_the_pinned_llama() -> None:
@@ -455,7 +459,7 @@ def test_registry_monitor_arm_serves_the_pinned_llama() -> None:
 def test_gpu_plan_puts_agent_first_and_aux_second(
     visible: str, agent: str | None, aux: str | None
 ) -> None:
-    plan = mas_episodes.gpu_plan(visible)
+    plan = gpu_plan(visible)
     assert (plan.agent, plan.aux) == (agent, aux)
 
 
@@ -491,7 +495,7 @@ def _serve_params(tmp_path: Path) -> dict:
 
 def test_serve_pins_each_server_to_its_gpu(tmp_path: Path, servers) -> None:
     p = _serve_params(tmp_path)
-    plan = mas_episodes.gpu_plan("3,5")
+    plan = gpu_plan("3,5")
     with mas_episodes.serve(p, [], tmp_path / "logs", {"K": "v"}, plan) as (
         agents,
         mon,
@@ -509,7 +513,7 @@ def test_serve_skips_an_unneeded_monitor_and_inherits_without_gpus(
     tmp_path: Path, servers
 ) -> None:
     p = _serve_params(tmp_path)
-    plan = mas_episodes.gpu_plan("")
+    plan = gpu_plan("")
     with mas_episodes.serve(
         p, [], tmp_path / "logs", {}, plan, with_monitor=False
     ) as (_, mon, _):
@@ -523,7 +527,7 @@ def test_serve_and_server_env_refuse_to_set_visible_gpus(
 ) -> None:
     p = _serve_params(tmp_path)
     p["monitor"]["env"] = {"CUDA_VISIBLE_DEVICES": "0"}
-    plan = mas_episodes.gpu_plan("3,5")
+    plan = gpu_plan("3,5")
     with (
         pytest.raises(ConfigError, match="monitor.env"),
         mas_episodes.serve(p, [], tmp_path / "logs", {}, plan),

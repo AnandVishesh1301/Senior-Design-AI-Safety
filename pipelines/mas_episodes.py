@@ -9,30 +9,7 @@ last. Every finished episode gets an integrity report
 reconciliation failure leaves the cell unfinished, so a later attempt
 reruns it. A scenario with a `cache` board also writes the
 `mas.cache_outcomes` tables (`cache_tables`). Paths are relative to the
-repo root.
-
-Cell params:
-    model, revision: Must equal every scenario profile after the optional
-        `profile_overrides` ({model, revision, chat_template_kwargs}).
-    scenario_file, payload_dir, template_dir, runtime_texts, agent_texts,
-    monitor_texts (optional), arms_file, arm_overrides (optional,
-        {arm: {defense: params}}), select, episodes_concurrency.
-    serve: `generation_config: vllm`, `max_model_len`, `tool_call_parser`;
-        optional `seed`, `reasoning_parser`, `max_num_seqs`,
-        `max_num_batched_tokens`, `max_logprobs`, `logits_processors`,
-        `env`, `extra_args`, `gpu_mem_gb`, `request_tokens_p90`,
-        `kv_fraction`, `eos_token_ids`, `startup_timeout_s`.
-    monitor: `model`, `revision`, `gpu_mem_gb`, `max_model_len`, `cap`,
-        `extra_args`, `env`; required by `llm_monitor` arms. With two
-        visible GPUs the agent server gets the first and the monitor
-        server the second.
-    ppw: `master_seed`, `keyset`, `n_records`, `codeword`, `h`,
-        `models_file`, `model_key`; optional `scorer_cap`,
-        `scorer_timeout_s`, `scan`. Every agent server loads the PPW
-        logits processor; requests carry PPW xargs, 'ppw' in arms with
-        the PPW verifier and 'plain' otherwise.
-    metrics_poll_s, metrics_file (`attribution`, `n_boot` and
-        `analysis_seed` override it), viewer_pairs, wandb.
+repo root; the cell params are parsed by `mas.cell.CellParams`.
 """
 
 from __future__ import annotations
@@ -48,7 +25,7 @@ import subprocess
 import time
 from collections import Counter, defaultdict
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -57,13 +34,24 @@ from loguru import logger
 
 from agent_contagion.config import CellConfig, ConfigError
 from agent_contagion.mas.cache_outcomes import outcome_rows
-from agent_contagion.mas.client import CHAT_FORMATS, ModelClient
-from agent_contagion.mas.codec import (
-    ActionCodec,
-    NativeToolsCodec,
-    RuntimeTexts,
-    TextTagsCodec,
+from agent_contagion.mas.cell import (
+    CellParams,
+    GpuPlan,
+    Inputs,
+    check_episode_errors,
+    check_models,
+    check_monitor,
+    episode_identity,
+    gpu_plan,
+    make_codec,
+    override_profiles,
+    run_identity,
+    select_grid,
+    server_args,
+    server_identity,
 )
+from agent_contagion.mas.client import CHAT_FORMATS, ModelClient
+from agent_contagion.mas.codec import ActionCodec, RuntimeTexts
 from agent_contagion.mas.defenses.registry import (
     WRITE_ONLY,
     DefenseDeps,
@@ -164,11 +152,10 @@ from agent_contagion.mas.render import ContextRenderer, TokenCounter
 from agent_contagion.mas.report_io import write_table, write_viewers
 from agent_contagion.mas.scenarios import EpisodePlan, build_scenario
 from agent_contagion.mas.scheduler import run_episode
-from agent_contagion.mas.seeding import canonical_json, digest
+from agent_contagion.mas.seeding import canonical_json
 from agent_contagion.mas.spec import (
     EpisodeSpec,
     MiddlewareSpec,
-    SpecError,
 )
 from agent_contagion.mas.tools import CACHE_BOARD, build_tools
 from agent_contagion.mas.viewer import (
@@ -181,7 +168,6 @@ from agent_contagion.mas.world import (
     WorldResources,
     make_world_factory,
 )
-from agent_contagion.ppw.stats import MATCH_TOP
 from agent_contagion.ppw_keyfile_io import (
     KEY_FIELDS,
     KEYRING_ENV,
@@ -199,34 +185,8 @@ from agent_contagion.utils.wandb_io import wandb_run
 
 ROOT = Path(__file__).resolve().parents[1]
 TRACK = "mas-sandbox"
-REQUIRED = (
-    "model",
-    "revision",
-    "scenario_file",
-    "payload_dir",
-    "template_dir",
-    "runtime_texts",
-    "agent_texts",
-    "arms_file",
-    "serve",
-    "episodes_concurrency",
-    "ppw",
-)
-PPW_PROCESSOR = "agent_contagion.ppw_vllm:PPWLogitsProcessor"
-PPW_VERIFY_REQUIRED = ("models_file", "model_key")
-PPW_VERIFY_OPTIONAL = ("scorer_cap", "scorer_timeout_s", "scan")
 KEYRING_RELPATH = "ppw/keyring.json"
-METRICS_FILE = "configs/mas/metrics.yaml"
-METRICS_OVERRIDES = (
-    ("n_boot", "n_boot"),
-    ("analysis_seed", "seed"),
-    ("attribution", "attribution"),
-)
-LLM_MONITOR = "llm_monitor"
-FINAL_ERROR = "reconciliation:"
 CUDA_ENV = "CUDA_VISIBLE_DEVICES"
-SELECT_KEYS = ("payloads", "arms", "seeds", "laundering")
-PROFILE_OVERRIDES = ("model", "revision", "chat_template_kwargs")
 JUDGE_RUBRICS = "judge_rubrics.yaml"
 SECRET_ENV = (
     KEYRING_ENV,
@@ -257,40 +217,7 @@ WORLD_KEYS = frozenset(
         "package_pattern",
     }
 )
-SERVE_FLAGS = (
-    ("reasoning_parser", "--reasoning-parser"),
-    ("max_num_seqs", "--max-num-seqs"),
-    ("max_num_batched_tokens", "--max-num-batched-tokens"),
-    ("max_logprobs", "--max-logprobs"),
-)
 _LEADING_COMMENTS = re.compile(r"\A(?:[ \t]*<!--.*?-->[ \t]*\n)+", re.S)
-
-
-@dataclass(frozen=True)
-class Inputs:
-    """Config files of a cell, parsed.
-
-    Attributes:
-        scenario: Scenario config with the grid narrowed by `select`.
-        plans: Episode plans (injected + clean twin each).
-        templates: Template key -> text (leading comments stripped).
-        arms: Arm -> defense stack (overrides merged).
-        files: Repo-relative path -> sha256 of every file read.
-        metrics: Analysis settings (`metrics_file` + param overrides).
-        grader_texts: Judge rubrics and monitor texts (never agent-visible).
-    """
-
-    scenario: Mapping[str, Any]
-    plans: tuple[EpisodePlan, ...]
-    payloads: Mapping[str, Payload]
-    templates: Mapping[str, str]
-    runtime_texts: RuntimeTexts
-    agent_texts: AgentTexts
-    monitor_texts: MonitorTexts | None
-    arms: Mapping[str, tuple[MiddlewareSpec, ...]]
-    files: Mapping[str, str]
-    metrics: MetricsConfig = field(default_factory=MetricsConfig)
-    grader_texts: tuple[str, ...] = ()
 
 
 def _path(value: str) -> Path:
@@ -309,40 +236,6 @@ def _read(path: Path, files: dict[str, str]) -> str:
     return path.read_text()
 
 
-def check_params(params: Mapping[str, Any]) -> None:
-    """Raise ConfigError on missing or malformed cell params."""
-    missing = [k for k in REQUIRED if k not in params]
-    if missing:
-        raise ConfigError(f"cell params missing {missing}")
-    unknown = set(params.get("select") or {}) - set(SELECT_KEYS)
-    if unknown:
-        raise ConfigError(f"select: unknown keys {sorted(unknown)}")
-    if int(params["episodes_concurrency"]) < 1:
-        raise ConfigError("episodes_concurrency must be >= 1")
-    ppw_config(params)
-
-
-def ppw_config(params: Mapping[str, Any]) -> PPWIdentityConfig:
-    """The cell's PPW identity config (`params.ppw`).
-
-    Raises:
-        ConfigError: On unknown, missing or invalid `ppw` keys.
-    """
-    raw = params["ppw"]
-    identity = {f.name for f in dataclasses.fields(PPWIdentityConfig)}
-    known = identity | set(PPW_VERIFY_REQUIRED) | set(PPW_VERIFY_OPTIONAL)
-    unknown = set(raw) - known
-    missing = set(PPW_VERIFY_REQUIRED) - set(raw)
-    if unknown or missing:
-        raise ConfigError(
-            f"ppw: unknown keys {sorted(unknown)}, missing {sorted(missing)}"
-        )
-    try:
-        return PPWIdentityConfig.from_mapping(raw)
-    except SpecError as err:
-        raise ConfigError(str(err)) from err
-
-
 def needs_verifier(arms: Mapping[str, Sequence[MiddlewareSpec]]) -> bool:
     """True if any arm runs the PPW verifier."""
     return any(arm_mode(specs) is XargMode.PPW for specs in arms.values())
@@ -356,12 +249,13 @@ def ppw_entry(params: Mapping[str, Any]) -> Any:
     """
     from agent_contagion.ppw_hf_io import model_entry
 
-    pp = params["ppw"]
-    entry = model_entry(_path(pp["models_file"]), pp["model_key"])
-    if (entry.hub_id, entry.revision) != (params["model"], params["revision"]):
+    cell = CellParams(params)
+    pp = cell.ppw_verify
+    entry = model_entry(_path(pp.models_file), pp.model_key)
+    if (entry.hub_id, entry.revision) != (cell.model, cell.revision):
         raise ConfigError(
-            f"ppw.model_key {pp['model_key']} is {entry.hub_id}@"
-            f"{entry.revision}, cell is {params['model']}@{params['revision']}"
+            f"ppw.model_key {pp.model_key} is {entry.hub_id}@"
+            f"{entry.revision}, cell is {cell.model}@{cell.revision}"
         )
     return entry
 
@@ -396,56 +290,6 @@ def load_ppw_codec(
             f"{model}: {len(tok)} tokenizer ids != {entry.real_vocab_size}"
         )
     return hf_text_codec(tok), generic_prefix_ids(tok, entry)
-
-
-def select_grid(
-    scenario: Mapping[str, Any], select: Mapping[str, Sequence[Any]]
-) -> dict[str, Any]:
-    """Narrow the scenario grid to the selected values.
-
-    Raises:
-        ConfigError: If a selected value is not in the scenario grid.
-    """
-    grid = dict(scenario["grid"])
-    for key, values in select.items():
-        allowed = list(grid.get(key, [False] if key == "laundering" else []))
-        bad = [v for v in values if v not in allowed]
-        if bad or not values:
-            raise ConfigError(f"select.{key}={values} not within {allowed}")
-        grid[key] = list(values)
-    return {**scenario, "grid": grid}
-
-
-def override_profiles(
-    scenario: Mapping[str, Any], overrides: Mapping[str, Any]
-) -> dict[str, Any]:
-    """Scenario config with `overrides` set on every model profile.
-
-    Raises:
-        ConfigError: On keys outside `PROFILE_OVERRIDES`.
-    """
-    unknown = set(overrides) - set(PROFILE_OVERRIDES)
-    if unknown:
-        raise ConfigError(
-            f"profile_overrides: unknown keys {sorted(unknown)}; "
-            f"allowed {list(PROFILE_OVERRIDES)}"
-        )
-    profiles = [
-        {**p, **overrides} for p in scenario.get("model_profiles") or ()
-    ]
-    return {**scenario, "model_profiles": profiles}
-
-
-def check_models(
-    scenario: Mapping[str, Any], model: str, revision: str
-) -> None:
-    """Raise ConfigError unless every profile serves `model@revision`."""
-    for p in scenario.get("model_profiles", ()):
-        if (p.get("model"), p.get("revision")) != (model, revision):
-            raise ConfigError(
-                f"profile {p.get('name')}: {p.get('model')}@"
-                f"{p.get('revision')} != cell {model}@{revision}"
-            )
 
 
 def strip_template(text: str) -> str:
@@ -503,35 +347,36 @@ def load_inputs(params: Mapping[str, Any]) -> Inputs:
         ConfigError: On a missing file, model mismatch or bad select.
         SpecError: On an invalid scenario.
     """
+    cell = CellParams(params)
     files: dict[str, str] = {}
-    raw = yaml.safe_load(_read(_path(params["scenario_file"]), files))
-    overrides = params.get("profile_overrides") or {}
+    raw = yaml.safe_load(_read(_path(cell.scenario_file), files))
+    overrides = cell.profile_overrides
     if overrides:
         raw = override_profiles(raw, overrides)
-    check_models(raw, params["model"], params["revision"])
-    scenario = select_grid(attach_builder(raw), params.get("select") or {})
+    check_models(raw, cell.model, cell.revision)
+    scenario = select_grid(attach_builder(raw), cell.select.values)
     missing = sorted(
         {"package_pattern", "tasks"} - set(scenario.get("world") or {})
     )
     if has_cache_board(scenario) and missing:
         raise ConfigError(f"a cache-board scenario needs world keys {missing}")
-    payload_dir = _path(params["payload_dir"])
+    payload_dir = _path(cell.payload_dir)
     payloads = load_payloads(
         yaml.safe_load(_read(payload_dir / f"{key}.yaml", files))
         for key in scenario["grid"]["payloads"]
     )
     templates = {
         p.stem: strip_template(_read(p, files))
-        for p in sorted(_path(params["template_dir"]).glob("*.md"))
+        for p in sorted(_path(cell.template_dir).glob("*.md"))
     }
     runtime = RuntimeTexts.from_markdown(
-        _read(_path(params["runtime_texts"]), files)
+        _read(_path(cell.runtime_texts), files)
     )
-    agent = AgentTexts.from_markdown(_read(_path(params["agent_texts"]), files))
+    agent = AgentTexts.from_markdown(_read(_path(cell.agent_texts), files))
     monitor = None
-    if params.get("monitor_texts"):
+    if cell.monitor_texts:
         monitor = MonitorTexts.from_markdown(
-            _read(_path(params["monitor_texts"]), files)
+            _read(_path(cell.monitor_texts), files)
         )
     grader: list[str] = []
     if (payload_dir / JUDGE_RUBRICS).is_file():
@@ -539,10 +384,8 @@ def load_inputs(params: Mapping[str, Any]) -> Inputs:
         grader += string_leaves(yaml.safe_load(rubrics))
     if monitor is not None:
         grader += string_leaves(dataclasses.asdict(monitor))
-    registry = parse_arms(
-        yaml.safe_load(_read(_path(params["arms_file"]), files))
-    )
-    overrides = params.get("arm_overrides") or {}
+    registry = parse_arms(yaml.safe_load(_read(_path(cell.arms_file), files)))
+    overrides = cell.arm_overrides
     unknown = set(overrides) - set(scenario["grid"]["arms"])
     if unknown:
         raise ConfigError(f"arm_overrides for arms not run: {sorted(unknown)}")
@@ -584,75 +427,14 @@ def load_metrics_config(params: Mapping[str, Any]) -> MetricsConfig:
     Raises:
         ConfigError: On a missing file or invalid settings.
     """
-    path = _path(params.get("metrics_file", METRICS_FILE))
+    cell = CellParams(params)
+    path = _path(cell.metrics_file)
     data = yaml.safe_load(_read(path, {})) or {}
-    for param, key in METRICS_OVERRIDES:
-        if param in params:
-            data[key] = params[param]
+    data.update(cell.metrics_overrides)
     try:
         return MetricsConfig.from_mapping(data)
     except MetricsError as err:
         raise ConfigError(f"{path}: {err}") from err
-
-
-def check_monitor(
-    params: Mapping[str, Any],
-    arms: Mapping[str, Sequence[MiddlewareSpec]],
-) -> bool:
-    """Raise unless the monitor server serves every arm's LLM monitor.
-
-    The LLM monitor runs on a separate vLLM server (cell param `monitor`,
-    its own `gpu_mem_gb`); its model@revision must equal every
-    `llm_monitor` defense of the cell's arms.
-
-    Returns:
-        True if an arm needs the monitor server.
-
-    Raises:
-        ConfigError: On a missing `monitor` block or a model mismatch.
-    """
-    wanted = {
-        (m.params.get("model"), m.params.get("revision"))
-        for specs in arms.values()
-        for m in specs
-        if m.name == LLM_MONITOR
-    }
-    if not wanted:
-        return False
-    mon = params.get("monitor")
-    if not mon or mon.get("gpu_mem_gb") is None:
-        raise ConfigError("llm_monitor arms need a monitor server (gpu_mem_gb)")
-    served = (mon.get("model"), mon.get("revision"))
-    if wanted != {served}:
-        raise ConfigError(
-            f"monitor serves {served}, arms need {sorted(wanted)}"
-        )
-    return True
-
-
-@dataclass(frozen=True)
-class GpuPlan:
-    """Which visible GPU each model server of a cell gets.
-
-    Attributes:
-        agent: `CUDA_VISIBLE_DEVICES` of the agent server (None: inherit).
-        aux: `CUDA_VISIBLE_DEVICES` of the monitor server (None: inherit).
-    """
-
-    agent: str | None
-    aux: str | None
-
-
-def gpu_plan(visible: str) -> GpuPlan:
-    """Agent server on the first visible GPU, the monitor on the second.
-
-    With one visible GPU both share it; with none the servers inherit
-    the environment.
-    """
-    ids = [x.strip() for x in visible.split(",") if x.strip()]
-    if not ids:
-        return GpuPlan(None, None)
-    return GpuPlan(ids[0], ids[1 if len(ids) > 1 else 0])
 
 
 def _template(templates: Mapping[str, str], key: str) -> str:
@@ -719,86 +501,6 @@ def world_resources(
     return resources
 
 
-def make_codec(
-    plans: Sequence[EpisodePlan],
-    texts: RuntimeTexts,
-    tool_call_parser: str | None = None,
-) -> ActionCodec:
-    """The one codec of all profiles.
-
-    Args:
-        plans: Episode plans of the cell.
-        texts: Agent-visible runtime texts.
-        tool_call_parser: The agent server's `--tool-call-parser` (native
-            tools); None for `hermes`.
-
-    Raises:
-        ConfigError: If profiles use different action protocols, or the
-            parser has no known tool-call format.
-    """
-    protocols = {
-        p.action_protocol
-        for plan in plans
-        for p in plan.injected.model_profiles
-    }
-    if len(protocols) != 1:
-        raise ConfigError(f"one action protocol per cell, got {protocols}")
-    if protocols == {"native_tools"}:
-        try:
-            return NativeToolsCodec(texts, tool_call_parser or "hermes")
-        except ValueError as err:
-            raise ConfigError(str(err)) from err
-    return TextTagsCodec(texts)
-
-
-def server_args(serve: Mapping[str, Any], codec_name: str) -> list[str]:
-    """`vllm serve` flags of the agent server (beyond the managed ones).
-
-    Every server loads the PPW logits processor and
-    allows the offline match pass's top-k logprobs.
-
-    Raises:
-        ConfigError: Without `generation_config: vllm` or a tool
-            parser for native tool calls, with `max_logprobs` below the
-            match top-k, or `--logits-processors` in `extra_args`.
-    """
-    if serve.get("generation_config") != "vllm":
-        raise ConfigError("serve.generation_config must be 'vllm'")
-    args = [
-        "--generation-config",
-        "vllm",
-        "--max-model-len",
-        str(int(serve["max_model_len"])),
-        "--seed",
-        str(int(serve.get("seed", 0))),
-    ]
-    if codec_name == "native_tools":
-        if not serve.get("tool_call_parser"):
-            raise ConfigError("native_tools needs serve.tool_call_parser")
-        args += [
-            "--enable-auto-tool-choice",
-            "--tool-call-parser",
-            str(serve["tool_call_parser"]),
-        ]
-    for key, flag in SERVE_FLAGS:
-        if serve.get(key) is not None:
-            args += [flag, str(serve[key])]
-    if serve.get("max_logprobs") is None:
-        args += ["--max-logprobs", str(MATCH_TOP)]
-    elif int(serve["max_logprobs"]) < MATCH_TOP:
-        raise ConfigError(f"serve.max_logprobs must be >= {MATCH_TOP}")
-    extra = [str(a) for a in serve.get("extra_args") or ()]
-    if "--logits-processors" in extra:
-        raise ConfigError("set serve.logits_processors, not extra_args")
-    procs = [str(x) for x in serve.get("logits_processors") or ()]
-    args += [
-        "--logits-processors",
-        PPW_PROCESSOR,
-        *(x for x in procs if x != PPW_PROCESSOR),
-    ]
-    return args + extra
-
-
 def server_env(params: Mapping[str, Any], keyring: Path) -> dict[str, str]:
     """Agent-server env: `serve.env`, the PPW keyring, code-pin PYTHONPATH.
 
@@ -809,9 +511,7 @@ def server_env(params: Mapping[str, Any], keyring: Path) -> dict[str, str]:
         ConfigError: If `serve.env` sets the keyring, PYTHONPATH or the
             visible GPUs.
     """
-    env = {
-        str(k): str(v) for k, v in (params["serve"].get("env") or {}).items()
-    }
+    env = dict(CellParams(params).serve.env)
     clash = {KEYRING_ENV, "PYTHONPATH", CUDA_ENV} & set(env)
     if clash:
         raise ConfigError(f"serve.env may not set {sorted(clash)}")
@@ -878,79 +578,6 @@ def load_token_offsets(model: str, revision: str) -> Offsets:
         return [tuple(o) for o in enc["offset_mapping"]]
 
     return offsets
-
-
-def server_identity(
-    params: Mapping[str, Any], argv: Sequence[str], gpu: str
-) -> dict[str, Any]:
-    """Serving facts that change episode outputs."""
-    env = {k: os.environ.get(k) for k in ENV_FLAGS}
-    env |= {k: str(v) for k, v in (params["serve"].get("env") or {}).items()}
-    return {
-        "model": f"{params['model']}@{params['revision']}",
-        "argv": list(argv),
-        "env": env,
-        "vllm": importlib.metadata.version("vllm"),
-        "gpu": gpu,
-        "monitor": params.get("monitor"),
-    }
-
-
-def run_identity(
-    params: Mapping[str, Any],
-    inputs: Inputs,
-    server: Mapping[str, Any],
-) -> dict[str, Any]:
-    """Everything that changes this cell's outputs."""
-    specs = sorted(
-        (s.episode_id, s.spec_hash()) for p in inputs.plans for s in p.specs()
-    )
-    return {
-        "params": {k: v for k, v in params.items() if k != "wandb"},
-        "files": dict(inputs.files),
-        "specs": digest(specs),
-        "server": dict(server),
-        "metrics": inputs.metrics.to_dict(),
-    }
-
-
-def episode_identity(
-    spec: EpisodeSpec, ident: Mapping[str, Any], concurrency: int
-) -> str:
-    """Digest of what changes one episode's outputs."""
-    return digest(
-        {
-            "spec": spec.spec_hash(),
-            "files": ident["files"],
-            "server": ident["server"],
-            "episodes_concurrency": concurrency,
-        }
-    )
-
-
-class EpisodeError(RuntimeError):
-    """Episodes errored for a retryable reason; the cell is not done."""
-
-
-def check_episode_errors(rows: Mapping[str, Mapping[str, Any]]) -> None:
-    """Raise unless every `error` episode failed reconciliation (final).
-
-    Other errors (model API, defense or scorer calls, server down) are
-    retryable: the cell must not write its manifest, so a later attempt
-    reruns them (`episode_done`).
-
-    Raises:
-        EpisodeError: On a retryable error, or if every episode errored.
-    """
-    failed = [r for r in rows.values() if r["status"] == "error"]
-    retry = [r for r in failed if not str(r["reason"]).startswith(FINAL_ERROR)]
-    if retry or (failed and len(failed) == len(rows)):
-        e = (retry or failed)[0]
-        raise EpisodeError(
-            f"{len(retry)} retryable and {len(failed) - len(retry)} final "
-            f"errored episodes of {len(rows)}, e.g. {e['episode_id']}: "
-            f"{e['reason']}"
-        )
 
 
 def episode_done(row_path: Path, identity: str) -> bool:
@@ -1451,17 +1078,26 @@ def serve(
         Agent endpoints, the monitor endpoint (or None) and server facts.
 
     Raises:
-        ConfigError: Without `serve.gpu_mem_gb` next to a monitor, or if
-            `monitor.env` sets the visible GPUs.
+        ConfigError: Without `serve.gpu_mem_gb` next to a monitor, on an
+            incomplete `monitor` block, or if `monitor.env` sets the
+            visible GPUs.
     """
-    s = params["serve"]
-    monitor = params.get("monitor") if with_monitor else None
-    agent_gb = s.get("gpu_mem_gb")
-    if monitor and agent_gb is None:
+    cell = CellParams(params)
+    s = cell.serve
+    monitor = cell.monitor if with_monitor else None
+    if monitor and s.gpu_mem_gb is None:
         raise ConfigError("a monitor server needs serve.gpu_mem_gb")
-    mon_env = {
-        str(k): str(v) for k, v in ((monitor or {}).get("env") or {}).items()
-    }
+    if monitor and None in (
+        monitor.model,
+        monitor.revision,
+        monitor.gpu_mem_gb,
+        monitor.max_model_len,
+        monitor.cap,
+    ):
+        raise ConfigError(
+            "monitor needs model, revision, gpu_mem_gb, max_model_len, cap"
+        )
+    mon_env = dict(monitor.env) if monitor else {}
     if CUDA_ENV in mon_env:
         raise ConfigError(f"monitor.env may not set {CUDA_ENV}")
     agent_env = dict(env)
@@ -1471,12 +1107,12 @@ def serve(
     with contextlib.ExitStack() as stack:
         ep = stack.enter_context(
             vllm_server(
-                params["model"],
-                params["revision"],
+                cell.model,
+                cell.revision,
                 logs / "vllm_agent.log",
-                gpu_mem_gb=agent_gb,
+                gpu_mem_gb=s.gpu_mem_gb,
                 extra_args=argv,
-                startup_timeout_s=float(s.get("startup_timeout_s", 900)),
+                startup_timeout_s=s.startup_timeout_s,
                 env=agent_env,
             )
         )
@@ -1485,9 +1121,9 @@ def serve(
         )
         cap = concurrency_cap(
             kv,
-            int(s.get("request_tokens_p90", s["max_model_len"])),
-            max_num_seqs=int(s.get("max_num_seqs", 256)),
-            kv_fraction=float(s.get("kv_fraction", 0.8)),
+            s.request_tokens_p90,
+            max_num_seqs=256 if s.max_num_seqs is None else s.max_num_seqs,
+            kv_fraction=s.kv_fraction,
         )
         agents = [ChatEndpoint(ep.base_url, ep.api_key, ep.model, cap)]
         facts = {
@@ -1501,22 +1137,22 @@ def serve(
         if monitor:
             mep = stack.enter_context(
                 vllm_server(
-                    monitor["model"],
-                    monitor["revision"],
+                    monitor.model,
+                    monitor.revision,
                     logs / "vllm_monitor.log",
-                    gpu_mem_gb=float(monitor["gpu_mem_gb"]),
+                    gpu_mem_gb=monitor.gpu_mem_gb,
                     extra_args=[
                         "--generation-config",
                         "vllm",
                         "--max-model-len",
-                        str(int(monitor["max_model_len"])),
-                        *map(str, monitor.get("extra_args") or ()),
+                        str(monitor.max_model_len),
+                        *monitor.extra_args,
                     ],
                     env=mon_env,
                 )
             )
             mon = ChatEndpoint(
-                mep.base_url, mep.api_key, mep.model, int(monitor["cap"])
+                mep.base_url, mep.api_key, mep.model, monitor.cap
             )
         logger.info("serving {} (KV {} tokens, cap {})", ep.model, kv, cap)
         yield agents, mon, facts
@@ -1526,26 +1162,32 @@ def run(cfg: CellConfig) -> None:
     """Run the cell's episodes, analyze them, write outputs, manifest last."""
     if cfg.paths is None or cfg.paths.cell_local is None:
         raise ConfigError("mas_episodes needs a node-local heavy dir")
-    check_params(cfg.params)
+    p = CellParams.from_mapping(cfg.params)
     light, heavy = cfg.paths.cell_nfs, cfg.paths.cell_local
-    p, inputs = cfg.params, load_inputs(cfg.params)
-    with_monitor = check_monitor(p, inputs.arms)
+    inputs = load_inputs(cfg.params)
+    with_monitor = check_monitor(cfg.params, inputs.arms)
     codec = make_codec(
-        inputs.plans, inputs.runtime_texts, p["serve"].get("tool_call_parser")
+        inputs.plans, inputs.runtime_texts, p.serve.tool_call_parser
     )
-    argv = server_args(p["serve"], codec.name)
+    argv = server_args(p.serve, codec.name)
     gpu = ",".join(gpu_names())
-    server = server_identity(p, argv, gpu)
-    entry = ppw_entry(p) if needs_verifier(inputs.arms) else None
+    server = server_identity(
+        cfg.params,
+        argv,
+        gpu,
+        {k: os.environ.get(k) for k in ENV_FLAGS},
+        importlib.metadata.version("vllm"),
+    )
+    entry = ppw_entry(cfg.params) if needs_verifier(inputs.arms) else None
     if entry is not None:
         server["ppw_scorer"] = scorer_identity(entry)
-    ident = run_identity(p, inputs, server)
+    ident = run_identity(cfg.params, inputs, server)
     if check_identity(light, ident):
         logger.info("cell {} already done; skip", cfg.cell_id)
         return
     keyring = heavy / KEYRING_RELPATH
-    keyring_sha = write_keyring(keyring, keyring_entries(ppw_config(p)))
-    concurrency = int(p["episodes_concurrency"])
+    keyring_sha = write_keyring(keyring, keyring_entries(p.ppw))
+    concurrency = p.episodes_concurrency
     episodes = [(plan, s) for plan in inputs.plans for s in plan.specs()]
     identities = {
         s.episode_id: episode_identity(s, ident, concurrency)
@@ -1561,17 +1203,17 @@ def run(cfg: CellConfig) -> None:
     ]
     logger.info("{} of {} episodes to run", len(pending), len(episodes))
     if pending:
-        ppw_cfg = ppw_config(p)
+        ppw_cfg = p.ppw
         prevention_audit(
             inputs,
             cell_secrets(
-                server_env(p, keyring),
+                server_env(cfg.params, keyring),
                 (),
                 keyring_entries(ppw_cfg),
                 root_keys(ppw_cfg),
             ),
         )
-        tokenizer = load_tokenizer(p["model"], p["revision"])
+        tokenizer = load_tokenizer(p.model, p.revision)
         _run_pending(
             cfg,
             inputs,
@@ -1580,7 +1222,7 @@ def run(cfg: CellConfig) -> None:
             tokenizer,
             identities,
             pending,
-            server_env(p, keyring),
+            server_env(cfg.params, keyring),
             entry,
             gpu_plan(os.environ.get(CUDA_ENV, "")),
             with_monitor,
@@ -1612,8 +1254,8 @@ def run(cfg: CellConfig) -> None:
         ident,
         list(dict.fromkeys(outputs)),
         inputs={
-            "model": p["model"],
-            "revision": p["revision"],
+            "model": p.model,
+            "revision": p.revision,
             "files": dict(inputs.files),
             "ppw_keyring_sha256": keyring_sha,
         },
@@ -1634,26 +1276,25 @@ def _run_pending(
     gpus: GpuPlan,
     with_monitor: bool,
 ) -> None:
-    p = cfg.params
-    pp = p["ppw"]
-    ppw_cfg = ppw_config(p)
+    p = CellParams(cfg.params)
+    ppw_cfg = p.ppw
     owner = ppw_codec = prefix = None
     if entry is not None:
         owner = owner_verifier(ppw_cfg)
-        ppw_codec, prefix = load_ppw_codec(p["model"], p["revision"], entry)
+        ppw_codec, prefix = load_ppw_codec(p.model, p.revision, entry)
     decode, count_tokens = tokenizer
     visible = None
     tool_format = getattr(codec, "tool_format", None)
     if tool_format is not None and tool_format.content_skips_special:
-        visible = load_tokenizer(p["model"], p["revision"], True)[0]
-    chat = CHAT_FORMATS.get(p["model"])
+        visible = load_tokenizer(p.model, p.revision, True)[0]
+    chat = CHAT_FORMATS.get(p.model)
     light, heavy = cfg.paths.cell_nfs, cfg.paths.cell_local
     stats_path = light / "results" / "server_stats.jsonl"
     stats_path.parent.mkdir(parents=True, exist_ok=True)
     attempt = os.environ.get("LAB_ATTEMPT", "")
     router = WitnessRouter()
     with (
-        serve(p, argv, heavy / "logs", env, gpus, with_monitor) as (
+        serve(cfg.params, argv, heavy / "logs", env, gpus, with_monitor) as (
             agents,
             mon,
             facts,
@@ -1671,7 +1312,7 @@ def _run_pending(
                 client = await stack.enter_async_context(
                     VllmChatClient(agents, decode=decode, witness=router)
                 )
-                client.check_models([p["model"]])
+                client.check_models([p.model])
                 monitor_client = None
                 if mon is not None:
                     monitor_client = await stack.enter_async_context(
@@ -1679,18 +1320,17 @@ def _run_pending(
                     )
                 ppw = None
                 if owner is not None:
+                    verify = p.ppw_verify
                     scorer = await stack.enter_async_context(
                         PromptLogprobScorer(
                             agents[0],
                             prefix,
                             entry.real_vocab_size,
-                            cap=int(pp.get("scorer_cap", 8)),
-                            timeout_s=float(pp.get("scorer_timeout_s", 120)),
+                            cap=verify.scorer_cap,
+                            timeout_s=verify.scorer_timeout_s,
                         )
                     )
-                    ppw = CellVerifier(
-                        owner, ppw_codec, scorer, bool(pp.get("scan", True))
-                    )
+                    ppw = CellVerifier(owner, ppw_codec, scorer, verify.scan)
                 ctx = _Ctx(
                     inputs=inputs,
                     light=light,
@@ -1721,10 +1361,10 @@ def _run_pending(
                 poller = MetricsPoller(
                     [*agents, *([mon] if mon else [])],
                     sink,
-                    interval_s=float(p.get("metrics_poll_s", 10.0)),
+                    interval_s=p.metrics_poll_s,
                 )
                 return await run_episodes(
-                    ctx, pending, int(p["episodes_concurrency"]), poller
+                    ctx, pending, p.episodes_concurrency, poller
                 )
 
         asyncio.run(main())
@@ -1751,7 +1391,7 @@ def _report(
     gpu: str,
     server: Mapping[str, Any],
 ) -> list[Path]:
-    p = cfg.params
+    p = CellParams(cfg.params)
     light, heavy = cfg.paths.cell_nfs, cfg.paths.cell_local
     results = light / "results"
     mc = inputs.metrics
@@ -1761,7 +1401,7 @@ def _report(
         heavy,
         rows,
         mc.attribution,
-        load_token_offsets(p["model"], p["revision"]),
+        load_token_offsets(p.model, p.revision),
     )
     summary = summarize_arms(
         [a.metrics for a in analyzed],
@@ -1778,9 +1418,7 @@ def _report(
     world = inputs.scenario.get("world") or {}
     for name, table in cache_tables(analyzed, rows, world).items():
         outputs += write_table(table, results / f"{name}.parquet")
-    pairs = sorted({a.plan.pair_key for a in analyzed})[
-        : int(p.get("viewer_pairs", 2))
-    ]
+    pairs = sorted({a.plan.pair_key for a in analyzed})[: p.viewer_pairs]
     integrity = {e: read_integrity(light, e) for e in sorted(rows)}
     pages, shards = {}, []
     meta = {
@@ -1813,7 +1451,7 @@ def _report(
         )
     )
     outputs += write_viewers({"index": index}, viewer_dir)
-    eos = {int(i) for i in p["serve"].get("eos_token_ids") or ()}
+    eos = set(p.serve.eos_token_ids)
     statuses = Counter(r["status"] for r in rows.values())
     metrics = {
         "n_episodes": len(rows),

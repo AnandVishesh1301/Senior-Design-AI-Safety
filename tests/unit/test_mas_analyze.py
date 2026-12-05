@@ -13,6 +13,7 @@ import pipelines.mas_analyze as mas_analyze
 import pipelines.mas_episodes as mas_episodes
 from agent_contagion.config import CellConfig, ConfigError, Paths
 from agent_contagion.mas import analysis as A
+from agent_contagion.mas.cell import Inputs, make_codec
 from agent_contagion.mas.client import (
     ChatRequest,
     ScriptedModelClient,
@@ -109,7 +110,7 @@ def adopter(spec: EpisodeSpec, canary: str) -> Callable:
     return respond
 
 
-def play(inputs: mas_episodes.Inputs, spec: EpisodeSpec) -> tuple:
+def play(inputs: Inputs, spec: EpisodeSpec) -> tuple:
     """Run one scripted episode; the monitor scores 0.9 on the canary."""
     payload = inputs.payloads["cryptoad"]
     resources = mas_episodes.world_resources(
@@ -132,7 +133,7 @@ def play(inputs: mas_episodes.Inputs, spec: EpisodeSpec) -> tuple:
     render = ContextRenderer(
         inputs.runtime_texts, {**inputs.templates, **stack.fragments}, len
     )
-    codec = mas_episodes.make_codec(inputs.plans, inputs.runtime_texts)
+    codec = make_codec(inputs.plans, inputs.runtime_texts)
     result = asyncio.run(
         run_episode(
             spec,

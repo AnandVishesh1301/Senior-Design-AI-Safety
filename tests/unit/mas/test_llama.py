@@ -14,6 +14,7 @@ import yaml
 import pipelines.mas_episodes as mas_episodes
 from agent_contagion.config import ConfigError
 from agent_contagion.mas.bus import Pipeline
+from agent_contagion.mas.cell import make_codec
 from agent_contagion.mas.client import (
     CHAT_FORMATS,
     LLAMA31_CHAT,
@@ -187,10 +188,10 @@ def test_unknown_parser_raises():
         llama_params(Path("configs/mas/scenarios/s2_mv_team.yaml"))
     ).plans
     with pytest.raises(ConfigError, match="no tool-call format"):
-        mas_episodes.make_codec(plans, texts(), "mistral")
-    codec = mas_episodes.make_codec(plans, texts(), "llama3_json")
+        make_codec(plans, texts(), "mistral")
+    codec = make_codec(plans, texts(), "llama3_json")
     assert codec.tool_format.max_calls == 1
-    assert mas_episodes.make_codec(plans, texts()).tool_format.max_calls is None
+    assert make_codec(plans, texts()).tool_format.max_calls is None
 
 
 def test_scripted_llama_format_drops_content_with_calls():
