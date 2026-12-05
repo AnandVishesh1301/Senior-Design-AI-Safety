@@ -1184,6 +1184,26 @@ def test_panel_smokes_cover_every_variant_the_runs_use(slug) -> None:
     assert smoke["classes"] == run["classes"]
 
 
+@pytest.mark.parametrize("base", ["cache", "cache_primed"])
+def test_llama_campaigns_take_the_baseline_llama_model_setting(base) -> None:
+    cfg, ref = _campaign(f"{base}_llama"), _campaign(base)
+    llama = _campaign("baseline_llama")["params"]
+    params = cfg["params"]
+    for key in ("model", "revision", "profile_overrides"):
+        assert params[key] == llama[key]
+    for key in ("tool_call_parser", "eos_token_ids"):
+        assert params["serve"][key] == llama["serve"][key]
+    assert "extra_args" not in params["serve"]
+    assert params["ppw"]["model_key"] == llama["ppw"]["model_key"]
+    assert cfg["run_set_id"] == f"20261205_mas-{base.replace('_', '-')}-llama"
+    assert cfg["classes"]["agent"]["requirements"]["gpu_mem_gb"] == 60
+    assert _without_model(cfg) == _without_model(ref)
+
+
+def test_llama_smoke_covers_every_variant_the_runs_use() -> None:
+    test_panel_smokes_cover_every_variant_the_runs_use("llama")
+
+
 @pytest.mark.parametrize("variant", PRIMED)
 @pytest.mark.parametrize("arm", PRIMED_ARMS)
 def test_primed_episodes_pass_the_integrity_audits(primed, variant, arm):
