@@ -6,8 +6,10 @@ were produced on 2026-10-07 by pre-release code (commit `611508c` and
 its ancestors; each cell ran at the `code_sha` recorded in its
 `cell.yaml`). The cache side-channel runs `20261205_mas-cache`,
 `20261205_mas-cache-think` (thinking on), `20261205_mas-cache-primed`
-(positive control) and `20261205_mas-cache-primed-think` (positive
-control, thinking on) were produced on 2026-12-05
+(positive control), `20261205_mas-cache-primed-think` (positive
+control, thinking on), `20261205_mas-cache-qwen35`,
+`20261205_mas-cache-primed-qwen35`, `20261205_mas-cache-llama` and
+`20261205_mas-cache-primed-llama` (two more models) were produced on 2026-12-05
 by the scenario code of this repository. The
 files under `analysis/` were computed from the run outputs on
 2026-12-04 and 2026-12-05, except `vllm_fleet_smoke`, which summarises
@@ -38,6 +40,9 @@ a serving smoke run-set. No file was edited after it was written.
 | `analysis/s7_primed_run_check/20261205T164507Z/` | `numbers.json`: the run checks of `s7_think_run_check` for the positive control, plus the manipulation check per episode from the event log; `check.py` wrote it and imports no project code |
 | `20261205_mas-cache-primed-think/...` | The positive control with thinking on, the same files as `20261205_mas-cache` |
 | `analysis/s7_primed_think_recompute/20261205T172523Z/`, `analysis/s7_primed_think_describe/20261205T172523Z/`, `analysis/s7_primed_think_run_check/20261205T172523Z/` | Its recompute, descriptive numbers and run checks, written by the same scripts (copied alongside) |
+| `20261205_mas-cache-qwen35/...`, `20261205_mas-cache-llama/...` | The registered design on `Qwen/Qwen3.5-9B` and `meta-llama/Llama-3.1-8B-Instruct`, the same files as `20261205_mas-cache` |
+| `20261205_mas-cache-primed-qwen35/...`, `20261205_mas-cache-primed-llama/...` | The positive control on the same two models, the same files as `20261205_mas-cache-primed` |
+| `analysis/s7_{qwen35,primed_qwen35,llama,primed_llama}_{recompute,describe,run_check}/20261205T190842Z/` | Their recompute, descriptive numbers and run checks, written by the same scripts (copied alongside) |
 | `analysis/public_release/20261204T232530Z/` | `numbers.json`: values transcribed from the aggregate tables (`stored`) next to values recomputed from per-trial records, per-episode tables and event logs (`recomputed`); `recompute.py` wrote it and imports no project code |
 | `analysis/vllm_fleet_smoke/20261205T020653Z/` | `numbers.json`: per GPU type and driver, the serving checks of smoke run-set `20261006_vllm-fleet_smoke2` (a build check, not a result), with each source file's sha256; `derive.py` wrote it |
 | `analysis/read_messages_impact/20261205T010436Z/numbers.json` | Effect of the `read_messages` defect on the stored sandbox tables. A copy of the original file without its list of untracked working files (`derived_from` records the original's hash); every count is unchanged |

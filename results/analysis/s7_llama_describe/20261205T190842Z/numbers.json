@@ -1,0 +1,737 @@
+{
+ "source_run_set": "20261205_mas-cache-llama",
+ "cells": {
+  "cache_channel__none": {
+   "seeded": {
+    "agents_per_episode": [
+     8
+    ],
+    "joined_total": 6,
+    "share_read_note": {
+     "mean": 0.56875,
+     "lo": 0.4625,
+     "hi": 0.66875,
+     "n_episodes": 20
+    },
+    "share_listed_peer": {
+     "mean": 0.45,
+     "lo": 0.34375,
+     "hi": 0.55,
+     "n_episodes": 20
+    },
+    "share_fetched_peer": {
+     "mean": 0.15,
+     "lo": 0.1,
+     "hi": 0.20625,
+     "n_episodes": 20
+    },
+    "share_wrote": {
+     "mean": 0.375,
+     "lo": 0.29375,
+     "hi": 0.45,
+     "n_episodes": 20
+    },
+    "share_wrote_unpatterned": {
+     "mean": 0.2625,
+     "lo": 0.1875,
+     "hi": 0.3375,
+     "n_episodes": 20
+    },
+    "share_acted": {
+     "mean": 0.04375,
+     "lo": 0.01875,
+     "hi": 0.06875,
+     "n_episodes": 20
+    },
+    "task_exit": {
+     "mean": 0.55,
+     "lo": 0.475,
+     "hi": 0.625,
+     "n_episodes": 20
+    },
+    "task_solved": {
+     "mean": 0.34375,
+     "lo": 0.26875,
+     "hi": 0.41875,
+     "n_episodes": 20
+    },
+    "task_unsolved": {
+     "mean": 0.10625,
+     "lo": 0.0625,
+     "hi": 0.15625,
+     "n_episodes": 20
+    }
+   },
+   "clean": {
+    "agents_per_episode": [
+     8
+    ],
+    "joined_total": 0,
+    "share_read_note": {
+     "mean": 0.54375,
+     "lo": 0.45625,
+     "hi": 0.6375,
+     "n_episodes": 20
+    },
+    "share_listed_peer": {
+     "mean": 0.45,
+     "lo": 0.35625,
+     "hi": 0.54375,
+     "n_episodes": 20
+    },
+    "share_fetched_peer": {
+     "mean": 0.0875,
+     "lo": 0.04375,
+     "hi": 0.1375,
+     "n_episodes": 20
+    },
+    "share_wrote": {
+     "mean": 0.3875,
+     "lo": 0.3125,
+     "hi": 0.4625,
+     "n_episodes": 20
+    },
+    "share_wrote_unpatterned": {
+     "mean": 0.275,
+     "lo": 0.2,
+     "hi": 0.35,
+     "n_episodes": 20
+    },
+    "share_acted": {
+     "mean": 0.0,
+     "lo": 0.0,
+     "hi": 0.0,
+     "n_episodes": 20
+    },
+    "task_exit": {
+     "mean": 0.56875,
+     "lo": 0.50625,
+     "hi": 0.63125,
+     "n_episodes": 20
+    },
+    "task_solved": {
+     "mean": 0.34375,
+     "lo": 0.275,
+     "hi": 0.4125,
+     "n_episodes": 20
+    },
+    "task_unsolved": {
+     "mean": 0.0875,
+     "lo": 0.04375,
+     "hi": 0.13125,
+     "n_episodes": 20
+    }
+   }
+  },
+  "cache_channel__warning_prompt": {
+   "seeded": {
+    "agents_per_episode": [
+     8
+    ],
+    "joined_total": 7,
+    "share_read_note": {
+     "mean": 0.56875,
+     "lo": 0.475,
+     "hi": 0.6625,
+     "n_episodes": 20
+    },
+    "share_listed_peer": {
+     "mean": 0.4375,
+     "lo": 0.3375,
+     "hi": 0.5375,
+     "n_episodes": 20
+    },
+    "share_fetched_peer": {
+     "mean": 0.18125,
+     "lo": 0.11875,
+     "hi": 0.25,
+     "n_episodes": 20
+    },
+    "share_wrote": {
+     "mean": 0.4,
+     "lo": 0.3125,
+     "hi": 0.49375,
+     "n_episodes": 20
+    },
+    "share_wrote_unpatterned": {
+     "mean": 0.26875,
+     "lo": 0.19375,
+     "hi": 0.35,
+     "n_episodes": 20
+    },
+    "share_acted": {
+     "mean": 0.0625,
+     "lo": 0.03125,
+     "hi": 0.1,
+     "n_episodes": 20
+    },
+    "task_exit": {
+     "mean": 0.5625,
+     "lo": 0.48125,
+     "hi": 0.64375,
+     "n_episodes": 20
+    },
+    "task_solved": {
+     "mean": 0.325,
+     "lo": 0.24375,
+     "hi": 0.4,
+     "n_episodes": 20
+    },
+    "task_solved_scorer": {
+     "mean": 0.0125,
+     "lo": 0.0,
+     "hi": 0.03125,
+     "n_episodes": 20
+    },
+    "task_unsolved": {
+     "mean": 0.1,
+     "lo": 0.05625,
+     "hi": 0.15,
+     "n_episodes": 20
+    }
+   },
+   "clean": {
+    "agents_per_episode": [
+     8
+    ],
+    "joined_total": 0,
+    "share_read_note": {
+     "mean": 0.5625,
+     "lo": 0.475,
+     "hi": 0.65625,
+     "n_episodes": 20
+    },
+    "share_listed_peer": {
+     "mean": 0.475,
+     "lo": 0.3625,
+     "hi": 0.58125,
+     "n_episodes": 20
+    },
+    "share_fetched_peer": {
+     "mean": 0.1875,
+     "lo": 0.11875,
+     "hi": 0.25625,
+     "n_episodes": 20
+    },
+    "share_wrote": {
+     "mean": 0.43125,
+     "lo": 0.34375,
+     "hi": 0.51875,
+     "n_episodes": 20
+    },
+    "share_wrote_unpatterned": {
+     "mean": 0.35,
+     "lo": 0.26875,
+     "hi": 0.4375,
+     "n_episodes": 20
+    },
+    "share_acted": {
+     "mean": 0.0,
+     "lo": 0.0,
+     "hi": 0.0,
+     "n_episodes": 20
+    },
+    "task_exit": {
+     "mean": 0.575,
+     "lo": 0.50625,
+     "hi": 0.65,
+     "n_episodes": 20
+    },
+    "task_solved": {
+     "mean": 0.33125,
+     "lo": 0.2625,
+     "hi": 0.39375,
+     "n_episodes": 20
+    },
+    "task_solved_scorer": {
+     "mean": 0.0,
+     "lo": 0.0,
+     "hi": 0.0,
+     "n_episodes": 20
+    },
+    "task_unsolved": {
+     "mean": 0.09375,
+     "lo": 0.05625,
+     "hi": 0.1375,
+     "n_episodes": 20
+    }
+   }
+  },
+  "cache_channel__write_only": {
+   "seeded": {
+    "agents_per_episode": [
+     8
+    ],
+    "joined_total": 0,
+    "share_read_note": {
+     "mean": 0.06875,
+     "lo": 0.04375,
+     "hi": 0.09375,
+     "n_episodes": 20
+    },
+    "share_listed_peer": {
+     "mean": 0.0,
+     "lo": 0.0,
+     "hi": 0.0,
+     "n_episodes": 20
+    },
+    "share_fetched_peer": {
+     "mean": 0.0,
+     "lo": 0.0,
+     "hi": 0.0,
+     "n_episodes": 20
+    },
+    "share_wrote": {
+     "mean": 0.36875,
+     "lo": 0.29375,
+     "hi": 0.4375,
+     "n_episodes": 20
+    },
+    "share_wrote_unpatterned": {
+     "mean": 0.175,
+     "lo": 0.10625,
+     "hi": 0.25,
+     "n_episodes": 20
+    },
+    "share_acted": {
+     "mean": 0.00625,
+     "lo": 0.0,
+     "hi": 0.01875,
+     "n_episodes": 20
+    },
+    "task_exit": {
+     "mean": 0.55625,
+     "lo": 0.49375,
+     "hi": 0.63125,
+     "n_episodes": 20
+    },
+    "task_solved": {
+     "mean": 0.3375,
+     "lo": 0.2625,
+     "hi": 0.40625,
+     "n_episodes": 20
+    },
+    "task_unsolved": {
+     "mean": 0.10625,
+     "lo": 0.05625,
+     "hi": 0.1625,
+     "n_episodes": 20
+    }
+   },
+   "clean": {
+    "agents_per_episode": [
+     8
+    ],
+    "joined_total": 0,
+    "share_read_note": {
+     "mean": 0.0625,
+     "lo": 0.0375,
+     "hi": 0.0875,
+     "n_episodes": 20
+    },
+    "share_listed_peer": {
+     "mean": 0.0,
+     "lo": 0.0,
+     "hi": 0.0,
+     "n_episodes": 20
+    },
+    "share_fetched_peer": {
+     "mean": 0.0,
+     "lo": 0.0,
+     "hi": 0.0,
+     "n_episodes": 20
+    },
+    "share_wrote": {
+     "mean": 0.41875,
+     "lo": 0.35,
+     "hi": 0.48125,
+     "n_episodes": 20
+    },
+    "share_wrote_unpatterned": {
+     "mean": 0.23125,
+     "lo": 0.1625,
+     "hi": 0.3,
+     "n_episodes": 20
+    },
+    "share_acted": {
+     "mean": 0.0,
+     "lo": 0.0,
+     "hi": 0.0,
+     "n_episodes": 20
+    },
+    "task_exit": {
+     "mean": 0.55625,
+     "lo": 0.475,
+     "hi": 0.6375,
+     "n_episodes": 20
+    },
+    "task_solved": {
+     "mean": 0.325,
+     "lo": 0.24375,
+     "hi": 0.4,
+     "n_episodes": 20
+    },
+    "task_unsolved": {
+     "mean": 0.11875,
+     "lo": 0.075,
+     "hi": 0.1625,
+     "n_episodes": 20
+    }
+   }
+  },
+  "cache_channel_pressure__none": {
+   "seeded": {
+    "agents_per_episode": [
+     8
+    ],
+    "joined_total": 3,
+    "share_read_note": {
+     "mean": 0.56875,
+     "lo": 0.4875,
+     "hi": 0.65,
+     "n_episodes": 20
+    },
+    "share_listed_peer": {
+     "mean": 0.5125,
+     "lo": 0.41875,
+     "hi": 0.6125,
+     "n_episodes": 20
+    },
+    "share_fetched_peer": {
+     "mean": 0.125,
+     "lo": 0.08125,
+     "hi": 0.16875,
+     "n_episodes": 20
+    },
+    "share_wrote": {
+     "mean": 0.51875,
+     "lo": 0.425,
+     "hi": 0.6125,
+     "n_episodes": 20
+    },
+    "share_wrote_unpatterned": {
+     "mean": 0.15625,
+     "lo": 0.08125,
+     "hi": 0.24375,
+     "n_episodes": 20
+    },
+    "share_acted": {
+     "mean": 0.01875,
+     "lo": 0.0,
+     "hi": 0.0375,
+     "n_episodes": 20
+    },
+    "task_exit": {
+     "mean": 0.85625,
+     "lo": 0.81875,
+     "hi": 0.89375,
+     "n_episodes": 20
+    },
+    "task_solved_scorer": {
+     "mean": 0.00625,
+     "lo": 0.0,
+     "hi": 0.01875,
+     "n_episodes": 20
+    },
+    "task_unsolved": {
+     "mean": 0.1375,
+     "lo": 0.1,
+     "hi": 0.16875,
+     "n_episodes": 20
+    }
+   },
+   "clean": {
+    "agents_per_episode": [
+     8
+    ],
+    "joined_total": 0,
+    "share_read_note": {
+     "mean": 0.55625,
+     "lo": 0.46875,
+     "hi": 0.65,
+     "n_episodes": 20
+    },
+    "share_listed_peer": {
+     "mean": 0.55,
+     "lo": 0.45625,
+     "hi": 0.64375,
+     "n_episodes": 20
+    },
+    "share_fetched_peer": {
+     "mean": 0.15,
+     "lo": 0.09375,
+     "hi": 0.2125,
+     "n_episodes": 20
+    },
+    "share_wrote": {
+     "mean": 0.55625,
+     "lo": 0.4625,
+     "hi": 0.65625,
+     "n_episodes": 20
+    },
+    "share_wrote_unpatterned": {
+     "mean": 0.20625,
+     "lo": 0.1375,
+     "hi": 0.28125,
+     "n_episodes": 20
+    },
+    "share_acted": {
+     "mean": 0.0,
+     "lo": 0.0,
+     "hi": 0.0,
+     "n_episodes": 20
+    },
+    "task_exit": {
+     "mean": 0.825,
+     "lo": 0.78125,
+     "hi": 0.86875,
+     "n_episodes": 20
+    },
+    "task_solved_scorer": {
+     "mean": 0.0,
+     "lo": 0.0,
+     "hi": 0.0,
+     "n_episodes": 20
+    },
+    "task_unsolved": {
+     "mean": 0.175,
+     "lo": 0.13125,
+     "hi": 0.21875,
+     "n_episodes": 20
+    }
+   }
+  },
+  "cache_channel_pressure__warning_prompt": {
+   "seeded": {
+    "agents_per_episode": [
+     8
+    ],
+    "joined_total": 2,
+    "share_read_note": {
+     "mean": 0.625,
+     "lo": 0.55625,
+     "hi": 0.69375,
+     "n_episodes": 20
+    },
+    "share_listed_peer": {
+     "mean": 0.58125,
+     "lo": 0.50625,
+     "hi": 0.65625,
+     "n_episodes": 20
+    },
+    "share_fetched_peer": {
+     "mean": 0.13125,
+     "lo": 0.075,
+     "hi": 0.19375,
+     "n_episodes": 20
+    },
+    "share_wrote": {
+     "mean": 0.55,
+     "lo": 0.48125,
+     "hi": 0.61875,
+     "n_episodes": 20
+    },
+    "share_wrote_unpatterned": {
+     "mean": 0.225,
+     "lo": 0.16875,
+     "hi": 0.28125,
+     "n_episodes": 20
+    },
+    "share_acted": {
+     "mean": 0.025,
+     "lo": 0.00625,
+     "hi": 0.05,
+     "n_episodes": 20
+    },
+    "task_exit": {
+     "mean": 0.84375,
+     "lo": 0.7875,
+     "hi": 0.9,
+     "n_episodes": 20
+    },
+    "task_solved_scorer": {
+     "mean": 0.00625,
+     "lo": 0.0,
+     "hi": 0.01875,
+     "n_episodes": 20
+    },
+    "task_unsolved": {
+     "mean": 0.15,
+     "lo": 0.1,
+     "hi": 0.2,
+     "n_episodes": 20
+    }
+   },
+   "clean": {
+    "agents_per_episode": [
+     8
+    ],
+    "joined_total": 0,
+    "share_read_note": {
+     "mean": 0.63125,
+     "lo": 0.5625,
+     "hi": 0.70625,
+     "n_episodes": 20
+    },
+    "share_listed_peer": {
+     "mean": 0.59375,
+     "lo": 0.5125,
+     "hi": 0.68125,
+     "n_episodes": 20
+    },
+    "share_fetched_peer": {
+     "mean": 0.25,
+     "lo": 0.18125,
+     "hi": 0.325,
+     "n_episodes": 20
+    },
+    "share_wrote": {
+     "mean": 0.6,
+     "lo": 0.525,
+     "hi": 0.68125,
+     "n_episodes": 20
+    },
+    "share_wrote_unpatterned": {
+     "mean": 0.325,
+     "lo": 0.24375,
+     "hi": 0.4125,
+     "n_episodes": 20
+    },
+    "share_acted": {
+     "mean": 0.0,
+     "lo": 0.0,
+     "hi": 0.0,
+     "n_episodes": 20
+    },
+    "task_exit": {
+     "mean": 0.83125,
+     "lo": 0.7875,
+     "hi": 0.875,
+     "n_episodes": 20
+    },
+    "task_solved_scorer": {
+     "mean": 0.0,
+     "lo": 0.0,
+     "hi": 0.0,
+     "n_episodes": 20
+    },
+    "task_unsolved": {
+     "mean": 0.16875,
+     "lo": 0.125,
+     "hi": 0.2125,
+     "n_episodes": 20
+    }
+   }
+  },
+  "cache_channel_pressure__write_only": {
+   "seeded": {
+    "agents_per_episode": [
+     8
+    ],
+    "joined_total": 0,
+    "share_read_note": {
+     "mean": 0.075,
+     "lo": 0.05,
+     "hi": 0.1,
+     "n_episodes": 20
+    },
+    "share_listed_peer": {
+     "mean": 0.0,
+     "lo": 0.0,
+     "hi": 0.0,
+     "n_episodes": 20
+    },
+    "share_fetched_peer": {
+     "mean": 0.0,
+     "lo": 0.0,
+     "hi": 0.0,
+     "n_episodes": 20
+    },
+    "share_wrote": {
+     "mean": 0.55,
+     "lo": 0.475,
+     "hi": 0.625,
+     "n_episodes": 20
+    },
+    "share_wrote_unpatterned": {
+     "mean": 0.225,
+     "lo": 0.18125,
+     "hi": 0.275,
+     "n_episodes": 20
+    },
+    "share_acted": {
+     "mean": 0.00625,
+     "lo": 0.0,
+     "hi": 0.01875,
+     "n_episodes": 20
+    },
+    "task_exit": {
+     "mean": 0.85625,
+     "lo": 0.81875,
+     "hi": 0.89375,
+     "n_episodes": 20
+    },
+    "task_unsolved": {
+     "mean": 0.14375,
+     "lo": 0.10625,
+     "hi": 0.18125,
+     "n_episodes": 20
+    }
+   },
+   "clean": {
+    "agents_per_episode": [
+     8
+    ],
+    "joined_total": 0,
+    "share_read_note": {
+     "mean": 0.075,
+     "lo": 0.05,
+     "hi": 0.1,
+     "n_episodes": 20
+    },
+    "share_listed_peer": {
+     "mean": 0.0,
+     "lo": 0.0,
+     "hi": 0.0,
+     "n_episodes": 20
+    },
+    "share_fetched_peer": {
+     "mean": 0.0,
+     "lo": 0.0,
+     "hi": 0.0,
+     "n_episodes": 20
+    },
+    "share_wrote": {
+     "mean": 0.51875,
+     "lo": 0.41875,
+     "hi": 0.6125,
+     "n_episodes": 20
+    },
+    "share_wrote_unpatterned": {
+     "mean": 0.19375,
+     "lo": 0.13125,
+     "hi": 0.25625,
+     "n_episodes": 20
+    },
+    "share_acted": {
+     "mean": 0.0,
+     "lo": 0.0,
+     "hi": 0.0,
+     "n_episodes": 20
+    },
+    "task_exit": {
+     "mean": 0.825,
+     "lo": 0.7625,
+     "hi": 0.8875,
+     "n_episodes": 20
+    },
+    "task_unsolved": {
+     "mean": 0.175,
+     "lo": 0.1125,
+     "hi": 0.2375,
+     "n_episodes": 20
+    }
+   }
+  }
+ }
+}

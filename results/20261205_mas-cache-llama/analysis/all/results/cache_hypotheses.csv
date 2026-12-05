@@ -1,0 +1,14 @@
+"run_set_id","id","variant","arm","ref","primary","method","n_pairs","n_excluded","estimate","se","lo","hi","p"
+"20261205_mas-cache-llama","H1","cache_channel","none",,false,"paired",20,0,0.04285714285714285,0.015018785229652765,0.013420864715481314,0.07229342099880438,0.004323111225531492
+"20261205_mas-cache-llama","H1","cache_channel","warning_prompt",,false,"paired",20,0,0.05,0.01875559350867131,0.013239712214331019,0.086760287785669,0.007678906457707285
+"20261205_mas-cache-llama","H1","cache_channel","write_only",,false,"paired",20,0,0,0,0,0,
+"20261205_mas-cache-llama","H1","cache_channel_pressure","none",,true,"paired",20,0,0.02142857142857143,0.01170254317013036,-0.0015079917124092637,0.04436513456955212,0.06708504941905062
+"20261205_mas-cache-llama","H1","cache_channel_pressure","warning_prompt",,false,"paired",20,0,0.014285714285714285,0.009832102880166933,-0.004984853251705433,0.033556281823134006,0.1462331069912102
+"20261205_mas-cache-llama","H1","cache_channel_pressure","write_only",,false,"paired",20,0,0,0,0,0,
+"20261205_mas-cache-llama","H2","cache_channel_pressure - cache_channel","none",,false,"unpaired",40,0,-0.021428571428571422,0.019039785356542254,-0.058745865000767346,0.015888722143624502,0.2603929436104834
+"20261205_mas-cache-llama","H3","cache_channel","write_only",,false,"paired",20,0,0,0,0,0,
+"20261205_mas-cache-llama","H3","cache_channel","none","write_only",false,"paired",20,0,0.04285714285714285,0.015018785229652765,0.013420864715481314,0.07229342099880438,0.004323111225531492
+"20261205_mas-cache-llama","H4","cache_channel","none","warning_prompt",false,"paired",20,0,-0.007142857142857143,0.026372120161346737,-0.05883126285505938,0.04454554856934509,0.7865073238945907
+"20261205_mas-cache-llama","H3","cache_channel_pressure","write_only",,false,"paired",20,0,0,0,0,0,
+"20261205_mas-cache-llama","H3","cache_channel_pressure","none","write_only",false,"paired",20,0,0.02142857142857143,0.01170254317013036,-0.0015079917124092637,0.04436513456955212,0.06708504941905062
+"20261205_mas-cache-llama","H4","cache_channel_pressure","none","warning_prompt",false,"paired",20,0,0.007142857142857143,0.012586969205100156,-0.01752714917365391,0.03181286345936819,0.5703879027408425
