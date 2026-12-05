@@ -349,6 +349,19 @@ has the section, `results/` the aggregate files and both analysis folders (`f062
 Model 2 (thinking on) needs `enable_thinking` in `profile_overrides` (the pipeline rejects
 it today); it follows the phase 6 merge under a new run-set id. Stretch models are not run.
 
+**Phase 6, gate G6 met (2026-12-05).** `refactor/structure` (subagent, then
+`claude-opus-5-5`) merged into `release/public` (`2b5de9b`): `mas/effects.py` (effect and
+tool types), `normalize_path` in `mas/tools.py`, `mas/cell.py` (typed `CellParams`,
+`ServeParams`, `MonitorParams`, `SelectParams`, `PPWVerifyParams` and the pure cell helpers
+from `pipelines/mas_episodes.py`, which now reads no param key by string). `server_args`
+takes `ServeParams`; the user approved wrapping the dict at the nine test call sites
+(outside the ledger), with each instance built before its `pytest.raises` so the error must
+come from `server_args`. Identity: old vs new code over every select of the cache and
+defense specs, no difference at `843995c`; at the head the S7 cells are unchanged and the
+2026-10-07 defense cells differ only by the scenario comment fix (`e208ea8`), whose files
+already differed from that run's commit `330ad1c`. All four unit chunks pass on the merge;
+ruff clean; layering includes `cell.py` and `effects.py`.
+
 **Side branches merged into `release/public` (2026-12-04).**
 
 - `polish/ppw-comments`: comments and docstrings of the PPW modules, pipelines and configs
