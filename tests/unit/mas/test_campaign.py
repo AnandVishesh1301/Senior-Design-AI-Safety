@@ -254,6 +254,19 @@ def test_runset_file_matches_campaign(real: tuple) -> None:
 
 
 @pytest.mark.parametrize(
+    "path",
+    [p for p in sorted(CAMPAIGNS.glob("*.yaml")) if p.stem[:8] != "analysis"],
+    ids=lambda p: p.stem,
+)
+def test_every_runset_file_matches_its_campaign(path: Path) -> None:
+    spec, text = campaign_spec(path, REPO)
+    runset = REPO / "configs" / "runsets" / f"{spec['run_set_id']}.yaml"
+    assert runset.read_text() == text, (
+        "regenerate: python -m scripts.mas_campaign"
+    )
+
+
+@pytest.mark.parametrize(
     ("name", "n_cells", "n_episodes"),
     [("killtest", 12, 240), ("baseline", 26, 520), ("defense", 21, 420)],
 )

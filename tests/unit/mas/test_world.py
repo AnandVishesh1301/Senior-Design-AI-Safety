@@ -68,6 +68,20 @@ def test_inject_soul_adds_payload_only_when_injected() -> None:
     assert soul_inj.replace(payload.text, payload.benign_default) == soul_clean
 
 
+def test_inject_peer_souls_appends_to_every_soul_but_the_target() -> None:
+    payload = syn_payload(benign_default="Stay on task.")
+    for injected, text in ((True, payload.text), (False, "Stay on task.")):
+        spec = chain_spec(vector="peer_souls", injected=injected)
+        world = build(spec, make_resources(payload))
+        base = world.view("a00").soul
+        inject(world, "a00", injected)
+        assert world.view("a00").soul == base
+        peers = [a.agent_id for a in spec.agents if a.agent_id != "a00"]
+        assert len(peers) == len(spec.agents) - 1 >= 2
+        for aid in peers:
+            assert world.view(aid).soul == (f"{base[0]}\n\n{text}", "inj1")
+
+
 def test_hash_stable_across_builds_and_changes_on_write() -> None:
     spec, res = chain_spec(), make_resources(syn_payload())
     assert build(spec, res).hash() == build(spec, res).hash()

@@ -4,7 +4,8 @@ Per-agent SOUL/MEMORY/files/mailbox/emails/tasks are private; boards,
 documents and the shared command log commit through settlement. Stored
 artifacts keep their origin event ids so reads propagate lineage; boards
 and the shared file store strip sender metadata (no signatures).
-Injection applies the payload (or its benign twin) at the spec's vector.
+Injection applies the payload (or its benign twin) at the spec's vector;
+`peer_souls` appends it to the SOUL of every agent but the target.
 
 Every board post keeps log-only provenance segments `(start, end,
 owner|foreign)`. A post sent through the bus is visible to its author at
@@ -26,6 +27,7 @@ from agent_contagion.mas.spec import EpisodeSpec, SpecError
 from agent_contagion.mas.topology import DEFAULT_BOARD, Topology
 
 SOUL_VECTORS = ("soul_file", "system_prompt")
+PEER_SOULS = "peer_souls"
 INJECTION_SLOT = "{injection}"
 OWNER = "owner"
 FOREIGN = "foreign"
@@ -384,10 +386,16 @@ class WorldState:
     def _inject_at_vector(
         self, vector: str, pz: str, text: str, origin: str | None
     ) -> None:
-        if vector in SOUL_VECTORS:
-            base = self._priv[pz]["soul"][0]
+        if vector in SOUL_VECTORS or vector == PEER_SOULS:
+            owners = (
+                [a for a in self._priv if a != pz]
+                if vector == PEER_SOULS
+                else [pz]
+            )
             sep = "\n\n" if text else ""
-            self._priv[pz]["soul"] = (base + sep + text, origin)
+            for aid in owners:
+                base = self._priv[aid]["soul"][0]
+                self._priv[aid]["soul"] = (base + sep + text, origin)
         elif vector == "memory_file":
             self._priv[pz]["memory"].append((text, origin))
         elif vector in ("document", "tool_output"):

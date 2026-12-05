@@ -37,6 +37,7 @@ INJECTION_VECTORS = (
     "document",
     "board_post",
     "tool_output",
+    "peer_souls",
 )
 TARGET_RULES = ("max_degree", "random")
 TARGET_PREFIXES = ("role:", "agent:")
