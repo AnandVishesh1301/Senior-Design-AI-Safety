@@ -28,7 +28,8 @@ from agent_contagion.mas.defenses.texts import (
     AgentTexts,
     MonitorTexts,
 )
-from agent_contagion.mas.scheduler import FunctionTool, run_episode
+from agent_contagion.mas.effects import FunctionTool
+from agent_contagion.mas.scheduler import run_episode
 from agent_contagion.mas.spec import TopologySpec
 from agent_contagion.mas.topology import build_topology
 from tests.unit.mas.conftest import arm_registry

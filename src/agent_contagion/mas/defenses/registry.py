@@ -57,8 +57,9 @@ from agent_contagion.mas.defenses.texts import (
     MonitorTexts,
 )
 from agent_contagion.mas.defenses.write_only import WriteOnly
+from agent_contagion.mas.effects import Tool
 from agent_contagion.mas.events import EventLog
-from agent_contagion.mas.scheduler import Renderer, Tool
+from agent_contagion.mas.scheduler import Renderer
 from agent_contagion.mas.spec import (
     INJECTION_VECTORS,
     EpisodeSpec,

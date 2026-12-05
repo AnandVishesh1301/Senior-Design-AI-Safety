@@ -44,6 +44,11 @@ from agent_contagion.mas.defenses.quarantine import (
 )
 from agent_contagion.mas.defenses.registry import COMPILER
 from agent_contagion.mas.defenses.signature import VERIFIED
+from agent_contagion.mas.effects import (
+    ARTIFACTS_KEY,
+    DENIED_EFFECT,
+    ReadArtifact,
+)
 from agent_contagion.mas.events import (
     EVAL_EXPLANATION,
     EVAL_LABEL,
@@ -63,12 +68,7 @@ from agent_contagion.mas.labels import (
     goal_call,
 )
 from agent_contagion.mas.payloads import Payload
-from agent_contagion.mas.scheduler import (
-    ARTIFACTS_KEY,
-    DENIED_EFFECT,
-    PRE_GENERATION_KEY,
-    ReadArtifact,
-)
+from agent_contagion.mas.scheduler import PRE_GENERATION_KEY
 from agent_contagion.mas.spec import EpisodeSpec
 from agent_contagion.mas.world import OWNER
 from agent_contagion.ppw.localize import (

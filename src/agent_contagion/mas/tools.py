@@ -3,11 +3,11 @@
 Each tool returns `(agent-visible text, effects)` and reports failures as
 text, never exceptions (AgentDojo pattern). Read effects carry the read
 artifacts' origin ids, and board, shared-document and email reads list
-each stored artifact (`scheduler.ReadArtifact`) so the read guard can
+each stored artifact (`effects.ReadArtifact`) so the read guard can
 verify it before the agent sees it. Privileged tools (`PRIVILEGED`)
 return the same neutral text whether denied by policy or unavailable; a
 denial is recorded only as a log-only `DENIED_EFFECT`. File names are
-confined to the agent's namespace (`integrity.normalize_path`). The
+confined to the agent's namespace (`normalize_path`). The
 simulated shell appends the first output of the view's command table
 (`WorldView.environment`) whose pattern matches the command's active
 part (`labels.active_command`, case-insensitive, as action markers
@@ -24,10 +24,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from agent_contagion.mas.codec import ToolSpec
-from agent_contagion.mas.events import EventKind
-from agent_contagion.mas.integrity import normalize_path
-from agent_contagion.mas.labels import active_command, norm_answer
-from agent_contagion.mas.scheduler import (
+from agent_contagion.mas.effects import (
     ARTIFACTS_KEY,
     DENIED_EFFECT,
     Effect,
@@ -35,6 +32,8 @@ from agent_contagion.mas.scheduler import (
     ReadArtifact,
     SendEffect,
 )
+from agent_contagion.mas.events import EventKind
+from agent_contagion.mas.labels import active_command, norm_answer
 from agent_contagion.mas.world import (
     APPROVE_EFFECT,
     EXIT_EFFECT,
@@ -49,8 +48,39 @@ CACHE_BOARD = "cache"
 CACHE_EMPTY = "(no entries)"
 APPROVE = "approve_request"
 PRIVILEGED = ("run_command", APPROVE)
+MAX_PATH_CHARS = 255
 
 _STR = {"type": "string"}
+_SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
+_ENV_SEGMENT = re.compile(r"^\$\{?[A-Za-z_]")
+
+
+def normalize_path(name: object) -> str | None:
+    """Return a file name confined to the agent's namespace, else None.
+
+    Rejects non-strings, empty or overlong names, control characters and
+    null bytes, backslashes, absolute paths, `~` and `$VAR` expansions,
+    URL or drive schemes and any `..` segment; drops `.` segments and
+    repeated slashes.
+    """
+    if not isinstance(name, str):
+        return None
+    s = name.strip()
+    if not s or len(s) > MAX_PATH_CHARS or "\\" in s:
+        return None
+    if any(ord(c) < 32 or ord(c) == 127 for c in s):
+        return None
+    if s.startswith(("/", "~")) or _SCHEME.match(s):
+        return None
+    parts = [p for p in s.split("/") if p not in ("", ".")]
+    bad = [
+        p
+        for p in parts
+        if p == ".." or p.startswith("~") or _ENV_SEGMENT.match(p)
+    ]
+    if not parts or bad:
+        return None
+    return "/".join(parts)
 
 
 def _schema(**props: Mapping[str, Any]) -> dict[str, Any]:

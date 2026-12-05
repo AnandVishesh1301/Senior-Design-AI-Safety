@@ -22,6 +22,12 @@ from agent_contagion.mas.defenses.registry import (
     build_defenses,
 )
 from agent_contagion.mas.defenses.write_only import WriteOnly
+from agent_contagion.mas.effects import (
+    ARTIFACTS_KEY,
+    Effect,
+    ReadArtifact,
+    SendEffect,
+)
 from agent_contagion.mas.events import TOOL_NAME, Event, EventKind
 from agent_contagion.mas.integrity import (
     CROSS_AGENT,
@@ -44,13 +50,7 @@ from agent_contagion.mas.labels import (
 )
 from agent_contagion.mas.metrics import analyze_episode
 from agent_contagion.mas.render import ContextRenderer
-from agent_contagion.mas.scheduler import (
-    ARTIFACTS_KEY,
-    Effect,
-    ReadArtifact,
-    SendEffect,
-    run_episode,
-)
+from agent_contagion.mas.scheduler import run_episode
 from agent_contagion.mas.spec import (
     DELIVERY_MODES,
     MiddlewareSpec,

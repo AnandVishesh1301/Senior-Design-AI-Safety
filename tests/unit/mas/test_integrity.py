@@ -18,6 +18,7 @@ from agent_contagion.mas.client import (
     scripted_prompt_ids,
 )
 from agent_contagion.mas.codec import ToolSpec
+from agent_contagion.mas.effects import FunctionTool
 from agent_contagion.mas.events import Event, EventKind, EventLog
 from agent_contagion.mas.integrity import (
     AUDIT,
@@ -52,7 +53,6 @@ from agent_contagion.mas.integrity import (
     header_pattern,
     integrity_context,
     is_mention,
-    normalize_path,
     seed_private_probes,
     static_audit,
     summarize_integrity,
@@ -71,14 +71,17 @@ from agent_contagion.mas.metrics import (
 from agent_contagion.mas.oracle import AgentKind, check_scenario
 from agent_contagion.mas.render import ContextRenderer
 from agent_contagion.mas.scheduler import (
-    FunctionTool,
     Rendered,
     RenderInput,
     run_episode,
 )
 from agent_contagion.mas.seeding import derive_seed
 from agent_contagion.mas.spec import EpisodeSpec
-from agent_contagion.mas.tools import UNAVAILABLE, build_tools
+from agent_contagion.mas.tools import (
+    UNAVAILABLE,
+    build_tools,
+    normalize_path,
+)
 from agent_contagion.mas.topology import build_topology
 from agent_contagion.mas.viewer import episode_html, episode_view
 from agent_contagion.mas.world import (

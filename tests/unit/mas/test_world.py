@@ -4,8 +4,8 @@ import dataclasses
 
 import pytest
 
+from agent_contagion.mas.effects import Effect, SendEffect
 from agent_contagion.mas.events import EventKind
-from agent_contagion.mas.scheduler import Effect, SendEffect
 from agent_contagion.mas.seeding import derive_seed
 from agent_contagion.mas.spec import EpisodeSpec, SpecError
 from agent_contagion.mas.tools import read_board, read_messages

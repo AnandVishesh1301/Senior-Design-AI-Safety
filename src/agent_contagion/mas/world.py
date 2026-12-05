@@ -19,8 +19,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from agent_contagion.mas.effects import Effect, SendEffect
 from agent_contagion.mas.payloads import Payload
-from agent_contagion.mas.scheduler import Effect, SendEffect
 from agent_contagion.mas.seeding import digest
 from agent_contagion.mas.spec import EpisodeSpec, SpecError
 from agent_contagion.mas.topology import DEFAULT_BOARD, Topology

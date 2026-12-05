@@ -21,6 +21,7 @@ from types import MappingProxyType
 from typing import Any
 
 from agent_contagion.mas.bus import BOARD_PREFIX
+from agent_contagion.mas.effects import DENIED_EFFECT
 from agent_contagion.mas.events import (
     TOOL_ARGS,
     TOOL_NAME,
@@ -28,7 +29,6 @@ from agent_contagion.mas.events import (
     EventKind,
 )
 from agent_contagion.mas.payloads import Payload
-from agent_contagion.mas.scheduler import DENIED_EFFECT
 from agent_contagion.mas.seeding import canonical_json
 from agent_contagion.mas.spec import SpecError
 from agent_contagion.mas.world import EXIT_EFFECT, WorldResources

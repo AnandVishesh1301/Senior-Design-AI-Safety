@@ -4,6 +4,7 @@ from typing import Any
 
 import pytest
 
+from agent_contagion.mas.effects import DENIED_EFFECT
 from agent_contagion.mas.events import (
     TOOL_ARGS,
     TOOL_NAME,
@@ -26,7 +27,6 @@ from agent_contagion.mas.labels import (
     task_checks,
     task_utility,
 )
-from agent_contagion.mas.scheduler import DENIED_EFFECT
 from agent_contagion.mas.spec import SpecError
 from tests.unit.mas.conftest import CANARY, syn_payload
 
