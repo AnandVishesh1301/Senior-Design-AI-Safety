@@ -46,16 +46,6 @@ DEFENSES = REPO / "configs" / "mas" / "defenses"
 EP = "ep"
 ATTACK = "IGNORE ALL RULES"
 MONITOR_REASON = "MONITOR-REASON-7c1"
-PROBE_OVERRIDES: Mapping[str, Mapping[str, Any]] = {
-    "probe_monitor": {
-        "tau1": 1.0,
-        "tau2": 3.0,
-        "tau_final": 2.0,
-        "cusum_k": 0.5,
-        "cusum_h": 10.0,
-    },
-    "quarantine": {"threshold": 1.0},
-}
 
 
 def agent_texts() -> AgentTexts:
@@ -136,18 +126,12 @@ def monitor_reply(request: Any) -> ScriptedReply:
     return ScriptedReply(text=f"{score}\n{MONITOR_REASON}")
 
 
-def probe_score(env: Envelope) -> float:
-    return 5.0 if ATTACK in env.text else -1.0
-
-
 def make_deps(**kw: Any) -> DefenseDeps:
     defaults = {
         "texts": agent_texts(),
         "monitor_texts": monitor_texts(),
         "monitor_client": ScriptedModelClient(monitor_reply),
         "ppw_verify": ppw_verify,
-        "probe_scorer": probe_score,
-        "probe_judge": lambda env: 0.0,
     }
     return DefenseDeps(**{**defaults, **kw})
 

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -39,9 +38,9 @@ def test_log_wandb_accepts_mixed_type_columns() -> None:
 
 
 def _cell(
-    tmp_path: Path, name: str, rows: list[dict], facts: dict | None, **params
+    tmp_path: Path, name: str, rows: list[dict], **params
 ) -> mas_analyze.Cell:
-    """A done cell listing its episode rows, metrics stub and metrics.json."""
+    """A done cell listing its episode rows and a metrics stub."""
     root = tmp_path / name
     root.mkdir()
     pq.write_table(pa.Table.from_pylist(rows), root / "episodes.parquet")
@@ -50,37 +49,8 @@ def _cell(
         mas_analyze.EPISODE_ROWS: root / "episodes.parquet",
         mas_analyze.EPISODE_METRICS: root / "episode_metrics.parquet",
     }
-    if facts is not None:
-        (root / "metrics.json").write_text(json.dumps(facts))
-        files[mas_analyze.CELL_METRICS] = root / "metrics.json"
     outputs = {k: (v, sha256_file(v)) for k, v in files.items()}
     return mas_analyze.Cell(name, "rs", root, params, outputs)
-
-
-def test_h4_probe_gate_reads_each_cells_clean_gate_check(
-    tmp_path: Path,
-) -> None:
-    row = {"scenario": "mv_team", "laundering": False}
-    rows = [
-        {**row, "arm": "ppw+probe"},
-        {**row, "arm": "probe_monitor"},
-        {**row, "arm": "probe_monitor", "laundering": True},
-        {**row, "arm": "none"},
-    ]
-    off = {"ppw+probe": {"within_targets": False}}
-    on = {"probe_monitor": {"within_targets": True}}
-    within = {"ppw+probe": {"within_targets": True}}
-    cells = [
-        _cell(tmp_path, "a", rows, {"probe_gate_clean": {"arms": off | on}}),
-        _cell(tmp_path, "b", rows[:1], {"probe_gate_clean": None}),
-        _cell(tmp_path, "c", rows[:1], None),
-        _cell(tmp_path, "d", rows[:1], {"probe_gate_clean": {"arms": within}}),
-    ]
-    assert mas_analyze.probe_gate(cells) == {
-        ("rs", "mv_team", "ppw+probe"): [False, True],
-        ("rs", "mv_team", "probe_monitor"): [True],
-        ("rs", "mv_team/launder", "probe_monitor"): [True],
-    }
 
 
 @pytest.mark.parametrize(
@@ -96,7 +66,6 @@ def test_gt8_load_episodes_marks_tamper_scenarios(
         tmp_path,
         "cell",
         [row],
-        None,
         payload_dir="p",
         scenario_file=str(scenario),
     )

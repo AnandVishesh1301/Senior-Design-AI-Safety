@@ -1,4 +1,4 @@
-"""W&B tables of the MAS, probe and PPW aggregate pipelines take mixed types."""
+"""W&B tables of the MAS and PPW aggregate pipelines take mixed types."""
 
 from __future__ import annotations
 
@@ -7,7 +7,6 @@ from typing import Any
 
 import pipelines.mas_episodes as mas_episodes
 import pipelines.ppw_aggregate as ppw_aggregate
-import pipelines.probe_train_eval as probe_train_eval
 
 
 class FakeRun:
@@ -37,25 +36,6 @@ def test_mas_episodes_log_wandb_accepts_mixed_type_columns() -> None:
         ["t_first", "never", None, None],
         ["n_episodes", 4, None, None],
     ]
-
-
-def test_probe_train_eval_log_wandb_accepts_mixed_type_columns() -> None:
-    run = FakeRun()
-    rows = [
-        {"status": "ok", "split": "in_family", "auroc": 0.91},
-        {"status": "ok", "split": "stripped", "auroc": "unavailable"},
-        {"status": "skipped", "split": "x", "auroc": None},
-    ]
-    metrics = {
-        "go": True,
-        "headline": {"auroc": 0.91},
-        "guards": {"leak": {"value": 0.0}},
-    }
-    probe_train_eval._log_wandb(run, rows, metrics)
-    table = run.logged[0]["detectors"]
-    assert table.columns == ["auroc", "split", "status"]
-    assert [r[0] for r in table.data] == [0.91, "unavailable"]
-    assert run.summary == {"guard/leak": 0.0}
 
 
 def test_ppw_aggregate_log_wandb_accepts_mixed_type_columns(

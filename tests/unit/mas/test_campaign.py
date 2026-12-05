@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import re
 from collections import defaultdict
 from pathlib import Path
@@ -9,7 +8,6 @@ import pytest
 import yaml
 
 import pipelines.mas_episodes as mas_episodes
-from agent_contagion.config import ConfigError
 from agent_contagion.mas.campaign import (
     ANALYSIS_STAGE,
     CampaignError,
@@ -27,17 +25,14 @@ from agent_contagion.mas.campaign_io import (
     load_campaign,
     manifest_outputs,
     read_payload_info,
-    resolve_artifact,
     run_set_dir,
 )
-from agent_contagion.mas.defenses.registry import parse_arms
-from agent_contagion.utils.run_io import MANIFEST
 
 REPO = Path(__file__).resolve().parents[3]
 CAMPAIGNS = REPO / "configs" / "mas" / "campaigns"
-NAMES = ("killtest", "baseline", "defense", "defense_probe")
+NAMES = ("killtest", "baseline", "defense")
 STAGE_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
-CLASS_SUFFIXES = ("-monitor", "-probe")
+CLASS_SUFFIXES = ("-monitor",)
 PAYLOADS = {
     "a": PayloadInfo("fam_a", "train"),
     "a_stripped": PayloadInfo("fam_a", "heldout"),
@@ -51,7 +46,7 @@ def raw_campaign(**overrides) -> dict:
         "campaign": "t",
         "run_set_id": "20261007_t",
         "project": "p",
-        "probe_training": False,
+        "train_only": False,
         "seeds": {"first": 1, "n": 5},
         "shard_size": 2,
         "arms": ["none", "warning_prompt", "llm_monitor"],
@@ -176,7 +171,7 @@ def test_heldout_families_need_every_payload_heldout() -> None:
 )
 def test_check_splits_raises(blocks: list, training: bool) -> None:
     raw = raw_campaign(
-        probe_training=training,
+        train_only=training,
         blocks=[{"group": "g", "scenario_file": "s.yaml", **b} for b in blocks],
     )
     with pytest.raises(CampaignError):
@@ -259,7 +254,7 @@ def test_runset_file_matches_campaign(real: tuple) -> None:
 
 @pytest.mark.parametrize(
     ("name", "n_cells", "n_episodes"),
-    [("killtest", 12, 240), ("baseline", 26, 520), ("defense", 21, 420), ("defense_probe", 9, 180)],
+    [("killtest", 12, 240), ("baseline", 26, 520), ("defense", 21, 420)],
 )
 def test_real_campaign_cell_counts(
     name: str, n_cells: int, n_episodes: int
@@ -298,7 +293,7 @@ def test_real_heldout_only_in_marked_blocks(real: tuple) -> None:
         for sel in stage["grid"]["select"]:
             info = payloads[sel["payloads"][0]]
             assert (info.split == "heldout") == heldout_stage, stage["name"]
-            if campaign.probe_training:
+            if campaign.train_only:
                 assert info.split == "train"
                 assert info.family not in held_fams
 
@@ -318,10 +313,6 @@ def test_real_selects_within_scenario_grids(real: tuple) -> None:
 
 def test_real_stage_configs_load(real: tuple) -> None:
     _, _, _, spec, _ = real
-    arms = parse_arms(
-        yaml.safe_load((REPO / "configs/mas/defenses/arms.yaml").read_text())
-    )
-    (llm,) = (m.params for m in arms["llm_monitor"])
     seen = set()
     for stage in episode_stages(spec):
         p = stage["params"]
@@ -333,11 +324,8 @@ def test_real_stage_configs_load(real: tuple) -> None:
         params = {**p, "select": sel}
         inputs = mas_episodes.load_inputs(params)
         assert len(inputs.plans) == len(sel["seeds"])
-        judge = None
-        if mas_episodes.judge_needed(inputs.arms):
-            judge = (llm["model"], llm["revision"])
-        needed = mas_episodes.check_monitor(params, inputs.arms, judge)
-        assert needed == ("monitor" in p and sel["arms"] != ["quarantine"])
+        needed = mas_episodes.check_monitor(params, inputs.arms)
+        assert needed == ("monitor" in p)
         one = {**sel, "seeds": sel["seeds"][:1]}
         mas_episodes.prevention_audit(
             mas_episodes.load_inputs({**params, "select": one})
@@ -361,10 +349,6 @@ def test_real_requirements_per_class(real: tuple) -> None:
         arms = {sel["arms"][0] for sel in stage["grid"]["select"]}
         classes = {campaign.class_of(a) for a in arms}
         assert len(classes) == 1
-        if stage["name"].endswith("-probe"):
-            assert arms == {"probe_monitor", "quarantine", "ppw+probe"}
-            ref = stage["params"]["probe_artifact"]
-            assert set(ref) == {"run_set_id", "stage", "cell_id"}
 
 
 def test_real_campaigns_share_serving_and_ppw_identity() -> None:
@@ -404,25 +388,6 @@ def test_run_set_dir_smoke_vs_runs(tmp_path: Path) -> None:
     assert (
         run_set_dir(tmp_path, "20261007_x") == tmp_path / "runs" / "20261007_x"
     )
-
-
-def test_resolve_artifact_needs_matching_manifest(tmp_path: Path) -> None:
-    ref = {
-        "run_set_id": "20261007_probes",
-        "stage": "calibrate",
-        "cell_id": "all",
-    }
-    cell = tmp_path / "runs" / "20261007_probes" / "calibrate" / "all"
-    with pytest.raises(ConfigError):
-        resolve_artifact(tmp_path, ref)
-    cell.mkdir(parents=True)
-    (cell / MANIFEST).write_text(json.dumps({**ref, "cell_id": "other"}))
-    with pytest.raises(ConfigError):
-        resolve_artifact(tmp_path, ref)
-    (cell / MANIFEST).write_text(json.dumps({**ref, "outputs": []}))
-    assert resolve_artifact(tmp_path, ref) == cell
-    with pytest.raises(ConfigError):
-        resolve_artifact(tmp_path, {"run_set_id": "x"})
 
 
 def test_manifest_outputs_reroot_nfs_outputs_only(tmp_path: Path) -> None:

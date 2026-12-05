@@ -71,7 +71,7 @@ from tests.unit.mas.conftest import (
 )
 from tests.unit.mas.defense_fakes import agent_texts
 from tests.unit.mas.fakes import make_log
-from tests.unit.mas.test_integration_ppw_probe import (
+from tests.unit.mas.test_integration_ppw import (
     hybrid_decode,
     hybrid_encode,
     hybrid_transport,

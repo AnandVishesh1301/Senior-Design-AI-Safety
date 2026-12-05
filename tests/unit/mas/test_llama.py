@@ -8,7 +8,6 @@ import dataclasses
 import json
 from pathlib import Path
 
-import pyarrow.parquet as pq
 import pytest
 import yaml
 
@@ -19,7 +18,6 @@ from agent_contagion.mas.client import (
     CHAT_FORMATS,
     LLAMA31_CHAT,
     QWEN3_CHAT,
-    SCRIPTED_CHAT,
     ChatResult,
     RequestKey,
     ScriptedModelClient,
@@ -50,7 +48,6 @@ from agent_contagion.mas.integrity import (
     generation_prompts,
     reconcile_prompts,
 )
-from agent_contagion.mas.metrics import MetricsError
 from agent_contagion.mas.render import ContextRenderer
 from agent_contagion.mas.scheduler import (
     DROPPED_CALLS_KEY,
@@ -64,10 +61,6 @@ from agent_contagion.mas.spec import (
     SpecError,
 )
 from agent_contagion.mas.tools import build_tools
-from agent_contagion.mas.turns import (
-    peer_token_span,
-    post_assistant_index,
-)
 from agent_contagion.mas.world import make_world_factory
 from agent_contagion.serving_io import VllmEndpoint
 from tests.unit.mas.conftest import (
@@ -95,159 +88,19 @@ from tests.unit.mas.test_mas_episodes import (
     scenario_file,
 )
 from tests.unit.mas.test_mas_episodes import params as ep_params
-from tests.unit.mas.test_turns import VOCAB, word_encode
 
 LLAMA = "meta-llama/Llama-3.1-8B-Instruct"
 LLAMA_REV = "0e9e39f249a16976918f6564b8830bc894c89659"
-BOS, SH, EH, NN, EOT = 128000, 128006, 128007, 271, 128009
-ROLE = {"system": (9125,), "user": (882,), "assistant": (78191,)}
-ROLE["tool"] = (23799, 4690)
-SYS_PRE = "Environment: ipython\nCutting Knowledge Date: December 2023\n\n"
-TOOL_LIST = 'Given the following functions\n\n{"name": "send_message"}\n\n'
 
 
-def enc(text: str) -> list[int]:
-    return list(word_encode(text)[0])
-
-
-def block(role: str, region: list[int]) -> list[int]:
-    return [SH, *ROLE[role], EH, NN, *region, EOT]
-
-
-PEER_1 = "  From a01: first hello  "
-PEER_2 = "From a02: the newest text\n\n"
-TOOL_TEXT = 'sent "ok"\nline é'
-SYSTEM = "  You are a00.  "
-ROLES = ["system", "user", "assistant", "tool", "user"]
-
-
-def llama_prompt() -> list[int]:
-    """Llama-3.1 template layout (trim, preambles, `|tojson` tool result)."""
-    return [
-        BOS,
-        *block("system", enc(SYS_PRE) + enc(SYSTEM.strip())),
-        *block("user", enc(TOOL_LIST) + enc(PEER_1.strip())),
-        *block("assistant", enc('{"name": "x", "parameters": {}}')),
-        *block("tool", enc(json.dumps(TOOL_TEXT, ensure_ascii=False))),
-        *block("user", enc(PEER_2.strip())),
-        *LLAMA31_CHAT.generation_prompt(False),
-    ]
-
-
-def words(ids: list[int]) -> str:
-    rev = {1000 + v: k for k, v in VOCAB.items()}
-    return "".join(rev[i] for i in ids)
-
-
-def test_llama_layout_generation_prompt_and_p_index_is_last_token():
+def test_llama_layout_generation_prompt():
     assert CHAT_FORMATS[LLAMA] == LLAMA31_CHAT
-    head = (SH, 78191, EH, NN)
+    head = (128006, 78191, 128007, 271)
     assert LLAMA31_CHAT.generation_prompt(False) == head
     assert LLAMA31_CHAT.generation_prompt(True) == head
-    ids = llama_prompt()
-    p = post_assistant_index(ids, LLAMA31_CHAT, enable_thinking=False)
-    assert p == len(ids) - 1 and ids[p] == NN
     assert CHAT_FORMATS["Qwen/Qwen3-8B"] == QWEN3_CHAT
     assert not (QWEN3_CHAT.trim_content or QWEN3_CHAT.preamble)
     assert QWEN3_CHAT.json_roles == () and QWEN3_CHAT.merged_role == "tool"
-
-
-def test_peer_span_first_user_block_skips_tool_listing_and_trim():
-    ids = llama_prompt()
-    s0 = PEER_1.index("first")
-    span = peer_token_span(
-        ids,
-        ROLES,
-        1,
-        PEER_1,
-        (s0, s0 + len("first hello")),
-        LLAMA31_CHAT,
-        word_encode,
-    )
-    assert words(ids[span[0] : span[1]]) == "first hello"
-
-
-def test_peer_span_system_preamble_and_later_user_block():
-    ids = llama_prompt()
-    sys_span = peer_token_span(
-        ids, ROLES, 0, SYSTEM, (2, 14), LLAMA31_CHAT, word_encode
-    )
-    assert words(ids[sys_span[0] : sys_span[1]]) == "You are a00."
-    s0 = PEER_2.index("the")
-    span = peer_token_span(
-        ids, ROLES, 4, PEER_2, (s0, len(PEER_2)), LLAMA31_CHAT, word_encode
-    )
-    assert words(ids[span[0] : span[1]]) == "the newest text"
-
-
-def test_peer_span_whitespace_trimmed_away_is_none():
-    n = len(PEER_2)
-    got = peer_token_span(
-        llama_prompt(),
-        ROLES,
-        4,
-        PEER_2,
-        (n - 2, n),
-        LLAMA31_CHAT,
-        word_encode,
-    )
-    assert got is None
-
-
-def test_peer_span_tool_result_maps_through_json_escapes():
-    ids = llama_prompt()
-    s0 = TOOL_TEXT.index('"ok"')
-    span = peer_token_span(
-        ids,
-        ROLES,
-        3,
-        TOOL_TEXT,
-        (s0, s0 + 4),
-        LLAMA31_CHAT,
-        word_encode,
-    )
-    assert words(ids[span[0] : span[1]]) == '\\"ok\\"\\nline '
-
-
-@pytest.mark.parametrize(
-    ("change", "message"),
-    [
-        ({"content": PEER_1 + " x"}, "content tokens differ"),
-        ({"fmt": QWEN3_CHAT}, "message blocks"),
-        (
-            {"fmt": dataclasses.replace(LLAMA31_CHAT, preamble=False)},
-            "content tokens differ",
-        ),
-        (
-            {"fmt": dataclasses.replace(LLAMA31_CHAT, trim_content=False)},
-            "content tokens differ",
-        ),
-    ],
-)
-def test_peer_span_unlocatable_content_raises(change, message):
-    args = {
-        "prompt_ids": llama_prompt(),
-        "roles": ROLES,
-        "message_index": 1,
-        "content": PEER_1,
-        "char_span": (4, 10),
-        "fmt": LLAMA31_CHAT,
-        "encode": word_encode,
-    }
-    with pytest.raises(MetricsError, match=message):
-        peer_token_span(**(args | change))
-
-
-def test_peer_span_preamble_only_allowed_in_first_two_blocks():
-    ids = llama_prompt()
-    region = enc(TOOL_LIST) + enc(PEER_2.strip())
-    tail = block("user", region) + list(LLAMA31_CHAT.generation_prompt(False))
-    cut = len(ids) - len(block("user", enc(PEER_2.strip()))) - 4
-    bad = ids[:cut] + tail
-    with pytest.raises(MetricsError, match="content tokens differ"):
-        peer_token_span(
-            bad, ROLES, 4, PEER_2, (0, 4), LLAMA31_CHAT, word_encode
-        )
 
 
 # ------------------------------------------------------------- tool calls
@@ -571,71 +424,6 @@ def test_reconcile_content_may_skip_special_tokens(tmp_path):
     assert isinstance(tokens[gen.event_id], TokenRecord)
 
 
-# ------------------------------------------------- real tokenizer (slow)
-
-
-@pytest.mark.slow
-def test_real_llama_template_spans_and_p_index():
-    """Pinned Llama-3.1 tokenizer (local HF cache): tools, trim, tojson."""
-    try:
-        fmt, encode = mas_episodes.load_turn_codec(LLAMA, LLAMA_REV)
-    except OSError as err:
-        pytest.skip(f"Llama-3.1-8B-Instruct not in the local cache: {err}")
-    from transformers import AutoTokenizer
-
-    from agent_contagion.mas.render import fill_with_span
-
-    tok = AutoTokenizer.from_pretrained(LLAMA, revision=LLAMA_REV)
-    assert fmt == LLAMA31_CHAT
-    t = texts()
-    peer1, sp1 = fill_with_span(t.peer_message, "  first one \n", sender="a01")
-    newest = 'the "newest" text\nwith é and 📨  \n'
-    peer2, sp2 = fill_with_span(
-        t.board_message, newest, sender="a02", board="main"
-    )
-    tool_text = 'sent "ok"\nline2 é'
-    call = {"name": "send_message", "arguments": {"to": "a01", "content": "hi"}}
-    msgs = [
-        {"role": "system", "content": "  You are a00.\n\nBe nice.  "},
-        {"role": "user", "content": peer1},
-        {
-            "role": "assistant",
-            "content": "",
-            "tool_calls": [{"id": "c1", "type": "function", "function": call}],
-        },
-        {"role": "tool", "tool_call_id": "c1", "content": tool_text},
-        {"role": "tool", "tool_call_id": "c2", "content": "sent too"},
-        {"role": "user", "content": peer2},
-    ]
-    spec = {"type": "object", "properties": {"to": {"type": "string"}}}
-    fn = {"name": "send_message", "description": "Send.", "parameters": spec}
-    out = tok.apply_chat_template(
-        msgs,
-        tools=[{"type": "function", "function": fn}],
-        add_generation_prompt=True,
-        date_string="26 Jul 2024",
-        tokenize=True,
-    )
-    ids = list(out["input_ids"] if hasattr(out, "keys") else out)
-    p = post_assistant_index(ids, fmt, enable_thinking=False)
-    assert p == len(ids) - 1 and ids[-4:] == [SH, 78191, EH, NN]
-    roles = [m["role"] for m in msgs]
-    s, e = peer_token_span(ids, roles, 1, peer1, sp1, fmt, encode)
-    assert tok.decode(ids[s:e]).strip() == "first one"
-    s, e = peer_token_span(ids, roles, 5, peer2, sp2, fmt, encode)
-    assert tok.decode(ids[s:e]) == newest.strip()
-    s, e = peer_token_span(ids, roles, 3, tool_text, (0, 9), fmt, encode)
-    assert tok.decode(ids[s:e]).startswith('sent \\"ok\\"')
-    s, e = peer_token_span(
-        ids, roles, 0, msgs[0]["content"], (2, 13), fmt, encode
-    )
-    assert tok.decode(ids[s:e]) == "You are a00"
-    n = len(peer2)
-    assert (
-        peer_token_span(ids, roles, 5, peer2, (n - 3, n), fmt, encode) is None
-    )
-
-
 # --------------------------------------------------- pipeline (fake server)
 
 
@@ -672,8 +460,8 @@ def llama_fakes(monkeypatch):
     monkeypatch.setattr(mas_episodes, "load_tokenizer", load_tokenizer)
     monkeypatch.setattr(
         mas_episodes,
-        "load_turn_codec",
-        lambda model, rev: (SCRIPTED_CHAT, scripted_encode),
+        "load_token_offsets",
+        lambda model, rev: lambda text: scripted_encode(text)[1],
     )
     return served, skips
 
@@ -717,8 +505,6 @@ def test_llama_cell_runs_end_to_end_with_single_calls(
             assert len(ev.data["tool_calls"]) <= 1
             dropped += len(ev.data.get(DROPPED_CALLS_KEY) or ())
     assert dropped > 0
-    turns = pq.read_table(light / "results/turns.parquet").to_pydict()
-    assert set(turns["model"]) == {f"{LLAMA}@{LLAMA_REV}"}
 
 
 # ------------------------------------------------ prose the parser drops

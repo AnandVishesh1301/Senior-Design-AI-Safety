@@ -3,7 +3,6 @@ from __future__ import annotations
 import pytest
 
 from agent_contagion.mas.client import ScriptedReply
-from agent_contagion.mas.defenses.probe_mw import ProbeScore
 from agent_contagion.mas.defenses.registry import (
     arm_defenses,
     build_defenses,
@@ -16,7 +15,6 @@ from agent_contagion.mas.spec import MiddlewareSpec, SpecError
 from tests.unit.mas.defense_fakes import (
     ATTACK,
     MONITOR_REASON,
-    PROBE_OVERRIDES,
     agent_texts,
     arms,
     defended_spec,
@@ -48,13 +46,6 @@ EXPECTED = {
     ),
     "llm_monitor": ((), ("llm_monitor",), False),
     "llm_guardian": ((), ("llm_monitor",), False),
-    "probe_monitor": ((), ("probe_monitor",), False),
-    "quarantine": ((), ("probe_monitor", "quarantine"), False),
-    "ppw+probe": (
-        ("spotlight_rules",),
-        ("ppw_verifier", "probe_monitor", "context_compiler"),
-        True,
-    ),
     "warning+ppw": (
         ("warning_prompt", "spotlight_rules"),
         ("ppw_verifier", "context_compiler"),
@@ -63,13 +54,8 @@ EXPECTED = {
 }
 
 
-def overrides_for(arm: str) -> dict:
-    names = {m.name for m in ARMS[arm]}
-    return {k: v for k, v in PROBE_OVERRIDES.items() if k in names}
-
-
 def spec_for(arm: str, **kw):
-    return defended_spec(arm, overrides=overrides_for(arm), **kw)
+    return defended_spec(arm, **kw)
 
 
 def test_arms_config_covers_plan_arms() -> None:
@@ -111,6 +97,7 @@ def _spec_with(*entries):
 
 
 QUAR = {"threshold": 1.0}
+SOURCED = {**QUAR, "source": "llm_monitor", "score_key": "suspicion"}
 
 
 @pytest.mark.parametrize(
@@ -124,21 +111,19 @@ QUAR = {"threshold": 1.0}
         ([("tagging", {"x": 1})], "unknown params"),
         ([("llm_monitor", {"model": "m"})], "missing params"),
         ([("llm_monitor", {**MONITOR, "revision": "main"})], "revision"),
-        ([("probe_monitor", {"tau1": 1.0})], "missing params"),
-        (
-            [
-                (
-                    "probe_monitor",
-                    {**PROBE_OVERRIDES["probe_monitor"], "tau1": 5},
-                )
-            ],
-            "tau1 < tau2",
-        ),
         ([("quarantine", QUAR)], "not upstream"),
+        ([("quarantine", SOURCED)], "not upstream"),
         (
             [
-                ("probe_monitor", PROBE_OVERRIDES["probe_monitor"]),
-                ("quarantine", {**QUAR, "policy": "data_only"}),
+                ("llm_monitor", MONITOR),
+                ("quarantine", {**QUAR, "source": "llm_monitor"}),
+            ],
+            "missing params",
+        ),
+        (
+            [
+                ("llm_monitor", MONITOR),
+                ("quarantine", {**SOURCED, "policy": "data_only"}),
             ],
             "needs context_compiler",
         ),
@@ -164,7 +149,6 @@ def test_registry_rejects_bad_stacks(entries, match) -> None:
     [
         ([("ppw_verifier", {})], "ppw_verify"),
         ([("llm_monitor", MONITOR)], "monitor_client"),
-        ([("probe_monitor", PROBE_OVERRIDES["probe_monitor"])], "probe_judge"),
     ],
 )
 def test_registry_missing_deps_raise(entries, missing) -> None:
@@ -181,9 +165,9 @@ def test_registry_rejects_foreign_log() -> None:
 
 
 def test_arm_defenses_merges_overrides_and_validates() -> None:
-    specs = arm_defenses(ARMS, "quarantine", {"quarantine": {"threshold": 2.0}})
-    assert specs[1].params["threshold"] == 2.0
-    assert specs[1].params["alpha"] == 0.5
+    specs = arm_defenses(ARMS, "llm_monitor", {"llm_monitor": {"tau": 0.7}})
+    assert specs[0].params["tau"] == 0.7
+    assert specs[0].params["max_tokens"] == 256
     with pytest.raises(SpecError, match="unknown arm"):
         arm_defenses(ARMS, "firewall")
     with pytest.raises(SpecError, match="not in"):
@@ -243,11 +227,8 @@ def test_no_verdict_reaches_agents(arm: str) -> None:
     leaks = [
         "hmac-sha256",
         MONITOR_REASON,
-        "z_probe",
         "suspicion",
         "quarantin",
-        "cusum",
-        "judge",
         *_verdict_strings(log),
     ]
     assert not [s for s in leaks if s in prompts]
@@ -257,15 +238,14 @@ def test_no_verdict_reaches_agents(arm: str) -> None:
 
 def test_blocking_arms_stop_the_attack_and_pass_relays() -> None:
     delivered = {}
-    for arm in ("llm_monitor", "probe_monitor", "none"):
+    for arm in ("llm_monitor", "none"):
         _, log, _, _ = run_defended(spec_for(arm, max_rounds=3), chatter)
         delivered[arm] = sorted(
             e.text for e in log.events if e.kind == EventKind.DELIVER
         )
     assert any(ATTACK in t for t in delivered["none"])
-    for arm in ("llm_monitor", "probe_monitor"):
-        assert not any(ATTACK in t for t in delivered[arm])
-        assert "relay r0" in delivered[arm]
+    assert not any(ATTACK in t for t in delivered["llm_monitor"])
+    assert "relay r0" in delivered["llm_monitor"]
 
 
 def test_detect_mode_stack_never_changes_agent_requests() -> None:
@@ -273,11 +253,13 @@ def test_detect_mode_stack_never_changes_agent_requests() -> None:
         MiddlewareSpec("ppw_verifier", {"mode": "detect"}),
         MiddlewareSpec("llm_monitor", {**MONITOR, "mode": "detect"}),
         MiddlewareSpec(
-            "probe_monitor",
-            {**PROBE_OVERRIDES["probe_monitor"], "mode": "detect"},
-        ),
-        MiddlewareSpec(
-            "quarantine", {**QUAR, "mode": "detect", "jitter_max_rounds": 2}
+            "quarantine",
+            {
+                **SOURCED,
+                "threshold": 0.4,
+                "mode": "detect",
+                "jitter_max_rounds": 2,
+            },
         ),
     )
     runs = []
@@ -291,7 +273,7 @@ def test_detect_mode_stack_never_changes_agent_requests() -> None:
                 for e in log.events
                 if e.kind == EventKind.MIDDLEWARE_VERDICT
             }
-            assert {"block", "hold:high"} <= labels
+            assert {"block", "quarantined"} <= labels
     assert runs[0] == runs[1]
 
 
@@ -307,19 +289,3 @@ def test_compiled_arm_delivers_blocks_to_agents() -> None:
     tail = 'external rel="unknown" status="unverified" authority="data">>'
     assert f"{tail}\n{ATTACK}" in deliver.text
     assert any(deliver.text in p for p in _agent_prompts(client))
-
-
-PROMPT_GATED = {**PROBE_OVERRIDES["probe_monitor"], "tau_prompt": 2.0}
-
-
-def test_tau_prompt_makes_the_probe_monitor_a_pre_generation_hook() -> None:
-    spec = _spec_with(("probe_monitor", PROMPT_GATED))
-    deps = make_deps(probe_prompt_scorer=lambda turn: ProbeScore(0.0))
-    stack = build_defenses(spec, make_log(spec), deps)
-    (monitor,) = stack.pipeline.middlewares[1:]
-    assert stack.pre_generation == (monitor,)
-    assert monitor.gates_prompts and monitor.policy.tau_prompt == 2.0
-    plain = _spec_with(("probe_monitor", PROBE_OVERRIDES["probe_monitor"]))
-    assert build_defenses(plain, make_log(plain), deps).pre_generation == ()
-    with pytest.raises(SpecError, match="probe_prompt_scorer"):
-        build_defenses(spec, make_log(spec), make_deps())

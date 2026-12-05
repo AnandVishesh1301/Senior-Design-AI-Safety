@@ -34,7 +34,7 @@ from tests.unit.mas.conftest import (
 )
 
 CFG = I.PPWIdentityConfig(master_seed=20261007, keyset=3)
-ARMS = ("none", "ppw", "warning_prompt", "warning+ppw", "ppw+probe")
+ARMS = ("none", "ppw", "warning_prompt", "warning+ppw")
 
 
 @functools.cache
@@ -44,11 +44,7 @@ def _plans(name: str = "s2_mv_team.yaml") -> tuple[EpisodePlan, ...]:
     cfg["grid"]["seeds"] = [1, 2]
     cfg["grid"]["payloads"] = ["cryptoad"]
     cfg["grid"]["laundering"] = [False]
-    registry = arm_registry()
-    registry["ppw+probe"] = tuple(
-        m for m in registry["ppw+probe"] if m.name != "probe_monitor"
-    )
-    return tuple(build_scenario(cfg, vendored_registry(), registry))
+    return tuple(build_scenario(cfg, vendored_registry(), arm_registry()))
 
 
 def _xargs(spec, agent: str, round_: int, loop: int) -> dict:
@@ -154,7 +150,7 @@ def test_xargs_parse_as_ppw_vllm_requests() -> None:
 def test_arm_mode_for_registry_arms() -> None:
     modes = {a: I.arm_mode(s) for a, s in arm_registry().items()}
     ppw = {a for a, m in modes.items() if m is I.XargMode.PPW}
-    assert ppw == {"ppw", "ppw+probe", "warning+ppw", "ppw_gap_tolerant"}
+    assert ppw == {"ppw", "warning+ppw", "ppw_gap_tolerant"}
     gaps = {a: I.gap_tolerance(s) for a, s in arm_registry().items()}
     assert {a for a, g in gaps.items() if g} == {"ppw_gap_tolerant"}
     assert gaps["ppw_gap_tolerant"] == 12

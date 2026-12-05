@@ -12,14 +12,16 @@ import yaml
 import pipelines.mas_episodes as mas_episodes
 from agent_contagion.config import CellConfig, ConfigError, Paths
 from agent_contagion.mas.client import (
-    SCRIPTED_CHAT,
     ChatRequest,
     ChatResult,
     ScriptedModelClient,
     ScriptedReply,
     scripted_encode,
 )
+from agent_contagion.mas.ppw_identity import PPWIdentityConfig
+from agent_contagion.mas.ppw_verify_io import root_keys
 from agent_contagion.mas.spec import MiddlewareSpec
+from agent_contagion.ppw.experiments import master_secret
 from agent_contagion.serving_io import VllmEndpoint
 from agent_contagion.utils.run_io import IdentityDriftError
 from tests.unit.mas.conftest import syn_payload
@@ -175,8 +177,8 @@ def fakes(monkeypatch):
     )
     monkeypatch.setattr(
         mas_episodes,
-        "load_turn_codec",
-        lambda model, rev: (SCRIPTED_CHAT, scripted_encode),
+        "load_token_offsets",
+        lambda model, rev: lambda text: scripted_encode(text)[1],
     )
     return served
 
@@ -197,21 +199,7 @@ def test_run_cell_end_to_end_resume_and_drift(tmp_path: Path, fakes) -> None:
     assert {r["status"] for r in rows} == {"completed"}
     assert all(r["reconciled"] for r in rows)
     assert len(list((light / "results/events").glob("*.parquet"))) == 4
-    turns = pq.read_table(light / "results/turns.parquet").to_pydict()
-    assert set(turns["token_shard"]) == {
-        f"raw/tokens/{r['episode_id']}.parquet" for r in rows
-    }
-    suffix = len(SCRIPTED_CHAT.no_think_suffix)
-    assert all(
-        p_index == n - suffix - 1
-        for p_index, n in zip(
-            turns["p_index"], turns["prompt_len"], strict=True
-        )
-    )
-    assert set(turns["serialization"]) == {"inbox_user_turn"}
-    assert set(turns["defense_arm"]) == {"none", "warning_prompt"}
-    spans = [s for s in turns["newest_peer_span"] if s is not None]
-    assert spans and all(0 <= a < b for a, b in spans)
+    assert not (light / "results/turns.parquet").exists()
     assert metrics["metrics_config"]["n_boot"] == 50
     assert metrics["metrics_config"]["detector_fprs"] == [0.01, 0.001]
     pages = sorted(p.name for p in (light / "results/viewer").glob("*.html"))
@@ -386,21 +374,20 @@ def test_load_inputs_takes_arms_from_registry_with_overrides(
 ) -> None:
     scenario = scenario_file(tmp_path)
     cfg = yaml.safe_load(scenario.read_text())
-    cfg["grid"]["arms"] = ["none", "quarantine"]
+    cfg["grid"]["arms"] = ["none", "llm_monitor"]
     scenario.write_text(yaml.safe_dump(cfg))
-    probe = {
-        "tau1": 1.0,
-        "tau2": 3.0,
-        "tau_final": 2.0,
-        "cusum_k": 0.5,
-        "cusum_h": 10.0,
-    }
-    overrides = {"quarantine": {"probe_monitor": probe}}
+    registry = mas_episodes.parse_arms(
+        yaml.safe_load((REPO / "configs/mas/defenses/arms.yaml").read_text())
+    )
+    overrides = {"llm_monitor": {"llm_monitor": {"tau": 0.7}}}
     p = params(scenario, select=None, arm_overrides=overrides)
     inputs = mas_episodes.load_inputs(p)
-    quarantine = [x for x in inputs.plans if x.arm == "quarantine"][0]
-    by_name = {m.name: m.params for m in quarantine.injected.defenses}
-    assert by_name["probe_monitor"] == {"mode": "detect", **probe}
+    monitor = [x for x in inputs.plans if x.arm == "llm_monitor"][0]
+    by_name = {m.name: m.params for m in monitor.injected.defenses}
+    assert by_name["llm_monitor"] == {
+        **registry["llm_monitor"][0].params,
+        "tau": 0.7,
+    }
     assert inputs.arms["none"] == ()
     assert "configs/mas/defenses/arms.yaml" in inputs.files
     with pytest.raises(ConfigError, match="arm_overrides"):
@@ -410,10 +397,7 @@ def test_load_inputs_takes_arms_from_registry_with_overrides(
 def test_load_metrics_config_reads_file_and_param_overrides(tmp_path) -> None:
     default = mas_episodes.load_metrics_config({})
     assert default.n_boot == 10000 and default.attribution == "split"
-    assert default.detectors == {
-        "llm_monitor": "suspicion",
-        "probe_monitor": "z_probe",
-    }
+    assert default.detectors == {"llm_monitor": "suspicion"}
     assert {"drop", "hold"} <= default.flag_rule.actions
     assert "block" in default.flag_rule.labels
     over = mas_episodes.load_metrics_config(
@@ -437,8 +421,8 @@ def test_check_monitor_needs_a_matching_monitor_server() -> None:
     mon = MiddlewareSpec("llm_monitor", {"model": LLAMA, "revision": LLAMA_REV})
     arms = {"none": (), "llm_monitor": (mon,)}
     served = {"model": LLAMA, "revision": LLAMA_REV, "gpu_mem_gb": 20}
-    mas_episodes.check_monitor({"monitor": served}, arms)
-    mas_episodes.check_monitor({}, {"none": ()})
+    assert mas_episodes.check_monitor({"monitor": served}, arms)
+    assert mas_episodes.check_monitor({}, {"none": ()}) is False
     with pytest.raises(ConfigError, match="monitor server"):
         mas_episodes.check_monitor({}, arms)
     with pytest.raises(ConfigError, match="monitor server"):
@@ -457,3 +441,108 @@ def test_registry_monitor_arm_serves_the_pinned_llama() -> None:
     (mon,) = p["llm_monitor"]
     assert (mon.params["model"], mon.params["revision"]) == (LLAMA, LLAMA_REV)
     assert mon.params["temperature"] == 0.0
+
+
+@pytest.mark.parametrize(
+    ("visible", "agent", "aux"),
+    [
+        ("3,5", "3", "5"),
+        (" 4 , 6 , 7", "4", "6"),
+        ("2", "2", "2"),
+        ("", None, None),
+    ],
+)
+def test_gpu_plan_puts_agent_first_and_aux_second(
+    visible: str, agent: str | None, aux: str | None
+) -> None:
+    plan = mas_episodes.gpu_plan(visible)
+    assert (plan.agent, plan.aux) == (agent, aux)
+
+
+@pytest.fixture
+def servers(monkeypatch: pytest.MonkeyPatch) -> list[dict]:
+    served: list[dict] = []
+
+    @contextlib.contextmanager
+    def server(model, revision, log_path, *, extra_args=(), env=None, **kw):
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        with log_path.open("a") as fh:
+            fh.write("INFO GPU KV cache size: 290,000 tokens, Max ...\n")
+        served.append({"model": model, "env": dict(env or {})})
+        yield VllmEndpoint("http://127.0.0.1:9/v1", "k", model, 0, 20.0, 0.4)
+
+    monkeypatch.setattr(mas_episodes, "vllm_server", server)
+    return served
+
+
+def _serve_params(tmp_path: Path) -> dict:
+    p = params(scenario_file(tmp_path))
+    p["serve"] = {**p["serve"], "gpu_mem_gb": 30}
+    p["monitor"] = {
+        "model": LLAMA,
+        "revision": LLAMA_REV,
+        "gpu_mem_gb": 20,
+        "max_model_len": 8192,
+        "cap": 4,
+        "env": {"X": "1"},
+    }
+    return p
+
+
+def test_serve_pins_each_server_to_its_gpu(tmp_path: Path, servers) -> None:
+    p = _serve_params(tmp_path)
+    plan = mas_episodes.gpu_plan("3,5")
+    with mas_episodes.serve(p, [], tmp_path / "logs", {"K": "v"}, plan) as (
+        agents,
+        mon,
+        facts,
+    ):
+        assert mon is not None and mon.cap == 4
+    agent, monitor = servers
+    assert agent["env"] == {"K": "v", "CUDA_VISIBLE_DEVICES": "3"}
+    assert monitor["model"] == LLAMA
+    assert monitor["env"] == {"X": "1", "CUDA_VISIBLE_DEVICES": "5"}
+    assert facts["gpus"] == {"agent": "3", "aux": "5"}
+
+
+def test_serve_skips_an_unneeded_monitor_and_inherits_without_gpus(
+    tmp_path: Path, servers
+) -> None:
+    p = _serve_params(tmp_path)
+    plan = mas_episodes.gpu_plan("")
+    with mas_episodes.serve(
+        p, [], tmp_path / "logs", {}, plan, with_monitor=False
+    ) as (_, mon, _):
+        assert mon is None
+    (agent,) = servers
+    assert "CUDA_VISIBLE_DEVICES" not in agent["env"]
+
+
+def test_serve_and_server_env_refuse_to_set_visible_gpus(
+    tmp_path: Path, servers
+) -> None:
+    p = _serve_params(tmp_path)
+    p["monitor"]["env"] = {"CUDA_VISIBLE_DEVICES": "0"}
+    plan = mas_episodes.gpu_plan("3,5")
+    with (
+        pytest.raises(ConfigError, match="monitor.env"),
+        mas_episodes.serve(p, [], tmp_path / "logs", {}, plan),
+    ):
+        pass
+    bad = {"serve": {**p["serve"], "env": {"CUDA_VISIBLE_DEVICES": "1"}}}
+    with pytest.raises(ConfigError, match="may not set"):
+        mas_episodes.server_env(bad, tmp_path / "k.json")
+
+
+def test_cell_secrets_include_ppw_root_keys(tmp_path: Path) -> None:
+    cfg = PPWIdentityConfig(master_seed=20261007, keyset=3)
+    master, org = root_keys(cfg)
+    assert master == master_secret(20261007) and org != master
+    got = mas_episodes.cell_secrets(
+        {"PPW_KEYRING_PATH": str(tmp_path / "k.json")},
+        ["api-key-123456"],
+        (),
+        root_keys(cfg),
+    )
+    assert master.hex() in got and org.hex() in got
+    assert "api-key-123456" in got

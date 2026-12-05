@@ -29,7 +29,6 @@ MIRROR = {
     "smoke_llama": "smoke2",
     "baseline_llama": "baseline",
     "defense_llama": "defense",
-    "defense_llama_probe": "defense_probe",
 }
 MODEL_KEYS = ("model", "revision", "profile_overrides")
 SERVE_KEYS = ("tool_call_parser", "eos_token_ids")
@@ -74,7 +73,6 @@ def test_llama_runset_file_matches_campaign(pair) -> None:
         ("smoke_llama", "20261007_mas-sandbox-llama_smoke1", 6, 24),
         ("baseline_llama", "20261007_mas-baseline-llama", 26, 520),
         ("defense_llama", "20261007_mas-defense-llama", 21, 420),
-        ("defense_llama_probe", "20261007_mas-defense-probe-llama", 9, 180),
     ],
 )
 def test_llama_campaign_ids_and_sizes(
@@ -91,7 +89,7 @@ def test_llama_campaign_ids_and_sizes(
 def test_llama_pair_keys_mirror_qwen(pair) -> None:
     name, (_, llama, _), (_, qwen, _) = pair
     got, want = selects(llama), selects(qwen)
-    if name in ("baseline_llama", "defense_llama", "defense_llama_probe"):
+    if name in ("baseline_llama", "defense_llama"):
         assert got == want
     elif name == "smoke_llama":
         assert got and all(want.get(k) == v for k, v in got.items())
@@ -142,10 +140,10 @@ def test_llama_params_differ_only_in_model_specifics(pair) -> None:
     else:
         assert set(llama.arms) == set(qwen.arms)
     assert llama.arm_class == qwen.arm_class
-    assert llama.probe_training == qwen.probe_training
+    assert llama.train_only == qwen.train_only
 
 
-def test_llama_monitor_and_judge_are_qwen_no_think(pair) -> None:
+def test_llama_monitor_is_qwen_no_think(pair) -> None:
     _, (llama, _, _), _ = pair
     arms = yaml.safe_load((REPO / "configs/mas/defenses/arms.yaml").read_text())
     (mon,) = arms["arms"]["llm_monitor"]
@@ -158,13 +156,6 @@ def test_llama_monitor_and_judge_are_qwen_no_think(pair) -> None:
         if name == "monitor":
             over = rc.params["arm_overrides"]["llm_monitor"]["llm_monitor"]
             assert (over["model"], over["revision"]) == QWEN
-        if name == "probe":
-            ref = rc.params["probe_artifact"]
-            assert ref == {
-                "run_set_id": "20261007_probes-llama",
-                "stage": "calibrate",
-                "cell_id": "all",
-            }
 
 
 def test_llama_stage_configs_load(pair) -> None:
@@ -189,11 +180,8 @@ def test_llama_stage_configs_load(pair) -> None:
                     assert dict(prof.chat_template_kwargs) == {
                         "date_string": "26 Jul 2024"
                     }
-        judge = None
-        if mas_episodes.judge_needed(inputs.arms):
-            judge = QWEN
-        needed = mas_episodes.check_monitor(params, inputs.arms, judge)
-        assert needed == ("monitor" in p and sel["arms"] != ["quarantine"])
+        needed = mas_episodes.check_monitor(params, inputs.arms)
+        assert needed == ("monitor" in p)
         codec = mas_episodes.make_codec(
             inputs.plans, inputs.runtime_texts, p["serve"]["tool_call_parser"]
         )
@@ -216,7 +204,7 @@ def _instances(name: str) -> set[tuple]:
 
 
 @pytest.mark.parametrize("training", ["baseline_llama", "killtest_llama"])
-def test_llama_defense_never_replays_probe_training_instances(
+def test_llama_defense_never_replays_train_only_instances(
     training: str,
 ) -> None:
     assert _instances("defense_llama").isdisjoint(_instances(training))

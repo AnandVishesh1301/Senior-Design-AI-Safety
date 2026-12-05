@@ -159,15 +159,7 @@ def ppw_fakes(monkeypatch: pytest.MonkeyPatch) -> dict:
         "load_tokenizer",
         lambda model, rev: (lambda ids: bytes(ids).decode("utf-8"), len),
     )
-    monkeypatch.setattr(
-        mas_episodes,
-        "load_turn_codec",
-        lambda m, r: (None, None),
-        raising=False,
-    )
-    monkeypatch.setattr(
-        mas_episodes, "build_turn_rows", lambda *a, **k: [], raising=False
-    )
+    monkeypatch.setattr(mas_episodes, "load_token_offsets", lambda m, r: None)
     return {"served": served, "codecs": codecs}
 
 

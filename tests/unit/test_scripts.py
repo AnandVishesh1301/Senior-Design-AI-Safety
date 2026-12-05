@@ -22,9 +22,6 @@ SCRIPTS = (
     "scripts.mas_episodes",
     "scripts.mas_analyze",
     "scripts.mas_campaign",
-    "scripts.probe_extract",
-    "scripts.probe_judge",
-    "scripts.probe_train_eval",
 )
 
 

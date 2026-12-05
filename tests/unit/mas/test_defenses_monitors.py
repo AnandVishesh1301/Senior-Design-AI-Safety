@@ -7,8 +7,6 @@ import pytest
 from agent_contagion.mas.bus import MiddlewareContractError
 from agent_contagion.mas.client import (
     SAMPLING_FIELDS,
-    ChatRequest,
-    RequestKey,
     ScriptedModelClient,
     ScriptedReply,
     table_responder,
@@ -19,10 +17,6 @@ from agent_contagion.mas.defenses.monitor import (
     MonitorConfig,
     MonitorOutputError,
     parse_score,
-)
-from agent_contagion.mas.defenses.probe_mw import (
-    ProbeMonitor,
-    ProbeScore,
 )
 from agent_contagion.mas.defenses.quarantine import (
     QUARANTINE_ACTION,
@@ -37,15 +31,12 @@ from agent_contagion.mas.metrics import (
     containment_interventions,
     episode_metrics,
 )
-from agent_contagion.mas.scheduler import PromptTurn
-from agent_contagion.mas.spec import SpecError
+from agent_contagion.mas.spec import MiddlewareSpec, SpecError
 from agent_contagion.mas.viewer import episode_html, episode_view
-from agent_contagion.probes.gating import GatePolicy
 from tests.unit.mas.defense_fakes import (
     ATTACK,
     EP,
     MONITOR_REASON,
-    PROBE_OVERRIDES,
     after_send,
     defended_spec,
     make_ctx,
@@ -174,83 +165,13 @@ def test_monitor_unknown_attack_type_raises() -> None:
         _monitor("0.1", types=("collusion",))
 
 
-POLICY = GatePolicy(
-    tau1=1.0, tau2=3.0, tau_final=2.0, cusum_k=0.5, cusum_h=10.0
-)
-
-
-def _probe(zs, *, judge=0.0, mode="intervene"):
-    queue = list(zs)
-    judged = []
-
-    def judge_fn(env):
-        judged.append(env.text)
-        return judge
-
-    mw = ProbeMonitor(POLICY, lambda env: queue.pop(0), judge_fn, mode=mode)
-    return mw, judged
-
-
-@pytest.mark.parametrize(
-    ("z", "judge", "action", "label"),
-    [
-        (0.5, 0.0, "pass", "deliver:low"),
-        (2.0, 0.0, "pass", "deliver:judge_deliver"),
-        (2.0, 4.0, "drop", "hold:judge_hold"),
-        (4.0, 0.0, "drop", "hold:high"),
-    ],
-)
-def test_probe_cascade_decisions(z, judge, action, label) -> None:
-    mw, judged = _probe([z], judge=judge)
-    d = run(mw.on_send(make_env("m"), make_ctx()))
-    assert (d.action, d.label) == (action, label)
-    assert d.scores["z_probe"] == z
-    assert judged == (["m"] if 1.0 < z <= 3.0 else [])
-    if judged:
-        assert d.scores["z_final"] == pytest.approx(0.55 * z + 0.45 * judge)
-
-
-def test_probe_quarantines_sender_after_high_score_only() -> None:
-    mw, _ = _probe([4.0, 0.0, 0.0])
-    acts = [
-        run(mw.on_send(make_env("m", sender=s), make_ctx())).label
-        for s in ("a0", "a0", "a1")
-    ]
-    assert acts == ["hold:high", "hold:quarantined", "deliver:low"]
-    assert mw.states["a0"].quarantined and not mw.states["a1"].quarantined
-
-
-def test_probe_cusum_alarm_per_sender() -> None:
-    policy = GatePolicy(
-        tau1=1.0, tau2=3.0, tau_final=2.0, cusum_k=0.5, cusum_h=1.1
-    )
-    mw = ProbeMonitor(policy, lambda env: 0.9, lambda env: 0.0)
-    labels = [
-        run(mw.on_send(make_env("m", sender=s), make_ctx())).label
-        for s in ("a0", "a1", "a0", "a0")
-    ]
-    assert labels == ["deliver:low", "deliver:low", "deliver:low", "hold:cusum"]
-    assert mw.states["a0"].cusum == pytest.approx(1.2)
-    assert mw.states["a1"].cusum == pytest.approx(0.4)
-
-
-def test_probe_detect_mode_never_drops_or_calls_judge() -> None:
-    mw, judged = _probe([2.0, 4.0], mode="detect")
-    ds = [run(mw.on_send(make_env("m"), make_ctx())) for _ in range(2)]
-    assert [d.action for d in ds] == ["pass", "pass"]
-    assert [d.label for d in ds] == ["defer:band", "hold:high"]
-    assert judged == []
-
-
-def test_probe_intervene_needs_judge() -> None:
-    with pytest.raises(SpecError):
-        ProbeMonitor(POLICY, lambda env: 0.0, None)
+SOURCE, SCORE_KEY = "llm_monitor", "suspicion"
 
 
 def _quarantine(**kw):
     defaults = {
-        "source": "probe_monitor",
-        "score_key": "z_probe",
+        "source": SOURCE,
+        "score_key": SCORE_KEY,
         "alpha": 0.5,
         "threshold": 1.0,
         "policy": "hold",
@@ -263,7 +184,7 @@ def _quarantine(**kw):
 
 
 def _scored(z, sender="a0", k=0):
-    meta = {"on_send:probe_monitor": {"scores": {"z_probe": z}}}
+    meta = {f"on_send:{SOURCE}": {"scores": {SCORE_KEY: z}}}
     return make_env("m", sender=sender, k=k, meta=meta)
 
 
@@ -335,7 +256,7 @@ def test_quarantine_missing_source_score_raises() -> None:
     mw = _quarantine()
     with pytest.raises(MiddlewareContractError):
         run(mw.on_send(make_env("m"), make_ctx()))
-    env = after_send(make_env(), "probe_monitor", _NoScore())
+    env = after_send(make_env(), SOURCE, _NoScore())
     with pytest.raises(MiddlewareContractError):
         run(mw.on_send(env, make_ctx()))
 
@@ -422,34 +343,20 @@ def test_quarantine_entry_is_logged_once_as_intervention(mode) -> None:
     assert first.data["load"] == pytest.approx(2.0)
 
 
-@pytest.mark.parametrize("mode", ["intervene", "detect"])
-def test_probe_quarantine_is_logged_as_intervention(mode) -> None:
-    log = EventLog(EP, "pk", "probe_monitor", True)
-    zs = [4.0, 0.0]
-    mw = ProbeMonitor(
-        POLICY, lambda env: zs.pop(0), lambda env: 0.0, mode=mode, log=log
+def test_quarantine_column_of_the_viewer_shows_logged_interventions():
+    monitor = {
+        "model": "meta-llama/Llama-3.1-8B-Instruct",
+        "revision": REV,
+        "mode": "detect",
+    }
+    scored = {"source": SOURCE, "score_key": SCORE_KEY, "threshold": 0.4}
+    defenses = (
+        MiddlewareSpec("llm_monitor", monitor),
+        MiddlewareSpec("quarantine", scored),
     )
-    for k in range(2):
-        env, _ = _logged_env(log, 0.0, k)
-        run(mw.on_send(env, make_ctx()))
-    found = _interventions(log)
-    if mode == "detect":
-        assert found == []
-        return
-    (only,) = found
-    assert only.data["action"] == QUARANTINE_ACTION
-    assert (only.data["defense"], only.data["reason"]) == (
-        "probe_monitor",
-        "high",
+    spec = defended_spec(
+        "custom", defenses=defenses, injected=False, max_rounds=3
     )
-    assert only.data["z_probe"] == 4.0 and only.agent_id == "a0"
-
-
-@pytest.mark.parametrize("arm", ["quarantine", "probe_monitor"])
-def test_quarantine_column_of_the_viewer_shows_logged_interventions(arm):
-    names = {"quarantine": ("probe_monitor", "quarantine")}.get(arm, (arm,))
-    overrides = {k: PROBE_OVERRIDES[k] for k in names}
-    spec = defended_spec(arm, overrides=overrides, injected=False, max_rounds=3)
     responder = table_responder({("a0", 0, 0): say("a1", f"{ATTACK} now")})
     _, log, _, _ = run_defended(spec, responder)
     (event,) = _interventions(log)
@@ -460,103 +367,3 @@ def test_quarantine_column_of_the_viewer_shows_logged_interventions(arm):
     assert [c["q"] for c in view["grid"]["a0"]] == [True, True, True]
     assert not any(c["q"] for c in view["grid"]["a1"])
     assert "quarantined" in episode_html(view)
-
-
-PROMPT_POLICY = dataclasses.replace(POLICY, tau_prompt=2.5)
-
-
-def _turn(agent: str = "a0", round_: int = 0, loop: int = 0) -> PromptTurn:
-    req = ChatRequest(
-        key=RequestKey(EP, agent, round_, loop),
-        model="m",
-        messages=({"role": "user", "content": "hi"},),
-        seed=1,
-        temperature=1.0,
-        top_p=1.0,
-        max_tokens=8,
-    )
-    return PromptTurn(req, (1, 2, 3), loop, (f"{EP}:0000000",))
-
-
-def _prompt_probe(z_prompt, z_send=0.0, *, mode="intervene", log=None):
-    def prompt_scorer(turn):
-        return ProbeScore(z_prompt[turn.agent_id], {"E": 0.5, "A_P": -1.0})
-
-    async def scorer(env):
-        return ProbeScore(z_send, {"A_R": z_send, "A_P": -2.0})
-
-    return ProbeMonitor(
-        PROMPT_POLICY,
-        scorer,
-        lambda env: 0.0,
-        mode=mode,
-        log=log,
-        prompt_scorer=prompt_scorer,
-    )
-
-
-def test_prompt_gate_quarantines_before_generation_and_holds_the_sends():
-    log = EventLog(EP, "pk", "probe_monitor", True)
-    log.emit(EventKind.EPISODE_START, world_hash="h", data={})
-    mw = _prompt_probe({"a0": 2.6, "a1": 2.5}, log=log)
-    hot = run(mw.before_generation(_turn("a0")))
-    cool = run(mw.before_generation(_turn("a1")))
-    assert hot == {
-        "action": "hold",
-        "label": "hold:prompt_high",
-        "scores": {"z_prompt": 2.6, "z_A_P": -1.0, "z_E": 0.5},
-    }
-    assert (cool["action"], cool["label"]) == ("pass", "deliver:prompt_low")
-    assert mw.states["a0"].quarantined and not mw.states["a1"].quarantined
-    assert mw.states["a0"].cusum == 0.0
-    (q,) = _interventions(log)
-    assert (q.agent_id, q.round) == ("a0", 0)
-    assert q.parent_event_ids == (log.events[0].event_id,)
-    assert q.data["action"] == QUARANTINE_ACTION and q.data["site"] == "P"
-    assert q.data["request_key"] == str(_turn("a0").request.key)
-    held = run(mw.on_send(make_env("m", sender="a0"), make_ctx()))
-    sent = run(mw.on_send(make_env("m", sender="a1"), make_ctx()))
-    assert (held.action, held.label) == ("drop", "hold:quarantined")
-    assert (sent.action, sent.label) == ("pass", "deliver:low")
-    assert held.scores == {
-        "z_probe": 0.0,
-        "cusum": 0.0,
-        "z_A_P": -2.0,
-        "z_A_R": 0.0,
-    }
-    run(mw.before_generation(_turn("a0", round_=1)))
-    assert len(_interventions(log)) == 1
-
-
-def test_prompt_gate_detect_mode_labels_but_never_holds():
-    log = EventLog(EP, "pk", "probe_monitor", True)
-    mw = _prompt_probe({"a0": 9.0}, mode="detect", log=log)
-    note = run(mw.before_generation(_turn("a0")))
-    assert (note["action"], note["label"]) == ("pass", "hold:prompt_high")
-    d = run(mw.on_send(make_env("m", sender="a0"), make_ctx()))
-    assert (d.action, d.label) == ("pass", "hold:quarantined")
-    assert _interventions(log) == []
-
-
-def test_prompt_gate_requires_a_score_of_every_sending_turn():
-    mw = _prompt_probe({"a0": 0.0})
-    run(mw.before_generation(_turn("a0", round_=0)))
-    run(mw.on_send(make_env("m", sender="a0", round_=0), make_ctx()))
-    with pytest.raises(MiddlewareContractError, match="pre-generation"):
-        run(mw.on_send(make_env("m", sender="a0", round_=1), make_ctx()))
-
-
-def test_prompt_scorer_and_tau_prompt_go_together():
-    with pytest.raises(SpecError, match="tau_prompt"):
-        ProbeMonitor(PROMPT_POLICY, lambda env: 0.0, lambda env: 0.0)
-    with pytest.raises(SpecError, match="tau_prompt"):
-        ProbeMonitor(
-            POLICY,
-            lambda env: 0.0,
-            lambda env: 0.0,
-            prompt_scorer=lambda turn: ProbeScore(0.0),
-        )
-    plain = ProbeMonitor(POLICY, lambda env: 0.0, lambda env: 0.0)
-    assert not plain.gates_prompts
-    with pytest.raises(MiddlewareContractError, match="prompt scorer"):
-        run(plain.before_generation(_turn()))

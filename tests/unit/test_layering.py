@@ -26,7 +26,6 @@ ALLOWED = {
     "config.py": "the only YAML reader",
     "ppw_torch.py": "tensor math",
     "ppw_vllm.py": "vLLM plugin entry point named in run configs",
-    "probes/torch_probes.py": "tensor math",
     "utils/logging_setup.py": "log sink setup",
 }
 DOMAIN = sorted(

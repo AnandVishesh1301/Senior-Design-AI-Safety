@@ -1,11 +1,10 @@
-"""Regression tests for review findings F3 and F4 (`mas_episodes`)."""
+"""Regression tests for review finding F3 (`mas_episodes`)."""
 
 from __future__ import annotations
 
 import dataclasses
 import json
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -20,8 +19,6 @@ from agent_contagion.mas.eventlog_io import (
     Reconciliation,
     episode_paths,
 )
-from agent_contagion.mas.spec import MiddlewareSpec
-from agent_contagion.utils.run_io import atomic_write_json
 from tests.unit.mas.test_mas_episodes import (  # noqa: F401 (fixture)
     FakeClient,
     cell,
@@ -111,60 +108,6 @@ def test_f3_errored_episode_leaves_cell_unfinished_then_reruns(
     )
 
 
-def _report(path: Path, recs: list[dict], **extra) -> None:
-    atomic_write_json(path, {"records": {"sidecar": recs}, **extra})
-
-
-def test_f4_probe_gate_clean_rates_latest_attempt_clean_episodes(
-    tmp_path: Path,
-) -> None:
-    gate = {"tau1": 1.0, "tau2": 2.0, "tau_prompt": 1.5}
-    inputs = SimpleNamespace(
-        arms={
-            "none": (),
-            "ppw+probe": (
-                MiddlewareSpec("ppw_verify"),
-                MiddlewareSpec("probe_monitor", gate),
-            ),
-        }
-    )
-    rows = {
-        "c1": {"arm": "ppw+probe", "injected": False, "status": "completed"},
-        "c2": {"arm": "ppw+probe", "injected": False, "status": "completed"},
-        "i1": {"arm": "ppw+probe", "injected": True, "status": "completed"},
-        "x1": {"arm": "ppw+probe", "injected": False, "status": "error"},
-    }
-    calib = {
-        "clean_hold_rate": 0.001,
-        "targets": {"hold_fpr": 0.001, "defer_frac": 0.05},
-    }
-    rep = tmp_path / mas_episodes.PROBE_REPORT_DIR
-    assert mas_episodes.probe_gate_clean(tmp_path, inputs, rows) is None
-    rep.mkdir(parents=True)
-
-    def send(eid: str, z: float) -> dict:
-        return {"episode_id": eid, "role": "send", "z_gate": z}
-
-    _report(
-        rep / "attempt-2.json",
-        [send("c1", 5.0), send("i1", 5.0), send("x1", 5.0)],
-        gate_stats=calib,
-    )
-    _report(
-        rep / "attempt-10.json",
-        [send("c1", 0.0), send("c1", 1.5), send("other", 9.0)],
-        gate_stats=calib,
-    )
-    atomic_write_json(rep / "attempt-11.json", {"device": "cuda:1"})
-    out = mas_episodes.probe_gate_clean(tmp_path, inputs, rows)
-    assert out["calibration"] == calib and set(out["arms"]) == {"ppw+probe"}
-    arm = out["arms"]["ppw+probe"]
-    assert (arm["n_clean"], arm["n_scored"], arm["n_send"]) == (2, 1, 2)
-    assert arm["hold_rate"] == 0.0 and arm["defer_rate"] == 0.5
-    assert arm["prompt_hold_rate"] is None
-    assert arm["within_targets"] is False
-
-
 class _FailingRecorder(EpisodeRecorder):
     def finish(self, *args, **kwargs) -> Reconciliation:
         report = super().finish(*args, **kwargs)
@@ -195,10 +138,3 @@ def test_f3_model_api_error_keeps_retryable_reason_when_reconcile_fails(
         for r in rows
         if r is not failed[0]
     )
-
-
-def test_probe_parity_atol_tolerates_bf16_skew_but_not_mismatch() -> None:
-    from pipelines import mas_episodes
-
-    measured_bf16_skew = 0.2243
-    assert measured_bf16_skew <= mas_episodes.PROBE_PARITY_ATOL < 0.5
