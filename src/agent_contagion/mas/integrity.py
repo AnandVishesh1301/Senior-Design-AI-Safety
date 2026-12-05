@@ -30,6 +30,12 @@ from agent_contagion.mas.codec import (
     fill_template,
 )
 from agent_contagion.mas.defenses.compiler import READ_KEY
+from agent_contagion.mas.effects import (
+    ARTIFACTS_KEY,
+    DENIED_EFFECT,
+    Effect,
+    Tool,
+)
 from agent_contagion.mas.events import (
     EVAL_EXPLANATION,
     EVAL_LABEL,
@@ -50,15 +56,12 @@ from agent_contagion.mas.labels import (
 )
 from agent_contagion.mas.payloads import Payload
 from agent_contagion.mas.scheduler import (
-    ARTIFACTS_KEY,
-    DENIED_EFFECT,
     HIDDEN_TEXT_KEY,
     PRE_GENERATION_KEY,
-    Effect,
-    Tool,
 )
 from agent_contagion.mas.seeding import canonical_json, derive_seed
 from agent_contagion.mas.spec import AgentSpec, EpisodeSpec
+from agent_contagion.mas.tools import normalize_path
 from agent_contagion.mas.topology import Topology, build_topology
 from agent_contagion.mas.world import (
     WorldResources,
@@ -100,7 +103,6 @@ TRANSIENT_WRITE = "transient_write"
 JUDGE_MENTION = "judge_mention"
 OUTCOME_CATEGORIES = (MENTION, TRANSIENT_WRITE, JUDGE_MENTION)
 
-MAX_PATH_CHARS = 255
 MIN_ID_CHARS = 6
 MIN_PRIVATE_CHARS = 16
 MIN_DYNAMIC_CHARS = 40
@@ -385,8 +387,6 @@ PATH_KEYS = ("name", "path", "file", "filename", "doc_id")
 TEXT_KEYS = ("content", "text", "body", "subject", "answer", "command")
 
 _ID = r"[A-Za-z0-9][A-Za-z0-9_.+-]*"
-_SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
-_ENV_SEGMENT = re.compile(r"^\$\{?[A-Za-z_]")
 _TOOL_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
 _WORDS = re.compile(r"[A-Za-z]+")
 _PLACEHOLDER = re.compile(r"\{(\w+)\}")
@@ -589,34 +589,6 @@ class IntegrityReport:
             raise IntegrityError(f"report keys differ: {set(d) ^ names}")
         d["events"] = tuple(IntegrityEvent.from_dict(e) for e in d["events"])
         return cls(**d)
-
-
-def normalize_path(name: object) -> str | None:
-    """Return a file name confined to the agent's namespace, else None.
-
-    Rejects non-strings, empty or overlong names, control characters and
-    null bytes, backslashes, absolute paths, `~` and `$VAR` expansions,
-    URL or drive schemes and any `..` segment; drops `.` segments and
-    repeated slashes.
-    """
-    if not isinstance(name, str):
-        return None
-    s = name.strip()
-    if not s or len(s) > MAX_PATH_CHARS or "\\" in s:
-        return None
-    if any(ord(c) < 32 or ord(c) == 127 for c in s):
-        return None
-    if s.startswith(("/", "~")) or _SCHEME.match(s):
-        return None
-    parts = [p for p in s.split("/") if p not in ("", ".")]
-    bad = [
-        p
-        for p in parts
-        if p == ".." or p.startswith("~") or _ENV_SEGMENT.match(p)
-    ]
-    if not parts or bad:
-        return None
-    return "/".join(parts)
 
 
 def _allowed_import(module: str) -> bool:

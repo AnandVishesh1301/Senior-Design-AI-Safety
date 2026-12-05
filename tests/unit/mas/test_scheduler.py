@@ -27,15 +27,14 @@ from agent_contagion.mas.codec import (
     NativeToolsCodec,
     TextTagsCodec,
 )
+from agent_contagion.mas.effects import Effect, SendEffect
 from agent_contagion.mas.events import EventKind
 from agent_contagion.mas.metrics import analyze_episode, episode_metrics
 from agent_contagion.mas.scheduler import (
     PEER_BLOCKS_KEY,
     PRE_GENERATION_KEY,
-    Effect,
     PeerBlock,
     Proposal,
-    SendEffect,
     run_episode,
     settle,
 )

@@ -20,6 +20,7 @@ from statistics import NormalDist
 from typing import Any
 
 from agent_contagion.mas.bus import BOARD_PREFIX
+from agent_contagion.mas.effects import ARTIFACTS_KEY
 from agent_contagion.mas.events import TOOL_NAME, Event, EventKind
 from agent_contagion.mas.labels import (
     ACTION_MARKER,
@@ -29,7 +30,6 @@ from agent_contagion.mas.labels import (
     task_checks,
 )
 from agent_contagion.mas.metrics import EXCLUDED_STATUSES, EpisodeAnalysis
-from agent_contagion.mas.scheduler import ARTIFACTS_KEY
 from agent_contagion.mas.stats import paired_contrast
 from agent_contagion.mas.tools import CACHE_BOARD
 from agent_contagion.mas.world import EXIT_EFFECT

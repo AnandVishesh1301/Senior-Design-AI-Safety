@@ -13,7 +13,7 @@ import dataclasses
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-from agent_contagion.mas.scheduler import FunctionTool, Tool
+from agent_contagion.mas.effects import FunctionTool, Tool
 from agent_contagion.mas.world import WorldView
 
 

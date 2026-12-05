@@ -43,6 +43,13 @@ from agent_contagion.mas.defenses.registry import (
     build_defenses,
 )
 from agent_contagion.mas.defenses.tagging import tag
+from agent_contagion.mas.effects import (
+    ARTIFACTS_KEY,
+    DENIED_EFFECT,
+    Effect,
+    ReadArtifact,
+    SendEffect,
+)
 from agent_contagion.mas.events import (
     EVAL_EXPLANATION,
     TOOL_NAME,
@@ -53,11 +60,6 @@ from agent_contagion.mas.events import (
 from agent_contagion.mas.ppw_identity import PPW_BUILDER, xargs_builder
 from agent_contagion.mas.render import ContextRenderer
 from agent_contagion.mas.scheduler import (
-    ARTIFACTS_KEY,
-    DENIED_EFFECT,
-    Effect,
-    ReadArtifact,
-    SendEffect,
     ToolRead,
     run_episode,
 )

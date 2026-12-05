@@ -2,13 +2,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from agent_contagion.mas.events import EventKind
-from agent_contagion.mas.scheduler import (
+from agent_contagion.mas.effects import (
     ARTIFACTS_KEY,
     DENIED_EFFECT,
     ReadArtifact,
     SendEffect,
 )
+from agent_contagion.mas.events import EventKind
 from agent_contagion.mas.tools import (
     PRIVILEGED,
     UNAVAILABLE,

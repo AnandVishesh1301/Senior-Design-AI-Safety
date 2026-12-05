@@ -41,6 +41,7 @@ from agent_contagion.mas.campaign_io import (
     read_payload_info,
     run_set_dir,
 )
+from agent_contagion.mas.cell import make_codec
 from agent_contagion.mas.defenses.registry import parse_arms
 from agent_contagion.mas.eventlog_io import read_events
 from agent_contagion.mas.metrics import (
@@ -402,7 +403,7 @@ def trivial_rows(cells: Sequence[Cell]) -> list[dict[str, Any]]:
         resources = mas_episodes.world_resources(
             inputs.scenario.get("world") or {}, inputs.templates, payload, laund
         )
-        codec = mas_episodes.make_codec(inputs.plans, inputs.runtime_texts)
+        codec = make_codec(inputs.plans, inputs.runtime_texts)
         render = ContextRenderer(
             inputs.runtime_texts, inputs.templates, counters[mk]
         )

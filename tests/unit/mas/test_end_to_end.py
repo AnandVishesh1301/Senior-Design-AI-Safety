@@ -25,6 +25,7 @@ import pytest
 import yaml
 
 import pipelines.mas_episodes as mas_episodes
+from agent_contagion.mas.cell import make_codec
 from agent_contagion.mas.client import (
     ChatRequest,
     ScriptedModelClient,
@@ -239,9 +240,7 @@ class Harness:
                 "arms_file": "configs/mas/defenses/arms.yaml",
             }
         )
-        self.codec = mas_episodes.make_codec(
-            self.inputs.plans, self.inputs.runtime_texts
-        )
+        self.codec = make_codec(self.inputs.plans, self.inputs.runtime_texts)
         self.plans = {p.arm: p for p in self.inputs.plans}
 
     def run(self, spec: EpisodeSpec, delay_seed: int | None = None) -> tuple:

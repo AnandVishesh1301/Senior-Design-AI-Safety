@@ -15,6 +15,13 @@ from agent_contagion.mas.campaign_io import (
     campaign_spec,
     load_campaign,
 )
+from agent_contagion.mas.cell import (
+    ServeParams,
+    check_monitor,
+    check_params,
+    make_codec,
+    server_args,
+)
 from agent_contagion.mas.codec import TOOL_CALL_FORMATS
 from agent_contagion.ppw_hf_io import model_entry
 from tests.unit.mas.test_campaign import CAMPAIGNS, REPO, block_of
@@ -171,7 +178,7 @@ def test_llama_stage_configs_load(pair) -> None:
         seen.add(key)
         sel = stage["grid"]["select"][0]
         params = {**p, "select": sel}
-        mas_episodes.check_params(params)
+        check_params(params)
         inputs = mas_episodes.load_inputs(params)
         for plan in inputs.plans:
             for s in plan.specs():
@@ -180,13 +187,13 @@ def test_llama_stage_configs_load(pair) -> None:
                     assert dict(prof.chat_template_kwargs) == {
                         "date_string": "26 Jul 2024"
                     }
-        needed = mas_episodes.check_monitor(params, inputs.arms)
+        needed = check_monitor(params, inputs.arms)
         assert needed == ("monitor" in p)
-        codec = mas_episodes.make_codec(
+        codec = make_codec(
             inputs.plans, inputs.runtime_texts, p["serve"]["tool_call_parser"]
         )
         assert codec.tool_format.max_calls == 1
-        argv = mas_episodes.server_args(p["serve"], codec.name)
+        argv = server_args(ServeParams.from_mapping(p["serve"]), codec.name)
         assert argv[argv.index("--tool-call-parser") + 1] == "llama3_json"
         one = {**sel, "seeds": sel["seeds"][:1]}
         mas_episodes.prevention_audit(

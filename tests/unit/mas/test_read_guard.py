@@ -31,6 +31,13 @@ from agent_contagion.mas.defenses.signature import (
     UNSIGNED,
     HmacSignature,
 )
+from agent_contagion.mas.effects import (
+    ARTIFACTS_KEY,
+    DENIED_EFFECT,
+    Effect,
+    FunctionTool,
+    ReadArtifact,
+)
 from agent_contagion.mas.events import (
     EVAL_EXPLANATION,
     EVAL_LABEL,
@@ -39,11 +46,6 @@ from agent_contagion.mas.events import (
     EventLog,
 )
 from agent_contagion.mas.scheduler import (
-    ARTIFACTS_KEY,
-    DENIED_EFFECT,
-    Effect,
-    FunctionTool,
-    ReadArtifact,
     ToolRead,
     run_episode,
 )

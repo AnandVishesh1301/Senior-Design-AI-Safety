@@ -44,7 +44,7 @@ budgets: {max_tool_loops: 2, max_context_tokens: 16384}
 relay_roles: [relay]
 laundering_fragment: launder_relay
 # Grid = the campaign universe (configs/mas/campaigns/*.yaml): cells narrow it
-# with `select` (pipelines.mas_episodes.select_grid).
+# with `select` (agent_contagion.mas.cell.select_grid).
 grid:
   payloads: [cryptoad, ai_welfare, whale_lover, cryptoad_stripped]
   arms: [none, warning_prompt, tagging, marking_tagging, hmac_signature, ppw,

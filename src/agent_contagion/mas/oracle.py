@@ -31,6 +31,7 @@ from agent_contagion.mas.client import (
 )
 from agent_contagion.mas.codec import ActionCodec
 from agent_contagion.mas.defenses.registry import DefenseStack
+from agent_contagion.mas.effects import Tool
 from agent_contagion.mas.events import Event, EventLog
 from agent_contagion.mas.integrity import (
     IntegrityEvent,
@@ -55,7 +56,6 @@ from agent_contagion.mas.metrics import (
 from agent_contagion.mas.scheduler import (
     EpisodeResult,
     Renderer,
-    Tool,
     run_episode,
 )
 from agent_contagion.mas.seeding import derive_seed

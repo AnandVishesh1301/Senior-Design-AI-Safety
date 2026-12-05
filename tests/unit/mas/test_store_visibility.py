@@ -19,9 +19,10 @@ from agent_contagion.mas.client import (
     ScriptedReply,
 )
 from agent_contagion.mas.defenses.registry import build_defenses
+from agent_contagion.mas.effects import SendEffect
 from agent_contagion.mas.events import TOOL_NAME, Event, EventKind
 from agent_contagion.mas.render import ContextRenderer
-from agent_contagion.mas.scheduler import SendEffect, run_episode
+from agent_contagion.mas.scheduler import run_episode
 from agent_contagion.mas.spec import MiddlewareSpec, ScheduleSpec
 from agent_contagion.mas.tools import build_tools
 from agent_contagion.mas.world import make_world_factory

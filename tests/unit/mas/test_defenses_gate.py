@@ -13,12 +13,12 @@ from agent_contagion.mas.defenses.compiler import (
     Relationship,
     TaintGate,
 )
-from agent_contagion.mas.events import TOOL_NAME, EventKind, EventLog
-from agent_contagion.mas.scheduler import (
+from agent_contagion.mas.effects import (
     DENIED_EFFECT,
     Effect,
     FunctionTool,
 )
+from agent_contagion.mas.events import TOOL_NAME, EventKind, EventLog
 from tests.unit.mas.defense_fakes import (
     ATTACK,
     agent_texts,
