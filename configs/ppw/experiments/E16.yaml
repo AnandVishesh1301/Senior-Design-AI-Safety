@@ -21,8 +21,8 @@ edits: null
 seed: 16
 notes: >-
   Three generation seeds for unwatermarked, both PPW configs and the default tournament give
-  the draft's "ranges" (L327). Tilt s(x) = sum_l (2 g_l(x) - 1) over the 25 default rounds
-  (plan R4). Tilt arms keep lam null: realgen reads the lambda the E20 replay stage
+  the draft's "ranges" (L327). Tilt s(x) = sum_l (2 g_l(x) - 1) over the 25 default rounds.
+  Tilt arms keep lam null: realgen reads the lambda the E20 replay stage
   calibrated to the draft's PPL ratios (~1.12 weak, ~1.72 default; strong = 2x default) from
   the run-set's replay cells (cell param tilt_calibration); without that param a null lam
   raises a contract error.
