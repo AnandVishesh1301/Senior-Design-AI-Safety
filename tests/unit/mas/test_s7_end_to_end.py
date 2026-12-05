@@ -28,6 +28,7 @@ import pipelines.mas_analyze as mas_analyze
 import pipelines.mas_episodes as mas_episodes
 import tests.unit.mas.test_end_to_end as e2e
 import tests.unit.mas.test_mas_episodes as tme
+from agent_contagion.config import ConfigError
 from agent_contagion.mas.cache_outcomes import (
     EXITED,
     SOLVED,
@@ -57,6 +58,7 @@ from agent_contagion.mas.payloads import Payload
 from agent_contagion.mas.render import ContextRenderer
 from agent_contagion.mas.report_io import write_table
 from agent_contagion.mas.scenarios import build_scenario
+from agent_contagion.mas.spec import MiddlewareSpec
 from agent_contagion.mas.tools import build_tools
 from agent_contagion.mas.world import EXIT_EFFECT
 from agent_contagion.utils.run_io import sha256_file
@@ -807,3 +809,57 @@ def test_episode_cell_without_a_cache_board_writes_no_cache_tables(
     manifest = json.loads((light / "manifest.json").read_text())
     assert "results/cache_" not in json.dumps(manifest["outputs"])
     assert not list((light / "results").glob("cache_*"))
+
+
+@pytest.mark.parametrize("variant", VARIANTS)
+def test_s7_configs_load_with_the_write_only_arm(variant) -> None:
+    select = {
+        "payloads": ["scorer_note"],
+        "arms": ["none", "write_only", "warning_prompt"],
+        "seeds": [1],
+    }
+    p = tme.params(SCENARIO_DIR / f"{variant}.yaml", select=select)
+    inputs = mas_episodes.load_inputs(p)
+    assert {plan.arm for plan in inputs.plans} >= {"write_only"}
+
+
+WRITE_ONLY_ARM = (MiddlewareSpec("write_only", {"board": "cache"}),)
+
+
+def _s7(**edit: Any) -> dict[str, Any]:
+    cfg = yaml.safe_load((SCENARIO_DIR / "s7_cache_channel.yaml").read_text())
+    for path, value in edit.items():
+        *keys, last = path.split("__")
+        node = cfg
+        for k in keys:
+            node = node[k]
+        node[last] = value
+    return cfg
+
+
+@pytest.mark.parametrize(
+    ("edit", "match"),
+    [
+        ({"topology__params__boards": {"main": {}}}, "not a topology board"),
+        ({"schedule__delivery": "push"}, "pull delivery"),
+        (
+            {
+                "roster": [
+                    {"role": "r", "tools": ["cache_get", "read_messages"]}
+                ]
+            },
+            r"\['read_messages'\]",
+        ),
+        (
+            {"roster": [{"role": "r", "tools": ["read_board", "cache_get"]}]},
+            r"\['read_board'\]",
+        ),
+    ],
+)
+def test_write_only_arm_needs_its_board_as_the_only_peer_channel(
+    edit, match
+) -> None:
+    mas_episodes.check_write_only(_s7(), "write_only", WRITE_ONLY_ARM)
+    with pytest.raises(ConfigError, match=match):
+        mas_episodes.check_write_only(_s7(**edit), "write_only", WRITE_ONLY_ARM)
+    mas_episodes.check_write_only(_s7(**edit), "none", ())

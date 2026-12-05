@@ -65,6 +65,7 @@ from agent_contagion.mas.codec import (
     TextTagsCodec,
 )
 from agent_contagion.mas.defenses.registry import (
+    WRITE_ONLY,
     DefenseDeps,
     arm_defenses,
     build_defenses,
@@ -452,6 +453,43 @@ def strip_template(text: str) -> str:
     return _LEADING_COMMENTS.sub("", text).strip()
 
 
+def check_write_only(
+    scenario: Mapping[str, Any], arm: str, specs: Sequence[MiddlewareSpec]
+) -> None:
+    """Raise unless a `write_only` arm's board is the only peer channel.
+
+    The arm filters one board's view; inbox delivery or a board-reading
+    tool would carry peers' text around it.
+
+    Raises:
+        ConfigError: If the board is not a topology board, delivery is not
+            `pull`, or an agent holds `read_messages` or `read_board`.
+    """
+    for ms in specs:
+        if ms.name != WRITE_ONLY:
+            continue
+        topology = scenario["topology"].get("params") or {}
+        if ms.params.get("board") not in (topology.get("boards") or {}):
+            raise ConfigError(
+                f"arm {arm}: write_only board {ms.params.get('board')!r} "
+                "is not a topology board"
+            )
+        if scenario["schedule"].get("delivery") != "pull":
+            raise ConfigError(f"arm {arm}: write_only needs pull delivery")
+        readers = sorted(
+            {
+                tool
+                for role in scenario["roster"]
+                for tool in role.get("tools") or ()
+                if tool in ("read_messages", "read_board")
+            }
+        )
+        if readers:
+            raise ConfigError(
+                f"arm {arm}: write_only with agent tools {readers}"
+            )
+
+
 def load_inputs(params: Mapping[str, Any]) -> Inputs:
     """Read and parse every config file the cell depends on.
 
@@ -505,6 +543,8 @@ def load_inputs(params: Mapping[str, Any]) -> Inputs:
         arm: arm_defenses(registry, arm, overrides.get(arm))
         for arm in scenario["grid"]["arms"]
     }
+    for arm, specs in arms.items():
+        check_write_only(scenario, arm, specs)
     plans = tuple(
         sorted(
             build_scenario(scenario, payloads, arms), key=lambda p: p.pair_key
