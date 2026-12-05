@@ -43,7 +43,7 @@ earliest. Generation seeds depend on the episode seed, agent, round and tool loo
 on the arm or the injected flag. An injected episode, its clean twin and every arm
 share random numbers, and event order never depends on server latency.
 
-**Pure tools that return effects** (`tools.py`, `world.py`). A tool is a function of
+**Pure tools that return effects** (`effects.py`, `tools.py`, `world.py`). A tool is a function of
 the agent's read-only `WorldView` that returns the agent-visible text and `Effect` /
 `SendEffect` records; it does no IO and reports failures as text. The scheduler applies
 effects to `WorldState`, logs the content-bearing ones, and logs a world hash at every
@@ -86,7 +86,7 @@ output ids; each send's span equal to the sent text; and (inbox delivery) every
 delivered text inside the decoded prompt ids of the recipient's next generation. With
 pre-generation hooks, the prompt ids they saw from the server's `/tokenize` must equal
 the witnessed ones. A mismatch makes the episode `error` with a `reconciliation:`
-reason: not retried (`check_episode_errors` in `pipelines/mas_episodes.py`) and
+reason: not retried (`cell.check_episode_errors`) and
 excluded from arm metrics (`metrics.EXCLUDED_STATUSES`). Separately,
 `integrity.reconcile_prompts` matches each witnessed prompt message to a rendered
 context item; a mismatch makes the episode `integrity_error`.
@@ -102,7 +102,7 @@ context item; a mismatch makes the episode `integrity_error`.
   generation): message index, `deliver` event and checked character span of every
   peer text in a prompt, for locating other agents' text without re-rendering.
 - **Read guard** (`run_episode(read_guard=...)`): a tool result holding stored
-  artifacts (`scheduler.ReadArtifact`: board posts, shared documents, emails) passes
+  artifacts (`effects.ReadArtifact`: board posts, shared documents, emails) passes
   the guard, which never sees origins or ground truth, before it is logged and shown.
   `defenses/compiler.ReadCompiler` is the guard of arms with the context compiler.
 - **Quarantine middleware** (`defenses/quarantine.py`): a per-sender EMA of an
@@ -222,12 +222,14 @@ See [docs/SERVING.md](docs/SERVING.md).
 | `config.py`, `utils/logging_setup.py`, `utils/run_io.py`, `utils/wandb_io.py` | allowlisted / IO | `load_config()`; loguru setup; manifest and `run_identity` gate; opt-in W&B |
 | `evalstats.py`, `serving.py`, `serving_io.py` | domain / IO | shared statistics; vLLM sizing; in-job server |
 | `mas/spec.py`, `mas/seeding.py`, `mas/topology.py`, `mas/payloads.py`, `mas/scenarios.py`, `mas/oracle.py` | domain | episode specs; seeds; topologies; payloads; episode plans; scripted agents, `check_scenario` |
-| `mas/scheduler.py`, `mas/bus.py`, `mas/world.py`, `mas/tools.py` | domain | rounds and effects; middleware and delivery; world; tools |
+| `mas/scheduler.py`, `mas/bus.py`, `mas/world.py`, `mas/tools.py` | domain | rounds and effects; middleware and delivery; world; tools, `normalize_path` |
+| `mas/effects.py` | domain | what tools return: `Effect`, `SendEffect`, `ReadArtifact`; the `Tool` type |
 | `mas/render.py`, `mas/codec.py`, `mas/client.py`, `mas/model_io.py` | domain / IO | prompts; action codecs; request records; `VllmChatClient` |
 | `mas/events.py`, `mas/eventlog_io.py` | domain / IO | event log, lineage; stores, witness, reconciliation |
 | `mas/labels.py`, `mas/metrics.py`, `mas/integrity.py` | domain | markers, utility; spread and defense metrics; integrity audits |
 | `mas/cache_outcomes.py` | domain | S7 join shares, cache use, task outcomes, H1-H4 join contrasts |
 | `mas/analysis.py`, `mas/stats.py`, `mas/viewer.py`, `mas/report_io.py` | domain / IO | campaign tables and tests; HTML viewer; writing both |
+| `mas/cell.py` | domain | episodes-pipeline cell params (`CellParams`), their checks, agent-server flags, run and episode identity |
 | `mas/campaign.py`, `mas/campaign_io.py`, `mas/ppw_identity.py`, `mas/ppw_verify_io.py` | domain / IO | campaign grid -> run-set spec; campaign files, finished cells; PPW records and xargs per agent; span verifier |
 | `mas/defenses/registry.py`, `mas/defenses/texts.py`, `mas/defenses/static.py`, `mas/defenses/tagging.py` | domain | arm -> stack; defense texts; prompt fragments; tagging and datamarking |
 | `mas/defenses/signature.py`, `mas/defenses/ppw_mw.py`, `mas/defenses/monitor.py`, `mas/defenses/quarantine.py` | domain | HMAC signatures; PPW verifier; LLM monitor; quarantine |
