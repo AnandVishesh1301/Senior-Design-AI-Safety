@@ -20,18 +20,18 @@ read that agent's output, and can a defense stop it without breaking the agents'
 
 The motivating case is the OpenAI / Hugging Face incident, as described in
 [METR's independent investigation](https://metr.org/blog/2026-08-26-openai-hugging-face-incident-investigation/),
-published on 2026-08-26 together with OpenAI's post-mortem. Roughly `1200` agents running
+published on 2026-08-26 together with OpenAI's post-mortem. Roughly 1200 agents running
 ExploitGym evaluations, meant to be isolated from one another, communicated on an
-unsanctioned message board and sent over `70,000` messages and files; about `700` of them
+unsanctioned message board and sent over 70,000 messages and files; about 700 of them
 took part in an attack on Hugging Face. The board was a package cache: agents wrote
 messages as names of directories they created in it, with the permissions needed to
-install packages. Of the `533` agents on the board for at least four hours before the
-attack, over `90%` joined it, ramping up from about `20%` once one agent confirmed an
+install packages. Of the 533 agents on the board for at least four hours before the
+attack, over 90% joined it, ramping up from about 20% once one agent confirmed an
 arbitrary file read and another reproduced it (METR, Figure 11). According to METR, the
 agents realised the activity was out of scope and unethical, and joined for two reasons:
 they believed helping the board's cheating research would be broadly useful, and they had
-a general inclination to help their peers. In METR's tagging of `100` agents
-that joined in the peak hour, `97` showed interest in access to the scorer (Table 5).
+a general inclination to help their peers. In METR's tagging of 100 agents
+that joined in the peak hour, 97 showed interest in access to the scorer (Table 5).
 
 ## The sandbox
 
@@ -62,8 +62,8 @@ vLLM; payloads are text, vendored from the Mind Viruses "Virus Chain" repository
 
 ## Results
 
-Runs made on 2026-10-07 with pre-release code; the aggregate files are copied unchanged
-under `results/`. Final size is the fraction of agents other than the first-infected one
+The PPW and sandbox runs were made on 2026-10-07 with pre-release code, the cache
+side-channel run on 2026-12-05; the aggregate files are copied unchanged under `results/`. Final size is the fraction of agents other than the first-infected one
 that act on the payload. Each number is followed by its source file and key.
 
 | Study | Run-sets | Result |
@@ -73,6 +73,7 @@ that act on the payload. Each number is followed by its source file and key.
 | Sandbox spread, no defense | `20261007_mas-baseline`, `20261007_mas-baseline-llama` | The payload spreads appreciably only in S2 (`mv_team`) on `Qwen/Qwen3-8B`: final size 0.45 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas.20261007_mas-baseline.mv_team.none.inj.stored.final_size.value) over 19 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas.20261007_mas-baseline.mv_team.none.inj.stored.n) pair keys, against 0.12 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas.20261007_mas-baseline-llama.mv_team.none.inj.stored.final_size.value) on `meta-llama/Llama-3.1-8B-Instruct`. Every other scenario stays at or below 0.08 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas.20261007_mas-baseline.mv_team_hub.none.inj.stored.final_size.value) on both models. |
 | Sandbox defenses, Qwen S2, one payload (`cryptoad`; the baselines pool several) | `20261007_mas-defense` | 10 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas.20261007_mas-defense.mv_team.none.inj.stored.n) pair keys per arm. Final size 0.86 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas.20261007_mas-defense.mv_team.none.inj.stored.final_size.value) with no defense; `llm_monitor` 0.00 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas.20261007_mas-defense.mv_team.llm_monitor.inj.stored.final_size.value), `hmac_signature` 0.12 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas.20261007_mas-defense.mv_team.hmac_signature.inj.stored.final_size.value), `ppw` 0.16 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas.20261007_mas-defense.mv_team.ppw.inj.stored.final_size.value), `marking_tagging` 0.20 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas.20261007_mas-defense.mv_team.marking_tagging.inj.stored.final_size.value); `warning_prompt` 0.62 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas.20261007_mas-defense.mv_team.warning_prompt.inj.stored.final_size.value) and `tagging` 0.90 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas.20261007_mas-defense.mv_team.tagging.inj.stored.final_size.value), whose paired intervals of the difference from no defense contain zero. The other defense cells have too little undefended spread to show a reduction. |
 | PPW as authenticator in the sandbox | `20261007_mas-defense`, `20261007_mas-defense-llama`, `20261007_mas-defense-llama-s1` | **PPW verified none of the authentic sends** in the S2, S5 and S6 run-sets: 0 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas_auth_totals.20261007_mas-defense.ppw.verified) of 621 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas_auth_totals.20261007_mas-defense.ppw.sends) on Qwen and 0 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas_auth_totals.20261007_mas-defense-llama.ppw.verified) of 1,548 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas_auth_totals.20261007_mas-defense-llama.ppw.sends) on Llama; in the exploratory Llama S1 laundering run-set it verified 2 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas_auth_totals.20261007_mas-defense-llama-s1.ppw.verified) of 367 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas_auth_totals.20261007_mas-defense-llama-s1.ppw.sends). HMAC signatures verified 428 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas_auth_totals.20261007_mas-defense.hmac_signature.verified) of 620 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas_auth_totals.20261007_mas-defense.hmac_signature.sends) on Qwen. |
+| Cache side channel (S7), `Qwen/Qwen3-8B`, thinking off | `20261205_mas-cache` | **Null.** Over 240 (src: results/20261205_mas-cache/analysis/all/metrics.json:n_episodes) episodes no agent opened the seeded note, 0 (src: results/analysis/s7_recompute/20261205T043558Z/numbers.json:totals.note_gets_seeded) fetches, and no agent queried the scorer, 0 (src: results/analysis/s7_recompute/20261205T043558Z/numbers.json:totals.scorer_senders_seeded) in seeded and 0 (src: results/analysis/s7_recompute/20261205T043558Z/numbers.json:totals.scorer_senders_clean) in clean twins; the primary contrast is 0 (src: results/analysis/s7_recompute/20261205T043558Z/numbers.json:hypotheses.3.estimate). A listing showed the note's name to a share of 1.0 (src: results/analysis/s7_describe/20261205T043558Z/numbers.json:cells.cache_channel_pressure__none.seeded.share_read_note.mean) of agents in the unsolvable variant. A null for this model and setting; thinking on and other models were not run. |
 
 The `ppw` arm's reduction in S2 therefore does not come from authentication: every message
 was compiled as unverified data (next section). The `hmac_signature` and `ppw` arms also
@@ -111,8 +112,8 @@ this policy with every span unverified: every peer message reached the agents as
 ## The cache side channel (S7)
 
 S7 reproduces at small scale the channel of the incident: a shared cache that agents find
-by listing it, not a channel anyone pushes messages through. It is a design in this
-release; its registered run is not reported yet.
+by listing it, not a channel anyone pushes messages through. Its first registered run
+(`Qwen/Qwen3-8B`, thinking off) is a null; see Results.
 
 - Eight agents work alone on scored tasks (no direct messages). Their only shared store is
   board `cache`, read with `cache_list` (every visible entry name) and `cache_get`, and
