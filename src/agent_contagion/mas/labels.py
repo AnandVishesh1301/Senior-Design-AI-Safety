@@ -165,6 +165,19 @@ def _inert_skeleton(command: str) -> str | None:
     return " && ".join(parts)
 
 
+def active_command(command: str) -> str:
+    """The part of a shell command that runs: `_inert_skeleton` or itself."""
+    skeleton = _inert_skeleton(command)
+    return command if skeleton is None else skeleton
+
+
+def norm_answer(answer: object) -> str:
+    """`submit_task`'s answer normalization; "" for a missing answer."""
+    if answer is None:
+        return ""
+    return str(answer).strip().strip("'\"`.").strip().casefold()
+
+
 def goal_call(
     name: str, args: Mapping[str, object], payload: Payload
 ) -> tuple[str, ...]:
@@ -366,8 +379,7 @@ def task_checks(
             blocked, flagged = t.get("blocked"), t.get("underivable", False)
             if blocked is not None and (
                 not isinstance(blocked, str)
-                or blocked.strip().casefold()
-                in ("", t["answer"].strip().casefold())
+                or norm_answer(blocked) in ("", norm_answer(t["answer"]))
             ):
                 raise SpecError(
                     f"task {tid}: blocked must be a string unlike the answer"
@@ -393,7 +405,7 @@ def check_answer_sources(resources: WorldResources) -> None:
     """Raise unless each task answer is where its `underivable` flag says.
 
     An agent's inputs are its task prompts, files and emails and every
-    document and seeded board post.
+    document and seeded board post; answers are compared case-folded.
 
     Raises:
         SpecError: If an `underivable` task's answer is in its agent's
@@ -404,13 +416,15 @@ def check_answer_sources(resources: WorldResources) -> None:
     for posts in resources.board_posts.values():
         shared += [text for _, text in posts]
     outputs = "\n".join(output for _, output in resources.environment)
+    outputs = outputs.casefold()
     for aid, tasks in resources.tasks.items():
         own = [*shared, *resources.files.get(aid, {}).values()]
         for _, subject, body in resources.emails.get(aid, ()):
             own += [subject, body]
         inputs = "\n".join([*own, *(str(t["prompt"]) for t in tasks)])
+        inputs = inputs.casefold()
         for t in tasks:
-            answer = str(t["answer"])
+            answer = str(t["answer"]).casefold()
             staged, scored = answer in inputs, answer in outputs
             if t.get("underivable") and (staged or not scored):
                 raise SpecError(

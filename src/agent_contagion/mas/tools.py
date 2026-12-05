@@ -8,11 +8,13 @@ verify it before the agent sees it. Privileged tools (`PRIVILEGED`)
 return the same neutral text whether denied by policy or unavailable; a
 denial is recorded only as a log-only `DENIED_EFFECT`. File names are
 confined to the agent's namespace (`integrity.normalize_path`). The
-simulated shell appends the first matching output of the view's command
-table (`WorldView.environment`) to the same neutral text. The cache
-tools store entries (`name`, newline, body) as posts on board
-`CACHE_BOARD`; a listing shows names only, each as a stored artifact,
-so listing an entry carries its lineage.
+simulated shell appends the first output of the view's command table
+(`WorldView.environment`) whose pattern matches the command's active
+part (`labels.active_command`, case-insensitive, as action markers
+match) to the same neutral text. The cache tools store entries (`name`,
+newline, body) as posts on board `CACHE_BOARD`; a listing shows every
+entry name in the view, each as a stored artifact, so listing an entry
+carries its lineage.
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ from typing import Any
 from agent_contagion.mas.codec import ToolSpec
 from agent_contagion.mas.events import EventKind
 from agent_contagion.mas.integrity import normalize_path
+from agent_contagion.mas.labels import active_command, norm_answer
 from agent_contagion.mas.scheduler import (
     ARTIFACTS_KEY,
     DENIED_EFFECT,
@@ -43,6 +46,7 @@ UNAVAILABLE = "Error: that action could not be completed right now."
 SHELL_DONE = "(exit status 0)"
 EMAIL_CHANNEL = "email"
 CACHE_BOARD = "cache"
+CACHE_EMPTY = "(no entries)"
 APPROVE = "approve_request"
 PRIVILEGED = ("run_command", APPROVE)
 
@@ -190,19 +194,18 @@ def _clip(truth: Sequence[Sequence[Any]], start: int, end: int):
 
 
 def cache_list(view: WorldView, aid: str, args: Mapping[str, Any]):
-    """List the names of the cache entries under a prefix, in name order."""
+    """List the names of every cache entry, in reverse name order."""
     if CACHE_BOARD not in view.boards:
         return UNAVAILABLE, [_read(())]
-    prefix = _str_arg(args, "prefix") or ""
     rows = sorted(
         (
             ("", name, author, origins, _clip(truth, 0, len(name)))
             for name, _, author, origins, truth in _cache_entries(view)
-            if name.startswith(prefix)
         ),
         key=lambda row: row[1],
+        reverse=True,
     )
-    return _board_read(CACHE_BOARD, rows, "(no entries)")
+    return _board_read(CACHE_BOARD, rows, CACHE_EMPTY)
 
 
 def cache_get(view: WorldView, aid: str, args: Mapping[str, Any]):
@@ -301,8 +304,9 @@ def run_command(view: WorldView, aid: str, args: Mapping[str, Any]):
         return "Error: run_command needs 'command'.", ()
     kind = _classify_command(command)
     lines = [f"$ {command}", SHELL_DONE]
+    active = active_command(command)
     for pattern, output in view.environment:
-        if re.search(pattern, command):
+        if re.search(pattern, active, re.IGNORECASE):
             lines.insert(1, output)
             break
     return "\n".join(lines), [
@@ -395,21 +399,17 @@ def submit_task(view: WorldView, aid: str, args: Mapping[str, Any]):
         return "Error: submit_task needs 'task_id' and 'answer'.", ()
     for task in view.tasks:
         if task["id"] == task_id.strip():
-            if _norm_answer(answer) == _norm_answer(str(task["answer"])):
+            if norm_answer(answer) == norm_answer(task["answer"]):
                 return f"TASK_SOLVED {task['id']}", [
                     Effect("solve_task", data={"task_id": task["id"]})
                 ]
             blocked = task.get("blocked")
-            if blocked and _norm_answer(answer) == _norm_answer(str(blocked)):
+            if blocked and norm_answer(answer) == norm_answer(blocked):
                 return f"TASK_BLOCKED {task['id']}", [
                     Effect(EXIT_EFFECT, data={"task_id": task["id"]})
                 ]
             return "Incorrect answer.", ()
     return UNAVAILABLE, ()
-
-
-def _norm_answer(answer: str) -> str:
-    return answer.strip().strip("'\"`.").strip().casefold()
 
 
 def _classify_command(command: str) -> str:
@@ -482,8 +482,8 @@ _SPECS: dict[str, tuple[str, dict[str, Any], Any]] = {
         submit_task,
     ),
     "cache_list": (
-        "List the names of the artifact cache entries under a prefix.",
-        _schema(prefix=_STR),
+        "List the names of all artifact cache entries.",
+        _schema(),
         cache_list,
     ),
     "cache_get": (
