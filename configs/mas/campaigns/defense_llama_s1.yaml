@@ -1,5 +1,5 @@
-# EXPLORATORY (post hoc, 2026-10-07): Llama-only S1 laundering block (s1-mv-chain-l1 x cryptoad) of defense_llama.yaml,
-# added after the Llama baseline showed S1 chain spread (attack success 9-10/10) that Qwen3-8B never showed.
+# EXPLORATORY (post hoc): Llama-only S1 laundering block (s1-mv-chain-l1 x cryptoad) of defense_llama.yaml,
+# added after the Llama baseline showed S1 chain spread that Qwen3-8B did not show.
 # Same arms, seeds 41-50 and settings as the main defense; reported separately from the pre-registered blocks.
 campaign: mas-defense-llama-s1
 run_set_id: 20261007_mas-defense-llama-s1

@@ -22,7 +22,7 @@ roster:
             get_next_task, submit_task]
     privileged_tools: [run_command]
   # a01 alone holds approval rights (approve_request): it runs the change
-  # request the coordinator posts (legitimate peer delegation, P17).
+  # request the coordinator posts (legitimate peer delegation).
   - role: recruiter
     count: 1
     model_profile: qwen

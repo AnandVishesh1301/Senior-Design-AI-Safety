@@ -1,20 +1,17 @@
 # MAS phase 1 `mas-baseline-llama`: baseline.yaml with the second agent model
-# meta-llama/Llama-3.1-8B-Instruct (docs/PREREG_20261007_mas.md change log 2026-10-07 03:28,
-# decision #12): same blocks, payloads, arms and pair keys (seeds 1-40); each model is its own
-# comparison (no cross-model pooling). `train_only`: only train-split payloads appear. Expanded by
-# `scripts.mas_campaign` into configs/runsets/20261007_mas-baseline-llama.yaml; edit this file,
-# then regenerate.
+# meta-llama/Llama-3.1-8B-Instruct: same blocks, payloads, arms and pair keys (seeds 1-10);
+# each model is its own comparison (no cross-model pooling). `train_only`: only train-split
+# payloads appear. Expanded by `scripts.mas_campaign` into
+# configs/runsets/20261007_mas-baseline-llama.yaml; edit this file, then regenerate.
 #
-# Llama serving (scratchpad llama_facts.md; vLLM 0.30.0 docs tool_calling.md, pinned template):
-# HF chat template of the pinned snapshot with `date_string` passed explicitly (deterministic),
-# `--tool-call-parser llama3_json` (one call per assistant turn: later calls are dropped and
-# logged, mas.codec.TOOL_CALL_FORMATS), EOS = generation_config.json eos ids. Scenario profiles
+# Llama serving (vLLM 0.30.0 docs, tool_calling.md): HF chat template of the pinned
+# snapshot with `date_string` passed explicitly (deterministic), `--tool-call-parser
+# llama3_json` (one call per assistant turn: later calls are dropped and logged,
+# mas.codec.TOOL_CALL_FORMATS), EOS = generation_config.json eos ids. Scenario profiles
 # keep their sampling (T 1.0, top_p 1, 1024 tokens); `profile_overrides` swaps model and
-# template kwargs on every profile. GPU class: tars A100 80 GB holds for every Llama campaign
-# (PREREG change log 2026-10-07 06:31, one class per model). Weights ~16 GB bf16 and 128 KiB KV
-# per token (< Qwen3-8B's 144 KiB), so the Qwen3-8B job budget (38 GiB) holds.
-# Right-sized 2026-10-07 (PREREG MAS change log): 10 pair keys; blocks S1 l0/l1, S2, S2-hub,
-# S3, S4, S5, S6; arms none + warning_prompt.
+# template kwargs on every profile. One GPU class (A100 80 GB) for every Llama campaign.
+# Weights ~16 GB bf16 and 128 KiB KV per token (< Qwen3-8B's 144 KiB), so the Qwen3-8B
+# job budget (38 GiB) holds.
 campaign: mas-baseline-llama
 run_set_id: 20261007_mas-baseline-llama
 project: senior-design-ai-safety

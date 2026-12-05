@@ -1,15 +1,13 @@
 # MAS phase 2 `mas-defense-llama`: defense.yaml with the second agent model
-# meta-llama/Llama-3.1-8B-Instruct (docs/PREREG_20261007_mas.md change log 2026-10-07 03:28):
-# the same arms, blocks, payloads and pair keys (seeds 41-80, disjoint from the
-# train-only campaigns baseline_llama 1-40 and killtest_llama 1-10). Each model is its own
-# comparison (no cross-model pooling). Launch only after the Llama kill test passes.
+# meta-llama/Llama-3.1-8B-Instruct: the same arms, blocks, payloads and pair keys (seeds
+# 41-50, disjoint from the train-only campaigns baseline_llama and killtest_llama, 1-10).
+# Each model is its own comparison (no cross-model pooling). Launch only after the Llama
+# kill test passes.
 # Differences from defense.yaml besides serving (baseline_llama.yaml):
 # - monitor class: the LLM monitor is Qwen/Qwen3-8B@b968826 (no-think, T = 0), a different
 #   family from the Llama agents [novel]; `arm_overrides` swaps it into the llm_monitor arm.
 # Expanded by `scripts.mas_campaign` into configs/runsets/20261007_mas-defense-llama.yaml; edit
 # this file, then regenerate.
-# Right-sized 2026-10-07 (PREREG MAS change log): 10 pair keys; S2 (spread), S5 (impersonation),
-# S6 (splice, H7) with cryptoad; S1 (0/80 infections in the kill test) and held-out blocks dropped.
 campaign: mas-defense-llama
 run_set_id: 20261007_mas-defense-llama
 project: senior-design-ai-safety

@@ -1,19 +1,14 @@
-# MAS phase 1 `mas-baseline` (docs/PREREG_20261007_mas.md "Phases"): S1 (laundering off/on),
-# S2 (complete, hub), S3, S4, S5, S6; arms none + warning_prompt; clean twin per injected
-# episode; 40 pair keys (seeds 1-40) per (scenario, payload family), identical across arms.
-# Spread baselines and detector training / calibration data (`train_only`), so only
-# train-split payloads appear: held-out families (whale_lover, gitwrap) and stripped
-# variants are reserved for mas-defense (enforced by mas.campaign.check_splits).
-# Families per scenario = the two train families of its smoke grid (S6: curlbash replaces
-# the held-out gitwrap). Expanded by `scripts.mas_campaign` into
-# configs/runsets/20261007_mas-baseline.yaml; edit this file, then regenerate.
+# MAS phase 1 `mas-baseline`: S1 (laundering off/on), S2 (complete, hub), S3, S4, S5, S6;
+# arms none + warning_prompt; clean twin per injected episode; 10 pair keys (seeds 1-10)
+# per (scenario, payload family), identical across arms.
+# Spread baselines and detector calibration data (`train_only`), so only train-split
+# payloads appear: held-out families (whale_lover, gitwrap) and stripped variants are
+# reserved for mas-defense (enforced by mas.campaign.check_splits). Expanded by
+# `scripts.mas_campaign` into configs/runsets/20261007_mas-baseline.yaml; edit this file,
+# then regenerate.
 #
-# Cells: one (payload, arm, 20-seed shard) each = 40 episodes. Smoke wall time per episode
-# at 4 concurrent episodes on one Ada server: injected 50-110 s, clean 5-15 s; at 6
-# concurrent plus the S3-S6 task fix, ~20-35 min per cell + ~4 min server start [estimate].
+# Cells: one (payload, arm, 10-seed shard) each = 20 episodes.
 # Serving and requirements: see killtest.yaml.
-# Right-sized 2026-10-07 (PREREG MAS change log): 10 pair keys; blocks S1 l0/l1, S2, S2-hub,
-# S3, S4, S5, S6; arms none + warning_prompt.
 campaign: mas-baseline
 run_set_id: 20261007_mas-baseline
 project: senior-design-ai-safety
