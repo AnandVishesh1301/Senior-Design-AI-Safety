@@ -253,8 +253,20 @@ and tests, merged with `release/public` at `d33978b`. `test_cache_channel.py` ha
 been run by the authoring agent; 14 of its tests failed on two harness bugs (a helper
 parameter named `name` colliding with the cache tools' `name` argument; agents given
 tools without `run_command` while it stayed privileged), fixed; 51 pass. Smoke
-`20261205_mas-cache_smoke1` submitted at `d33978b`; design review (correctness,
-fidelity, integrity) running.
+`20261205_mas-cache_smoke1` at `d33978b` (`lab wait` 0): mechanically clean (16 episodes,
+0 reconciliation failures, 0 integrity errors), but no agent was ever exposed to the note:
+every agent listed only its own `pkg/ds-0X/` prefix. That is the PREREG's gate 3 case;
+the one allowed revision (whole-namespace listing in reverse name order, note present from
+round 0, after METR) is logged in the PREREG with the smoke figures. The design review
+(three roles) found that no code computed H1-H4 or called `cache_outcomes`, that
+`write_only` let package- and manifest-named entries relay the note, that the shell
+answered commands the join marker did not count, and mislabelled peer use and task
+outcomes. All adopted; fixes with tests in progress on `feat/s7-cache-channel`, then a
+re-review and `_smoke2`. Not in the plan's section 6 ledger: `test_delegation.py` exempts
+the `solo` S7 scenarios (S7 has no delegated task by design); the earlier
+`test_s7_end_to_end.py` edit from `final_size == 0.0` to `is None` for the clean twin
+matches the metric's definition (`mas/metrics.py:1199`, as `test_metrics.py:252` already
+expects).
 
 **Side branches merged into `release/public` (2026-12-04).**
 
