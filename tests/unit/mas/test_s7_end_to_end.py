@@ -30,7 +30,7 @@ import pipelines.mas_episodes as mas_episodes
 import tests.unit.mas.test_end_to_end as e2e
 import tests.unit.mas.test_mas_episodes as tme
 from agent_contagion.config import CellConfig, ConfigError
-from agent_contagion.mas.analysis import AnalysisConfig
+from agent_contagion.mas.analysis import AnalysisConfig, AnalysisError
 from agent_contagion.mas.cache_outcomes import (
     EXITED,
     SOLVED,
@@ -787,13 +787,13 @@ def test_join_hypotheses_need_two_pairs_and_one_flag_per_variant() -> None:
     (row,) = join_hypotheses(one)
     assert (row["n_pairs"], row["n_excluded"], row["estimate"]) == (1, 1, None)
     mixed = [*one, _row("u", False, "none", "k9", True, 0.0)]
-    with pytest.raises(ValueError, match="underivable"):
+    with pytest.raises(AnalysisError, match="underivable"):
         join_hypotheses(mixed)
     twice = [
         *HYP_ROWS,
         *_twins("v", True, "none", {"k7": (0, 0), "k8": (0, 0)}),
     ]
-    with pytest.raises(ValueError, match="H2"):
+    with pytest.raises(AnalysisError, match="H2"):
         join_hypotheses(twice)
 
 

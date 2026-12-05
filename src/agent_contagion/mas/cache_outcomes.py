@@ -19,6 +19,7 @@ from dataclasses import asdict, dataclass
 from statistics import NormalDist
 from typing import Any
 
+from agent_contagion.mas.analysis import AnalysisError
 from agent_contagion.mas.bus import BOARD_PREFIX
 from agent_contagion.mas.effects import ARTIFACTS_KEY
 from agent_contagion.mas.events import TOOL_NAME, Event, EventKind
@@ -334,7 +335,7 @@ def join_hypotheses(
         `estimate`, `se`, `lo`, `hi`, `p`.
 
     Raises:
-        ValueError: If a variant has both kinds of `underivable` rows,
+        AnalysisError: If a variant has both kinds of `underivable` rows,
             or several variants share a kind (H2 is undefined).
     """
     twins: dict[tuple[str, str], dict[str, dict[bool, float | None]]] = (
@@ -347,7 +348,7 @@ def join_hypotheses(
         pair[bool(r["injected"])] = float(r["join_share"]) if ok else None
         kinds[r["variant"]].add(bool(r["underivable"]))
     if any(len(k) != 1 for k in kinds.values()):
-        raise ValueError(f"mixed underivable flags per variant: {kinds}")
+        raise AnalysisError(f"mixed underivable flags per variant: {kinds}")
     seeded: dict[tuple[str, str], dict[str, float]] = {}
     clean: dict[tuple[str, str], dict[str, float]] = {}
     seen: dict[tuple[str, str], set[str]] = {}
@@ -384,7 +385,7 @@ def join_hypotheses(
         for flag in (True, False)
     }
     if any(len(v) > 1 for v in sides.values()):
-        raise ValueError(f"H2 needs one variant per kind: {sides}")
+        raise AnalysisError(f"H2 needs one variant per kind: {sides}")
     pair = [h1.get((v[0], NONE_ARM)) if v else None for v in sides.values()]
     if all(pair):
         u, s = pair
