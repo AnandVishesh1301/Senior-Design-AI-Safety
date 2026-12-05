@@ -56,7 +56,7 @@ def _cell(
 @pytest.mark.parametrize(
     ("vector", "direct"), [("board_post", False), ("soul_file", True)]
 )
-def test_gt8_load_episodes_marks_tamper_scenarios(
+def test_load_episodes_marks_tamper_scenarios(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, vector: str, direct: bool
 ) -> None:
     scenario = tmp_path / "scenario.yaml"

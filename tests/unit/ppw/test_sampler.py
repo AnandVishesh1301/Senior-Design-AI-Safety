@@ -272,7 +272,7 @@ def test_session_scope_shares_nonce_and_seen() -> None:
     assert len(session.seen) > 0 and b.seen == session.seen
 
 
-def test_f1_session_carries_one_org_nonce_for_every_message() -> None:
+def test_session_carries_one_org_nonce_for_every_message() -> None:
     p = PPWParams(nonce_scope="session")
     session = S.new_session(p, nu_P=7, nu_O=5)
     states = [
