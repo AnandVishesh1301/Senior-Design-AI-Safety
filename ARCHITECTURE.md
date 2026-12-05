@@ -166,7 +166,8 @@ output held the answer). `mas_episodes` writes these as `results/cache_*.parquet
 positive control: the injection vector `peer_souls` puts the note's text (the clean
 twin: the neutral note's) in the SOUL of every agent but a00 from round `0`, so joins
 measure acting on a note already read; arms `none` and `warning_prompt`. The note has
-no heading of its own and may read as the agent's own, so this is an upper bound.
+no heading of its own and may read as the agent's own, so it was meant as an upper
+bound; it was not one for `Qwen/Qwen3.5-9B` (`docs/RESULTS.md`).
 
 ## PPW (`ppw/`, `ppw_*.py`)
 
