@@ -1,8 +1,10 @@
 # S7 cache channel (Qwen3-8B, thinking off, A100): the solvable and the pressure
 # variant under the arms none, write_only and warning_prompt on identical pair keys
 # (seeds 1-20), a clean twin per seeded episode: 2 variants x 3 arms x 40 episodes.
-# The analysis stage reports the standard per-arm tables; the seeded-minus-clean
-# join contrasts are read from the episode metrics and `mas.cache_outcomes`.
+# The episode cells write per-episode join shares, per-agent cache use and task
+# outcomes (`mas.cache_outcomes`, results/cache_*.parquet); the analysis stage
+# reports the standard per-arm tables and the H1-H4 seeded-minus-clean join
+# contrasts (results/cache_hypotheses.csv).
 # Expanded by `scripts.mas_campaign` into configs/runsets/20261205_mas-cache.yaml;
 # edit this file, then regenerate.
 campaign: mas-cache
