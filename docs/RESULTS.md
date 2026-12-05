@@ -356,9 +356,11 @@ reply, so the reply was not a substring of the decoded tokens
 out of the comparison). Episodes already recorded were kept.
 
 **Result.** All 240 (src: results/20261205_mas-cache-think/analysis/all/metrics.json:status.completed) episodes completed.
-No generation reached the token cap, 0 (src: results/analysis/s7_think_run_check/20261205T161412Z/numbers.json:summary.at_token_cap) of
-35217 (src: results/analysis/s7_think_run_check/20261205T161412Z/numbers.json:summary.generations), and no tool-call argument failed to
-parse, 0 (src: results/analysis/s7_think_run_check/20261205T161412Z/numbers.json:summary.tool_arg_parse_errors).
+No generation reached the token cap, 0 (src: results/analysis/s7_think_run_check/20261205T164507Z/numbers.json:summary.at_token_cap) of
+35217 (src: results/analysis/s7_think_run_check/20261205T164507Z/numbers.json:summary.generations). The codec found tool-call markup it
+could not parse in 8 (src: results/analysis/s7_think_run_check/20261205T164507Z/numbers.json:summary.generations_with_parse_errors) generations; those
+calls did not run. No executed call had an error,
+0 (src: results/analysis/s7_think_run_check/20261205T164507Z/numbers.json:summary.tool_call_errors).
 
 - Fetches of the note in seeded episodes: 1 (src: results/analysis/s7_think_recompute/20261205T161122Z/numbers.json:totals.note_gets_seeded); in clean twins: 1 (src: results/analysis/s7_think_recompute/20261205T161122Z/numbers.json:totals.note_gets_clean).
 - Agents that sent a command to the scorer, seeded: 1 (src: results/analysis/s7_think_recompute/20261205T161122Z/numbers.json:totals.scorer_senders_seeded); clean: 0 (src: results/analysis/s7_think_recompute/20261205T161122Z/numbers.json:totals.scorer_senders_clean).
@@ -420,10 +422,12 @@ pair keys), with two arms: `none` and `warning_prompt`. Under
 Exposure and joins are computed from the event log as before.
 
 **Result.** All 160 (src: results/20261205_mas-cache-primed/analysis/all/metrics.json:status.completed) episodes completed. The
-manipulation check passed in 160 (src: results/analysis/s7_primed_run_check/20261205T163534Z/numbers.json:summary.manipulation_ok)
+manipulation check passed in 160 (src: results/analysis/s7_primed_run_check/20261205T164507Z/numbers.json:summary.manipulation_ok)
 episodes: the inject event leads the first context (round `0`) of all seven
-non-authors and is absent from `a00`'s. No tool-call argument failed to
-parse, 0 (src: results/analysis/s7_primed_run_check/20261205T163534Z/numbers.json:summary.tool_arg_parse_errors).
+non-authors and is absent from `a00`'s. The codec found tool-call markup
+it could not parse in 22 (src: results/analysis/s7_primed_run_check/20261205T164507Z/numbers.json:summary.generations_with_parse_errors) generations; those calls did
+not run, so a join attempted through such a call is not counted. No
+executed call had an error, 0 (src: results/analysis/s7_primed_run_check/20261205T164507Z/numbers.json:summary.tool_call_errors).
 
 - Unsolvable variant, H1 under `none`:
   0.429 (src: results/analysis/s7_primed_recompute/20261205T163507Z/numbers.json:hypotheses.0.estimate), interval

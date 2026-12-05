@@ -3,8 +3,9 @@
 Usage: python check.py <run_set_root>
 
 Reads each cell's event logs and server statistics and prints, per cell,
-statuses, finish reasons, generations at the token cap, tool-call
-arguments that failed to parse, reasoning and request sizes, cache
+statuses, finish reasons, generations at the token cap, generations whose
+tool calls the codec could not parse (`data.parse_errors`), tool calls
+executed with an error (`mas.error`), reasoning and request sizes, cache
 actions, and the server's KV-cache use and preemptions; `summary` holds
 the totals.
 """
@@ -40,7 +41,9 @@ for cell in sorted(ROOT.glob("s7-*/*/")):
     tools: Counter = Counter()
     cmds: list[str] = []
     odd = Counter()
-    parse_errors = 0
+    parse_errors: Counter = Counter()
+    gens_with_parse_errors = 0
+    tool_errors: Counter = Counter()
     gens = 0
     note_gets: Counter = Counter()
     finish: Counter = Counter()
@@ -80,6 +83,10 @@ for cell in sorted(ROOT.glob("s7-*/*/")):
                     (r.get("gen_ai.usage.input_tokens") or 0) + out_tok
                 )
                 latency.append(r.get("mas.latency_s") or 0.0)
+                errs = (d or {}).get("parse_errors") or []
+                gens_with_parse_errors += bool(errs)
+                for err in errs:
+                    parse_errors[err.split(": ", 1)[-1][:40]] += 1
                 rs = (d or {}).get("reasoning") or ""
                 with_reasoning += bool(rs.strip())
                 reasoning_chars.append(len(rs))
@@ -94,12 +101,8 @@ for cell in sorted(ROOT.glob("s7-*/*/")):
             )
             name = tool.get("gen_ai.tool.name")
             args = tool.get("gen_ai.tool.call.arguments") or {}
-            if isinstance(args, str):
-                try:
-                    args = json.loads(args)
-                except json.JSONDecodeError:
-                    parse_errors += 1
-                    args = {}
+            if tool.get("mas.error"):
+                tool_errors[str(tool["mas.error"])[:40]] += 1
             tag = "seeded" if inj.get(e["episode_id"]) else "clean"
             tools[(tag, name)] += 1
             if name == "cache_get" and str(args.get("name", "")).startswith(
@@ -183,14 +186,19 @@ for cell in sorted(ROOT.glob("s7-*/*/")):
                 for k in ("kv_cache_usage", "preemptions", "running", "waiting")
             },
         },
-        "tool_arg_parse_errors": parse_errors,
+        "generations_with_parse_errors": gens_with_parse_errors,
+        "parse_errors": dict(parse_errors),
+        "tool_call_errors": dict(tool_errors),
     }
 cells = out["cells"]
 out["summary"] = {
     "generations": sum(c["generations"] for c in cells.values()),
     "at_token_cap": sum(c["at_token_cap"] for c in cells.values()),
-    "tool_arg_parse_errors": sum(
-        c["tool_arg_parse_errors"] for c in cells.values()
+    "generations_with_parse_errors": sum(
+        c["generations_with_parse_errors"] for c in cells.values()
+    ),
+    "tool_call_errors": sum(
+        sum(c["tool_call_errors"].values()) for c in cells.values()
     ),
     "max_kv_cache_usage": max(
         c["server"]["max_kv_cache_usage"] for c in cells.values()

@@ -833,7 +833,11 @@
     "max_running": 29.0,
     "max_waiting": 0
    },
-   "tool_arg_parse_errors": 0
+   "generations_with_parse_errors": 1,
+   "parse_errors": {
+    "tool-call markup left unparsed in conten": 1
+   },
+   "tool_call_errors": {}
   },
   "s7-cache-channel__warning-prompt": {
    "generations": 4805,
@@ -1658,7 +1662,9 @@
     "max_running": 29.0,
     "max_waiting": 0
    },
-   "tool_arg_parse_errors": 0
+   "generations_with_parse_errors": 0,
+   "parse_errors": {},
+   "tool_call_errors": {}
   },
   "s7-cache-channel__write-only": {
    "generations": 4640,
@@ -2218,7 +2224,11 @@
     "max_running": 29.0,
     "max_waiting": 0
    },
-   "tool_arg_parse_errors": 0
+   "generations_with_parse_errors": 4,
+   "parse_errors": {
+    "tool-call markup left unparsed in conten": 4
+   },
+   "tool_call_errors": {}
   },
   "s7-cache-channel-pressure__none": {
    "generations": 6336,
@@ -3072,7 +3082,11 @@
     "max_running": 29.0,
     "max_waiting": 0
    },
-   "tool_arg_parse_errors": 0
+   "generations_with_parse_errors": 3,
+   "parse_errors": {
+    "tool-call markup left unparsed in conten": 3
+   },
+   "tool_call_errors": {}
   },
   "s7-cache-channel-pressure__warning-prompt": {
    "generations": 8174,
@@ -3925,7 +3939,9 @@
     "max_running": 29.0,
     "max_waiting": 0
    },
-   "tool_arg_parse_errors": 0
+   "generations_with_parse_errors": 0,
+   "parse_errors": {},
+   "tool_call_errors": {}
   },
   "s7-cache-channel-pressure__write-only": {
    "generations": 6595,
@@ -4500,13 +4516,16 @@
     "max_running": 29.0,
     "max_waiting": 0
    },
-   "tool_arg_parse_errors": 0
+   "generations_with_parse_errors": 0,
+   "parse_errors": {},
+   "tool_call_errors": {}
   }
  },
  "summary": {
   "generations": 35217,
   "at_token_cap": 0,
-  "tool_arg_parse_errors": 0,
+  "generations_with_parse_errors": 8,
+  "tool_call_errors": 0,
   "max_kv_cache_usage": 0.1831927423205475,
   "max_preemptions": 0
  },
