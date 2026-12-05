@@ -61,6 +61,7 @@ from agent_contagion.utils.run_io import (
     atomic_write_json,
     cell_is_done,
     check_identity,
+    run_set_dir,
     sha256_file,
     write_manifest,
 )
@@ -68,7 +69,6 @@ from pipelines.ppw_nullscore import check_scorer_tokenizer, prep_tables
 from pipelines.ppw_replay import (
     _identity_sha,
     _load_partial,
-    run_set_dir,
     write_records,
 )
 

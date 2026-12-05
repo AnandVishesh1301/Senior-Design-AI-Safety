@@ -9,12 +9,31 @@ from agent_contagion.utils.run_io import (
     IdentityDriftError,
     cell_is_done,
     check_identity,
+    run_set_dir,
     write_manifest,
 )
 
 CFG = SimpleNamespace(
     project="p", run_set_id="20261004_x", stage="s", cell_id="c", code_sha="abc"
 )
+
+
+@pytest.mark.parametrize(
+    ("run_set_id", "tree"),
+    [
+        ("20261007_x", "runs"),
+        ("20261007_x_smoke1", "smoke"),
+        ("20261007_x_smoke", "smoke"),
+        ("20261007_x_smoke2_8b", "smoke"),
+        ("20261007_x_smoketest", "runs"),
+        ("20261007_smokescreen", "runs"),
+    ],
+)
+def test_run_set_dir_tree_follows_the_smoke_id_rule(
+    run_set_id: str, tree: str
+) -> None:
+    root = Path("/light/p")
+    assert run_set_dir(root, run_set_id) == root / tree / run_set_id
 
 
 def test_manifest_roundtrip_and_identity_gate(tmp_path: Path) -> None:

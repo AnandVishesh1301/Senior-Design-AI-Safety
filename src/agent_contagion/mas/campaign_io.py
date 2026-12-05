@@ -10,7 +10,6 @@ being read.
 from __future__ import annotations
 
 import json
-import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -25,9 +24,7 @@ from agent_contagion.mas.campaign import (
     parse_campaign,
     stage_costs,
 )
-from agent_contagion.utils.run_io import MANIFEST, sha256_file
-
-SMOKE_ID = re.compile(r"_smoke\d*(?:_|$)")
+from agent_contagion.utils.run_io import MANIFEST, run_set_dir, sha256_file
 
 
 def read_payload_info(payload_dir: Path) -> dict[str, PayloadInfo]:
@@ -140,12 +137,6 @@ def campaign_spec(path: Path, root: Path) -> tuple[dict[str, Any], str]:
         f"{sum(c.gpu_episodes for c in costs)} GPU-episodes",
     ]
     return spec, render_spec(spec, header)
-
-
-def run_set_dir(labdata: Path, run_set_id: str) -> Path:
-    """Light dir of a run-set: `<labdata>/{runs,smoke}/<run_set_id>`."""
-    kind = "smoke" if SMOKE_ID.search(run_set_id) else "runs"
-    return labdata / kind / run_set_id
 
 
 def labdata_root(cell_dir: Path, run_set_id: str) -> Path:

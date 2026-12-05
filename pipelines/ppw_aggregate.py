@@ -34,11 +34,11 @@ from agent_contagion.utils.run_io import (
     atomic_write_json,
     cell_is_done,
     check_identity,
+    run_set_dir,
     sha256_file,
     write_manifest,
 )
 from agent_contagion.utils.wandb_io import wandb_run
-from pipelines.ppw_replay import run_set_dir
 
 ROOT = Path(__file__).resolve().parents[1]
 TRACK = "ppw-replication"

@@ -188,7 +188,9 @@ stages:
     module: scripts.ppw_throughput
     params:
       kind: verify
-      bank_dir: /data/jiang/anandvh/senior-design-ai-safety/smoke/20261007_ppw-prep_smoke1/bank/all/bank
+      # Redacted: the run read this bank from an absolute path. Replace
+      # <node-local root> with the directory that holds this project's heavy outputs.
+      bank_dir: <node-local root>/smoke/20261007_ppw-prep_smoke1/bank/all/bank
       bank_meta_sha256: 602d2915f5bca2befda707d8f903d61dfb5130c65d50fbdc82ccc2890b13202d
       classes: null
       threads: [1]

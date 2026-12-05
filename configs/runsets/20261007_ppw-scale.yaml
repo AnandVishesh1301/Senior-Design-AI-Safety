@@ -373,8 +373,10 @@ stages:
     module: scripts.ppw_throughput
     params:
       kind: verify
-      # 20261007_ppw-prep bank (Qwen2.5-0.5B, T = 1, top-16384), tars-local
-      bank_dir: /data/jiang/anandvh/senior-design-ai-safety/runs/20261007_ppw-prep/bank/all/bank
+      # 20261007_ppw-prep bank (Qwen2.5-0.5B, T = 1, top-16384), node-local. Redacted:
+      # the run read it from an absolute path. Replace <node-local root> with the
+      # directory that holds this project's heavy outputs.
+      bank_dir: <node-local root>/runs/20261007_ppw-prep/bank/all/bank
       bank_meta_sha256: 489e212df7adc66799bf7bef5c121d730bb9a9c66f4bb311681e06c40cee321a
       classes: null
       threads: [1, 8]
