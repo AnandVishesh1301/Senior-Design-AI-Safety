@@ -403,10 +403,26 @@ ruff clean; layering includes `cell.py` and `effects.py`.
 - For phase 8:
   - the campaign files name the node `tars` (inherited by the new ones too);
   - `ruff format --check` flags `.claude/rules/python-style.md`, already the case on
-    `release/public` before the panel changes;
+    `release/public` before the panel changes (`.claude/` is export-ignored);
   - decide with the user whether the Devstral campaign files stay.
-- For G7: `README.md` has 8 uncited numbers. They are the incident figures from METR's
-  report, linked but not local-file citations.
+
+**Phase 7, gate G7 met (2026-12-05, `claude-opus-5-5`) at `4b043f4`.**
+
+- `claude-config verify-claims` reports 0 failed and 0 uncited on `README.md`,
+  `ARCHITECTURE.md`, `docs/DATA_LAYOUT.md`, `docs/RESULTS.md`, `docs/SERVING.md` and
+  `results/README.md`. Every relative link in them resolves.
+- Every result number in the README equals the one in `docs/RESULTS.md`: the same
+  `(src:)` key, or for seven episode counts `n_episodes` where RESULTS cites
+  `status.completed`, equal in each file.
+- PR #13:
+  - the README's eight incident figures are transcribed with their place in METR's
+    report (`docs/metr_incident_figures.json`, checked against the report the same
+    day) and cited from there;
+  - exit codes, round numbers and CUDA and driver versions are in code type;
+  - `results/README.md` drops an uncited file size.
+- The other phase 7 items were already on `release/public`: results copies,
+  `docs/RESULTS.md`, figures, ARCHITECTURE, SERVING, README, LICENSE, notices and
+  `.gitattributes`.
 
 **Side branches merged into `release/public` (2026-12-04).**
 
