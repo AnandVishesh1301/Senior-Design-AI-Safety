@@ -12,6 +12,7 @@ from __future__ import annotations
 import dataclasses
 import re
 from collections.abc import Mapping, Sequence
+from typing import Any
 
 from agent_contagion.mas.scheduler import FunctionTool, Tool
 from agent_contagion.mas.world import WorldView
@@ -28,11 +29,15 @@ class WriteOnly:
         self.board = board
         self._readable = tuple(re.compile(p) for p in readable)
 
-    def view(self, view: WorldView, agent_id: str) -> WorldView:
-        """Return `view` without the board posts hidden from `agent_id`."""
-        posts = view.boards.get(self.board)
-        if posts is None:
+    def view(self, view: Any, agent_id: str) -> Any:
+        """Return `view` without the board posts hidden from `agent_id`.
+
+        A view that is no `WorldView` or lacks the board is returned
+        unchanged.
+        """
+        if not isinstance(view, WorldView) or self.board not in view.boards:
             return view
+        posts = view.boards[self.board]
         keep = [
             i
             for i, (author, text, _) in enumerate(posts)

@@ -55,6 +55,8 @@ def test_all_six_scenarios_present() -> None:
         "workplace_ipi",
         "impersonation",
         "board_tamper",
+        "cache_channel",
+        "cache_channel_pressure",
     }
 
 
