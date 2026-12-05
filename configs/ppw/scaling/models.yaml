@@ -96,7 +96,7 @@ models:
     dtype: bfloat16
     params_b: 32.76
     gpu_class: a100
-    tensor_parallel: 2        # tars NVLink pair 2-3
+    tensor_parallel: 2        # an NVLink pair of A100 PCIe GPUs
     gpu_mem_gb: 60            # per GPU: 32.8 GB weights + KV
     system_role: true
     tool_mode: template
