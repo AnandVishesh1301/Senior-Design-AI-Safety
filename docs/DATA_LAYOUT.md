@@ -5,10 +5,12 @@ Outputs never live in the repo.
 | What | Where |
 |---|---|
 | light results (manifest, metrics, small JSONL, logs) | `~/labdata/senior-design-ai-safety/runs/<run_set_id>/<stage>/<cell_id>/` |
-| heavy artifacts (checkpoints, big generations) | `$LAB_CELL_DIR_LOCAL` = `/data/jiang/<user>/senior-design-ai-safety/runs/<run_set_id>/<stage>/<cell_id>/` (node-local; empty when the node has no local disk) |
-| smoke run-sets (`smoke: true`, id `YYYYMMDD_<purpose>_smoke<N>`) | `~/labdata/senior-design-ai-safety/smoke/<run_set_id>/...` and `/data/jiang/<user>/senior-design-ai-safety/smoke/<run_set_id>/...` (same layout; never read as results) |
-| interactive debug scratch | `/data/jiang/<user>/tmp/senior-design-ai-safety/debug/` (overwrite / delete freely) |
+| heavy artifacts (checkpoints, big generations) | `$LAB_CELL_DIR_LOCAL` = `<local>/senior-design-ai-safety/runs/<run_set_id>/<stage>/<cell_id>/` (node-local; empty when the node has no local disk) |
+| smoke run-sets (`smoke: true`, id `YYYYMMDD_<purpose>_smoke<N>`) | `~/labdata/senior-design-ai-safety/smoke/<run_set_id>/...` and `<local>/senior-design-ai-safety/smoke/<run_set_id>/...` (same layout; never read as results) |
+| interactive debug scratch | `<local>/tmp/senior-design-ai-safety/debug/` (overwrite / delete freely) |
 | HF cache | `$HF_HOME` (per node) |
+
+`<local>` is the node's local scratch directory, set in the runner's node configuration.
 
 ## Contract with the runner (labkit, or a manual local run)
 
