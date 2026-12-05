@@ -372,16 +372,41 @@ ruff clean; layering includes `cell.py` and `effects.py`.
   episodes completed: 160 (src: runs/20261205_mas-cache-primed/analysis/all/metrics.json:status.completed);
   share of non-authors who joined, unsolvable variant, `none` arm: 0.429 (src: analysis/s7_primed_recompute/20261205T163507Z/numbers.json:hypotheses.0.estimate).
   Recompute agrees; written up (`713f908`). `20261205_mas-cache-primed-think` (thinking
-  on, pinned `40e4e2e`) running.
+  on, pinned `40e4e2e`) done: episodes completed: 160 (src: runs/20261205_mas-cache-primed-think/analysis/all/metrics.json:status.completed);
+  recompute agrees; written up (`53ce4f0`).
 - Correction (`5a70dec`): the run checks' `tool_arg_parse_errors` was 0 by construction;
   recounted from the codec's `parse_errors`. Smoke gates stand; details in the PREREG.
 - Item 3, two more models: PR #9 merged (`cf92464`): Devstral-Small-2 24B (FP8) and
   Qwen3.5-9B (thinking off). Correctness review: no blockers; its two code findings fixed
   with red-then-green tests (unparsed engine-parser calls now logged; content joined around
   dropped `<tool_call>` markup now reconciles). Settings and smoke gate fixed in the
-  PREREG. Next: smokes `20261205_mas-cache-{devstral,qwen35}_smoke1`, then the registered
-  and primed run-sets per model. Fallback for Devstral: Llama-3.1-8B-Instruct.
-- For phase 8: the campaign files name the node `tars` (inherited by the new ones too).
+  PREREG. Fallback for Devstral: Llama-3.1-8B-Instruct.
+  - Devstral could not be served. vLLM 0.30.0 imports `PixtralRotaryEmbedding`, which
+    transformers 5.18.0 names `PixtralVisionRotaryEmbedding`. Every job of
+    `20261205_mas-cache-devstral_smoke1` failed before any episode ran, and the run-set
+    stays paused with its outputs kept. It was replaced by Llama-3.1-8B-Instruct, with the
+    `baseline_llama.yaml` settings (PR #10, `6e3e81e`).
+  - Smokes `20261205_mas-cache-{qwen35,llama}_smoke1` passed the gate on their cell jobs.
+    The analysis job of each failed by design ("H2 needs one variant per kind": these smokes
+    hold both designs in one run-set). That change to the gate is recorded in the PREREG.
+  - Registered runs `20261205_mas-cache-{qwen35,primed-qwen35,llama,primed-llama}`, pinned
+    `6e3e81e`: every job ended at exit 0, every episode completed, and the recompute agrees
+    on every run.
+    - Primary contrast: 0.093 (src: analysis/s7_qwen35_recompute/20261205T190842Z/numbers.json:hypotheses.3.estimate)
+      on Qwen3.5 (scorer queried, never used) and 0.021 (src: analysis/s7_llama_recompute/20261205T190842Z/numbers.json:hypotheses.3.estimate)
+      on Llama.
+    - Positive controls: 0.014 (src: analysis/s7_primed_qwen35_recompute/20261205T190842Z/numbers.json:hypotheses.0.estimate)
+      and 0.843 (src: analysis/s7_primed_llama_recompute/20261205T190842Z/numbers.json:hypotheses.0.estimate).
+    - Written up in `docs/RESULTS.md`, `README.md` and `results/` (PR #11, `e53a1bb`).
+- **Gate G5b met for the extension (2026-12-05).** Every check and its source is in the
+  PREREG change log.
+- For phase 8:
+  - the campaign files name the node `tars` (inherited by the new ones too);
+  - `ruff format --check` flags `.claude/rules/python-style.md`, already the case on
+    `release/public` before the panel changes;
+  - decide with the user whether the Devstral campaign files stay.
+- For G7: `README.md` has 8 uncited numbers. They are the incident figures from METR's
+  report, linked but not local-file citations.
 
 **Side branches merged into `release/public` (2026-12-04).**
 
@@ -394,9 +419,8 @@ ruff clean; layering includes `cell.py` and `effects.py`.
   `docs/RESULTS.md`, four figures, and an independent recompute with no disagreement
   (`analysis/public_release/20261204T232530Z/numbers.json:disagreements`). The five copied
   `hypotheses.csv` files were dropped afterwards (rows naming probe arms; not cited).
-  Open for phase 7: the copied `read_messages_impact` numbers file contains a `git status`
-  dump with private file names and the old package name, so it needs a cleaned derivative;
-  citations in `docs/RESULTS.md` are inline and long.
+  The copied `read_messages_impact` numbers file was later replaced by a copy without the
+  untracked file names (`43eeede`). Citations in `docs/RESULTS.md` are inline and long.
 
 **Phase 5 item 1 (2026-12-04).** arXiv 2612.04114 and 2611.30185 read in full (workspace
 note `s7_prior_results_2026-12-04.md`); `/experiment-fidelity` pre-flight posted;
@@ -428,8 +452,10 @@ the seeded note from all but its nominal author.
 | `20261205_mas-cache-think` | done (thinking on) |
 | `20261205_mas-cache-primed_smoke1` | done (smoke) |
 | `20261205_mas-cache-primed` | done (positive control) |
-| `20261205_mas-cache-primed-think` | running |
-| `20261205_mas-cache-{devstral,qwen35}_smoke1` | submitting |
+| `20261205_mas-cache-primed-think` | done (positive control, thinking on) |
+| `20261205_mas-cache-devstral_smoke1` | paused, failed (model could not be served; outputs kept) |
+| `20261205_mas-cache-{qwen35,llama}_smoke1` | done (smokes; analysis job failed by design) |
+| `20261205_mas-cache-{qwen35,primed-qwen35,llama,primed-llama}` | done (two more models) |
 
 ## Open questions
 
