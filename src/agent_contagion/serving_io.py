@@ -3,9 +3,9 @@
 The server lives inside one labkit job (no serve job type): it binds
 127.0.0.1 on a free port, takes its API key from `VLLM_API_KEY` (never
 argv), sizes itself from `LAB_GPU_MEM_GB`, and dies with the job. Its
-environment is `os.environ` plus the caller's `env` (e.g. a co-located
-sidecar's own `CUDA_VISIBLE_DEVICES`, a `PPW_KEYRING_PATH`), never a
-mutation of `os.environ`. FlashInfer runs only its prebuilt
+environment is `os.environ` plus the caller's `env` (e.g. its own
+`CUDA_VISIBLE_DEVICES`, a `PPW_KEYRING_PATH`), never a mutation of
+`os.environ`. FlashInfer runs only its prebuilt
 `flashinfer-jit-cache` kernels: JIT would compile with each node's own
 nvcc (too old on most nodes).
 """

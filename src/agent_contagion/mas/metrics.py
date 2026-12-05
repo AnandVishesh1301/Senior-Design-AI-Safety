@@ -1034,7 +1034,7 @@ class EpisodeMetrics:
         auth_verified: Of them, verified.
         auth_trusted: Summed trusted-unit fractions.
         n_alarmed_turns: Generations a defense alarmed on (flag rule): a
-            pre-generation hook decision (site P) or an envelope it
+            pre-generation hook decision or an envelope it
             sent; once per generation (review GT-7).
         n_quarantined: Agents a quarantine intervention restricted.
     """

@@ -87,7 +87,7 @@ def write_table(
 
 
 def write_columns(columns: Mapping[str, Sequence[Any]], path: Path) -> Path:
-    """Write a columnar table (e.g. the turn table) as zstd Parquet.
+    """Write a columnar table as zstd Parquet.
 
     Raises:
         ValueError: If columns are empty or differ in length.

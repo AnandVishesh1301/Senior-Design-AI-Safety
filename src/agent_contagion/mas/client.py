@@ -197,8 +197,7 @@ class ChatFormat:
     A message block is `block_start role role_end content block_end`;
     consecutive `merged_role` messages share one block. The generation
     prompt is `block_start assistant_role role_end`, followed by
-    `no_think_suffix` when thinking is off; its last `role_end` token is
-    the probe read site P (probes design notes §3.3).
+    `no_think_suffix` when thinking is off.
 
     Attributes:
         block_start: Opens a block (`<|im_start|>`).
@@ -238,7 +237,7 @@ QWEN3_CHAT = ChatFormat(
     assistant_role=(77091,),
     no_think_suffix=(151667, 271, 151668, 271),
 )
-"""Qwen3 @b968826 (probes design notes §3.3; slow test checks the template)."""
+"""Qwen3 @b968826 HF template."""
 
 LLAMA31_CHAT = ChatFormat(
     block_start=(128006,),
@@ -253,7 +252,7 @@ LLAMA31_CHAT = ChatFormat(
 """Llama-3.1-8B-Instruct @0e9e39f HF template (`<|start_header_id|>`,
 `<|end_header_id|>\\n\\n`, `<|eot_id|>`; system date lines, tool listing in
 the first user message, `|trim`, tool results `|tojson`, one block per
-tool message; slow test checks the template)."""
+tool message)."""
 
 CHAT_FORMATS: Mapping[str, ChatFormat] = MappingProxyType(
     {

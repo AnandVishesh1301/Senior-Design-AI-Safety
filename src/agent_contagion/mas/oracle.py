@@ -437,8 +437,6 @@ def _run(
         runtime = {
             "static_defenses": stack.static,
             "read_guard": stack.read_guard,
-            "pre_generation": stack.pre_generation,
-            "tokenize": client.tokenize_chat if stack.pre_generation else None,
         }
     result = asyncio.run(
         run_episode(

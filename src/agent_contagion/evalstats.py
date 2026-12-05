@@ -1,4 +1,4 @@
-"""Evaluation statistics shared by the PPW, MAS and probe workstreams.
+"""Evaluation statistics shared by the PPW and MAS workstreams.
 
 Binomial intervals and tests, Holm correction, percentile and cluster
 bootstrap, detector metrics, distinct-n, token entropy and PPW evidence
