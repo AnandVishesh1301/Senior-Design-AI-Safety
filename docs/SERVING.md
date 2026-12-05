@@ -44,8 +44,8 @@ timed-out start raises `ServerStartupError`.
 ## One CUDA 12.9 build for every driver
 
 One `uv.lock` serves every GPU node. vLLM's default PyPI wheel needs CUDA 13, that is
-driver 580 or newer (`pyproject.toml`), and the nodes also run drivers 550 and 575
-(`docs/STATUS.md`). `pyproject.toml` therefore pins CUDA 12.9 builds:
+driver 580 or newer, and the nodes also run drivers 550 and 575. `pyproject.toml`
+therefore pins CUDA 12.9 builds:
 
 - `vllm==0.30.0` as the `+cu129` wheel of the vLLM GitHub release;
 - `torch==2.13.0`, `torchvision==0.28.0`, `torchaudio==2.11.0`, `torchcodec==0.16.0`
