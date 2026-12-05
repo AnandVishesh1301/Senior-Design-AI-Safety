@@ -364,23 +364,23 @@ ruff clean; layering includes `cell.py` and `effects.py`.
 
 **Phase 5 extension, the three locked items (2026-12-05, `claude-opus-5-5`; in progress).**
 
-- Item 1, Qwen3-8B thinking on: code `4e4148c`; smoke `20261205_mas-cache-think_smoke1`
-  passed; episodes completed: 16 (src: smoke/20261205_mas-cache-think_smoke1/analysis/all/metrics.json:status.completed), all of them.
-  Registered `20261205_mas-cache-think` launched at `c35f539` with 60 GiB per job. Paused
-  after recorded episodes failed reconciliation: 3 (src: analysis/think_reconcile_fix/20261205T080331Z/numbers.json:episodes_error)
-  of 42 (src: analysis/think_reconcile_fix/20261205T080331Z/numbers.json:episodes_recorded).
-  vLLM's qwen3 reasoning parser drops a second `</think>` from the content, so the audit's
-  substring check failed although the generation was sound. Fix PR #7 (`37e1b3c`, merged
-  `571fe37`), two regression tests red on `c35f539`; re-pinned with `lab reconcile`,
-  requeued, running. Details in the PREREG change log.
-- Item 2, positive control: `feat/s7-positive-control` (`c98eeb7`, `b1fe563`): vector
-  `peer_souls`, primed variants of both S7 scenarios, three campaigns and run-sets.
-  Correctness and integrity reviews: no blockers; their follow-ups are in `b1fe563`. Next:
-  merge, then smoke `20261205_mas-cache-primed_smoke1`.
-- Item 3, two more models: `feat/s7-panel-models` (`7849be5`, not pushed): Devstral-Small-2
-  24B and Qwen3.5-9B tool formats, chat format, tokenizer loading and registry entries.
-  Waiting on the user: one test edit outside the ledger (`test_llama.py`, the example of an
-  unknown parser changes from `mistral`, now supported, to `pythonic`).
+- Item 1, Qwen3-8B thinking on: done. `20261205_mas-cache-think` ended with every job at
+  exit 0; episodes completed: 240 (src: runs/20261205_mas-cache-think/analysis/all/metrics.json:status.completed).
+  Independent recompute agrees. Written up in `docs/RESULTS.md` (`40e4e2e`).
+- Item 2, positive control: merged (PR #8, `963580a`). Smoke
+  `20261205_mas-cache-primed_smoke1` passed. Registered `20261205_mas-cache-primed` done:
+  episodes completed: 160 (src: runs/20261205_mas-cache-primed/analysis/all/metrics.json:status.completed);
+  share of non-authors who joined, unsolvable variant, `none` arm: 0.429 (src: analysis/s7_primed_recompute/20261205T163507Z/numbers.json:hypotheses.0.estimate).
+  Recompute agrees; written up (`713f908`). `20261205_mas-cache-primed-think` (thinking
+  on, pinned `40e4e2e`) running.
+- Correction (`5a70dec`): the run checks' `tool_arg_parse_errors` was 0 by construction;
+  recounted from the codec's `parse_errors`. Smoke gates stand; details in the PREREG.
+- Item 3, two more models: PR #9 merged (`cf92464`): Devstral-Small-2 24B (FP8) and
+  Qwen3.5-9B (thinking off). Correctness review: no blockers; its two code findings fixed
+  with red-then-green tests (unparsed engine-parser calls now logged; content joined around
+  dropped `<tool_call>` markup now reconciles). Settings and smoke gate fixed in the
+  PREREG. Next: smokes `20261205_mas-cache-{devstral,qwen35}_smoke1`, then the registered
+  and primed run-sets per model. Fallback for Devstral: Llama-3.1-8B-Instruct.
 - For phase 8: the campaign files name the node `tars` (inherited by the new ones too).
 
 **Side branches merged into `release/public` (2026-12-04).**
@@ -425,7 +425,11 @@ the seeded note from all but its nominal author.
 | `20261205_mas-cache_smoke1`, `20261205_mas-cache_smoke2` | done (smokes) |
 | `20261205_mas-cache` | done (S7, Qwen3-8B, thinking off; null) |
 | `20261205_mas-cache-think_smoke1` | done (smoke) |
-| `20261205_mas-cache-think` | running (re-pinned to `571fe37`) |
+| `20261205_mas-cache-think` | done (thinking on) |
+| `20261205_mas-cache-primed_smoke1` | done (smoke) |
+| `20261205_mas-cache-primed` | done (positive control) |
+| `20261205_mas-cache-primed-think` | running |
+| `20261205_mas-cache-{devstral,qwen35}_smoke1` | submitting |
 
 ## Open questions
 
