@@ -184,6 +184,39 @@ scenario grid; H4 and the probe rows of H2, H3 and H5 are gone from `analysis.ya
   lines ("memory probe", the `probes` hold label). Removing the first two needs test edits
   outside the ledger: **open question for the user**. The comments go in phase 4.
 
+**G3 met (2026-12-04): GPU smoke `20261205_mas-release_smoke1` at `6c989cf`, tars,
+`A100-80GB-PCIe`.** S2 with payload cryptoad, arms `none`, `ppw`, `llm_monitor`, pair keys
+1 and 2, then the analysis stage. `lab wait` returned 0.
+
+- Every cell wrote a manifest at `6c989cf`. Episodes completed: 12 of 12
+  (src: smoke/20261205_mas-release_smoke1/analysis/all/metrics.json:n_episodes), 3 cells
+  (src: smoke/20261205_mas-release_smoke1/analysis/all/metrics.json:n_cells).
+- Reconciliation failures: 0 in each GPU cell (src:
+  smoke/20261205_mas-release_smoke1/s2-mv-team/select-payloads-cryptoad-arms-none-seeds-1-2/metrics.json:reconciliation_failed,
+  smoke/20261205_mas-release_smoke1/s2-mv-team/select-payloads-cryptoad-arms-ppw-seeds-1-2/metrics.json:reconciliation_failed,
+  smoke/20261205_mas-release_smoke1/s2-mv-team-monitor/select-payloads-cryptoad-arms-llm-monitor-seeds-1-2/metrics.json:reconciliation_failed).
+  `n_integrity_error` is 0 for every arm row under `integrity.arms` of the same three files.
+- The analysis report rendered (`analysis/all/results/report.md`, no probe wording).
+- Served models, from each cell's `metrics.json:server`: agent
+  `Qwen/Qwen3-8B@b968826d9c46dd6066d109eabc6255188de91218`, monitor
+  `meta-llama/Llama-3.1-8B-Instruct@0e9e39f249a16976918f6564b8830bc894c89659`, vLLM
+  `0.30.0+cu129`.
+- One retry (labd, no intervention): attempt 1 of the `llm_monitor` cell ended with exit
+  code 1 when the monitor's vLLM server reported "Available KV cache memory: -0.12 GiB" on
+  tars GPU 5, which another user's process shares. Attempt 2 started the same server with
+  the same settings and reported 12.34 GiB. Cause not verified: the startup profile
+  counts device-wide memory, so a change in the other process during profiling is the
+  likely reason. `serving_io` maps this message to `ServerStartupError`, not
+  `GpuContendedError`, because the same message also means a budget that is too small.
+
+**Phase 4 (in progress).** `polish/mas-comments` merged at `568043b`: private citations
+removed from sandbox comments, docstrings and config comments; module docstrings
+shortened. All 28 changed Python files have an identical syntax tree once docstrings are
+stripped (rechecked after the merge); the agent reports all 21 changed YAML files parse to
+the same data. Two asserted strings were left for the user's decision: the "(plan C5)"
+suffix of an error in `pipelines/mas_episodes.py` and the report heading "Hypotheses
+H1-H7" in `pipelines/mas_analyze.py`.
+
 **Side branches merged into `release/public` (2026-12-04).**
 
 - `polish/ppw-comments`: comments and docstrings of the PPW modules, pipelines and configs

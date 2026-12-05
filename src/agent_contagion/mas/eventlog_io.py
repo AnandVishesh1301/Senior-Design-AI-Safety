@@ -1,4 +1,4 @@
-"""Event-log sinks, token store, raw HTTP witness and P8 reconciliation.
+"""Event-log sinks, token store, raw HTTP witness and reconciliation.
 
 Per episode: a JSONL journal (fsync at round and episode end) that is
 converted to a zstd Parquet table at episode end; a token shard (zstd
@@ -531,7 +531,7 @@ def reconcile(
     visible: Decode | None = None,
     trimmed: bool = False,
 ) -> Reconciliation:
-    """Check the event log against the witness and the token store (P8).
+    """Check the event log against the witness and the token store.
 
     Checks: each generation has exactly one witnessed response whose
     seed, message count, content and token-id hashes match the event and

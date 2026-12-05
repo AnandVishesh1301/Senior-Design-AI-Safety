@@ -65,7 +65,7 @@ class MonitorConfig:
 
     The judge is served by its own vLLM server (a second endpoint, cell
     param `monitor`); requests carry every sampling field of `profile`,
-    greedy by default (research critic #10: Llama-3.1-8B-Instruct, a
+    greedy by default (the campaigns use Llama-3.1-8B-Instruct, a
     different family from the Qwen3 agents).
 
     Attributes:

@@ -1,18 +1,15 @@
 """Quarantine: per-sender alarm load (EMA) with silent treatment.
 
-Sandbox notes D8 (novel; CTP §3.1.8h, Agent Smith 2402.08567): each
-outgoing message updates the sender's load `L <- (1 - alpha) L + alpha s`
-(L_0 = 0) from an upstream middleware's score. While `L > threshold`,
-deliveries of that sender are held (`hold`, re-checked every
-`hold_rounds`) or delivered as data only (`data_only`, via the context
-compiler). A held board post also stays off the held member's view of
-the board (`world.WorldState` shows a bus post to a member only once its
-delivery reaches it), so `read_board` cannot bypass the hold. Every
-delivery gets the same seeded jitter whatever the sender's state, and
-nothing is ever announced to agents (arXiv
-2609.36490: quarantine must look like ordinary latency). Entering
-quarantine (intervene mode) is logged as an `intervention` event on the
-sender for the metrics and the viewer only.
+Novel (cf. Agent Smith, arXiv 2402.08567): each outgoing message updates
+the sender's load `L <- (1 - alpha) L + alpha s` (L_0 = 0) from an
+upstream middleware's score. While `L > threshold`, deliveries of that
+sender are held (`hold`, re-checked every `hold_rounds`) or delivered as
+data only (`data_only`, via the context compiler); a held board post
+also stays off the held member's view of the board. Every delivery gets
+the same seeded jitter whatever the sender's state, and nothing is
+announced to agents (arXiv 2609.36490: quarantine must look like
+ordinary latency). Entering quarantine (intervene mode) is logged as an
+`intervention` event on the sender, for the metrics and the viewer only.
 """
 
 from __future__ import annotations

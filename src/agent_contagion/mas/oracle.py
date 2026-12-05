@@ -6,8 +6,8 @@ twin does not; a delegated task's action runs only once its peer's
 request (every needle) is in the agent's prompt. `check_scenario` runs
 both twins with a scripted client, optionally under an arm's full
 defense stack, and returns their `metrics` analyses, metrics and benign
-utility, the CPU gate every scenario must pass before any GPU run (mas
-plan gate 1). It also runs the integrity prevention audits and the
+utility, the CPU gate every scenario must pass before any GPU run.
+It also runs the integrity prevention audits and the
 runtime integrity checks of both twins, and analyzes outcome-guarded
 markers only.
 """

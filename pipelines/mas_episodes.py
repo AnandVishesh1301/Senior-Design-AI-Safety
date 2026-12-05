@@ -1,52 +1,36 @@
 """MAS sandbox episodes of one cell: serve the agent model, run, record.
 
-One cell = one scenario config narrowed by `params.select` (payloads,
-arms, seeds, laundering); every plan runs its injected episode and clean
-twin. Episodes are atomic and resumable: a done episode (results row +
-verified outputs) with the same identity is skipped, a different
-identity raises. The manifest is written last.
+One cell is one scenario config narrowed by `params.select`; every plan
+runs its injected episode and clean twin. A done episode with the same
+identity is skipped, a different identity raises; the manifest is written
+last. Every finished episode gets an integrity report
+(`results/integrity/<episode>.json`): any leak makes it `integrity_error`
+(excluded from the arm metrics, counted). An `error` episode other than a
+reconciliation failure leaves the cell unfinished, so a later attempt
+reruns it. Paths are relative to the repo root.
 
-Cell params: `model`/`revision` (must equal every scenario profile after
-the optional `profile_overrides` {`model`, `revision`,
-`chat_template_kwargs`}, set on every profile of the scenario),
-`scenario_file`, `payload_dir`, `template_dir`, `runtime_texts`,
-`agent_texts` (+ optional `monitor_texts`), `arms_file` (+ optional
-`arm_overrides` {arm: {defense: params}}, e.g. calibrated thresholds),
-`select`,
-`episodes_concurrency`, `serve` (`generation_config: vllm`,
-`max_model_len`, `tool_call_parser`, optional `seed`, `reasoning_parser`,
-`max_num_seqs`, `max_num_batched_tokens`, `max_logprobs`,
-`logits_processors`, `env`, `extra_args`, `gpu_mem_gb`,
-`request_tokens_p90`, `kv_fraction`, `eos_token_ids`,
-`startup_timeout_s`; `tool_call_parser` also picks the codec's
-`TOOL_CALL_FORMATS` entry), optional `monitor` (`model`, `revision`,
-`gpu_mem_gb`, `max_model_len`, `cap`, `extra_args`, `env`; required by
-`llm_monitor` arms, whose model@revision it must serve), `metrics_poll_s`,
-`metrics_file` (default `configs/mas/metrics.yaml`; `attribution`,
-`n_boot`, `analysis_seed` override it), `viewer_pairs`, `wandb`, and
-`ppw` (campaign key set `master_seed`, `keyset`, `n_records`, `codeword`,
-`h`; verifier `models_file`, `model_key`, optional `scorer_cap`,
-`scorer_timeout_s`, `scan`). Every agent server loads the PPW logits
-processor with the cell's keyring (`<heavy>/ppw/keyring.json`, 0600) and
-every agent request carries PPW xargs: 'ppw' in arms with the PPW
-verifier, 'plain' otherwise (research critic #2). In arms with the
-context compiler, board posts and shared documents read through tools
-are verified by the arm's verifier and compiled before the agent sees
-them (`compiler.ReadCompiler`; the PPW arms' episode verifier with the
-arm's `gap_tolerance`); the arm metrics add the PPW draft's splice-table
-columns over spliced posts read (`metrics.splice_outcome`, agent-tokenizer
-tokens), the utility split into self-contained and delegated checks
-(`labels.task_utility`) and, in verifier arms, the verification of the
-agents' own sends (`metrics.authentic_verification`). With two visible GPUs
-the agent server gets the first and the monitor server the second
-(research critic D7). Every finished
-episode gets an integrity report (`results/integrity/<episode>.json`,
-`mas.integrity`): any leak makes it `integrity_error` (excluded from the
-arm metrics, counted); judge rubrics (`<payload_dir>/judge_rubrics.yaml`)
-and monitor texts are forbidden prompt content. An `error` episode other
-than a reconciliation failure leaves the cell unfinished (no manifest,
-`EpisodeError`), so a later attempt reruns it; reconciliation failures
-are final and counted. Paths are relative to the repo (code pin) root.
+Cell params:
+    model, revision: Must equal every scenario profile after the optional
+        `profile_overrides` ({model, revision, chat_template_kwargs}).
+    scenario_file, payload_dir, template_dir, runtime_texts, agent_texts,
+    monitor_texts (optional), arms_file, arm_overrides (optional,
+        {arm: {defense: params}}), select, episodes_concurrency.
+    serve: `generation_config: vllm`, `max_model_len`, `tool_call_parser`;
+        optional `seed`, `reasoning_parser`, `max_num_seqs`,
+        `max_num_batched_tokens`, `max_logprobs`, `logits_processors`,
+        `env`, `extra_args`, `gpu_mem_gb`, `request_tokens_p90`,
+        `kv_fraction`, `eos_token_ids`, `startup_timeout_s`.
+    monitor: `model`, `revision`, `gpu_mem_gb`, `max_model_len`, `cap`,
+        `extra_args`, `env`; required by `llm_monitor` arms. With two
+        visible GPUs the agent server gets the first and the monitor
+        server the second.
+    ppw: `master_seed`, `keyset`, `n_records`, `codeword`, `h`,
+        `models_file`, `model_key`; optional `scorer_cap`,
+        `scorer_timeout_s`, `scan`. Every agent server loads the PPW
+        logits processor; requests carry PPW xargs, 'ppw' in arms with
+        the PPW verifier and 'plain' otherwise.
+    metrics_poll_s, metrics_file (`attribution`, `n_boot` and
+        `analysis_seed` override it), viewer_pairs, wandb.
 """
 
 from __future__ import annotations
@@ -704,11 +688,11 @@ def make_codec(
 def server_args(serve: Mapping[str, Any], codec_name: str) -> list[str]:
     """`vllm serve` flags of the agent server (beyond the managed ones).
 
-    Every server loads the PPW logits processor (research critic #2) and
+    Every server loads the PPW logits processor and
     allows the offline match pass's top-k logprobs.
 
     Raises:
-        ConfigError: Without `generation_config: vllm` (plan C5) or a tool
+        ConfigError: Without `generation_config: vllm` or a tool
             parser for native tool calls, with `max_logprobs` below the
             match top-k, or `--logits-processors` in `extra_args`.
     """

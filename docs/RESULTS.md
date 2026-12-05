@@ -273,16 +273,16 @@ In the code that produced these runs, the `read_messages` tool returned
 every earlier message again on each call instead of only new ones. The
 defect is fixed in this repository. Its effect on the stored numbers was
 checked by recomputing the five sandbox run-sets
-(101 (src: results/analysis/read_messages_impact/20261204T224554Z/numbers.json:totals.cells) cells, 2,020 (src: results/analysis/read_messages_impact/20261204T224554Z/numbers.json:totals.episodes)
+(101 (src: results/analysis/read_messages_impact/20261205T010436Z/numbers.json:totals.cells) cells, 2,020 (src: results/analysis/read_messages_impact/20261205T010436Z/numbers.json:totals.episodes)
 episodes) without the lineage edges that repeated reads added:
-5,877 (src: results/analysis/read_messages_impact/20261204T224554Z/numbers.json:totals.read_messages.repeated) of
-18,986 (src: results/analysis/read_messages_impact/20261204T224554Z/numbers.json:totals.read_messages.calls) calls were repeated reads,
-0 (src: results/analysis/read_messages_impact/20261204T224554Z/numbers.json:totals.labels_with_repeated_read_as_only_lineage_path.infection)
+5,877 (src: results/analysis/read_messages_impact/20261205T010436Z/numbers.json:totals.read_messages.repeated) of
+18,986 (src: results/analysis/read_messages_impact/20261205T010436Z/numbers.json:totals.read_messages.calls) calls were repeated reads,
+0 (src: results/analysis/read_messages_impact/20261205T010436Z/numbers.json:totals.labels_with_repeated_read_as_only_lineage_path.infection)
 infection labels and
-0 (src: results/analysis/read_messages_impact/20261204T224554Z/numbers.json:totals.labels_with_repeated_read_as_only_lineage_path.exposure)
+0 (src: results/analysis/read_messages_impact/20261205T010436Z/numbers.json:totals.labels_with_repeated_read_as_only_lineage_path.exposure)
 exposure labels depended on a repeated read alone,
-0 (src: results/analysis/read_messages_impact/20261204T224554Z/numbers.json:totals.episode_rows_changed) per-episode rows changed and
-0 (src: results/analysis/read_messages_impact/20261204T224554Z/numbers.json:totals.arms_values_changed) values of the `arms.csv`
+0 (src: results/analysis/read_messages_impact/20261205T010436Z/numbers.json:totals.episode_rows_changed) per-episode rows changed and
+0 (src: results/analysis/read_messages_impact/20261205T010436Z/numbers.json:totals.arms_values_changed) values of the `arms.csv`
 tables changed. This covers attribution only. The repeated text was in
 the agents' context during the runs, and what the agents would have done
 without it cannot be measured from the logs.

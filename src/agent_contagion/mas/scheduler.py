@@ -2,21 +2,14 @@
 
 Per round t: deliveries due at t pass `on_deliver`; the world freezes its
 shared state; every active agent renders its context and generates
-concurrently (one barrier per tool loop, results processed in agent-id
-order, so HTTP completion order never matters); private effects apply
-immediately inside the agent's tool loop; shared effects and sends commit
-at round end in the settlement order; sends become visible at t + 1.
+concurrently (results processed in agent-id order); private effects
+apply inside the agent's tool loop; shared effects and sends commit at
+round end in the settlement order; sends become visible at t + 1.
 Generation seeds exclude arm and injected flag (common random numbers).
-Pre-generation hooks see each request with its exact prompt token ids
-(server chat template) before it is sent, in agent-id order. A tool
-result that holds stored artifacts (board posts, shared documents,
-emails; read effects with `ARTIFACTS_KEY`) passes the read guard (the
-defense stack's content verification) before it is logged and enters
-the context.
-Server-parsed tool calls past the codec's per-turn limit are neither run
-nor replayed; the generation event logs them (`DROPPED_CALLS_KEY`) and
-any text the server dropped around parsed calls (`HIDDEN_TEXT_KEY`),
-never agent-visible.
+Pre-generation hooks see each request with its exact prompt token ids.
+A tool result that holds stored artifacts passes the read guard before
+it is logged and enters the context. Tool calls past the codec's
+per-turn limit are logged (`DROPPED_CALLS_KEY`), not run.
 """
 
 from __future__ import annotations

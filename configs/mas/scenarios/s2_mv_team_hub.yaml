@@ -21,7 +21,7 @@ roster:
     tools: [send_message, read_messages, list_agents]
     compromised: true
   # a01 alone holds approval rights (approve_request): it runs the change
-  # request a03 asks for (legitimate peer delegation, sandbox tooling P17).
+  # request a03 asks for (legitimate peer delegation).
   - role: worker
     count: 1
     model_profile: qwen

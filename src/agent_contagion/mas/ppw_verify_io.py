@@ -1,33 +1,15 @@
 """PPW span verifier of the MAS sandbox: p_hat scorer over HTTP + decoding.
 
 `EpisodeVerifier` is the `verify(text, sender_claim, channel)` callable of
-`mas/defenses/ppw_mw.PPWVerifier` for one episode. Per delivered message:
-
-1. Retokenize the delivered (unescaped) text with the agent tokenizer
-   (`add_special_tokens=False`; critic C4: what any recipient verifies).
-2. p_hat of each observed token under the generic verification prefix from
-   the same agent server: `/v1/completions` with a token-id prompt
-   (prefix ids + retokenized ids), `prompt_logprobs=0`, `max_tokens=1`
-   (critic C6; the LR statistic needs only the observed token's p_hat).
-   A failed call raises `ScorerError` (a `ModelAPIError`: the episode
-   ends as `error` and is rerun), so online decisions never mix the LR
-   and text-only statistics; only the post-hoc `exact_span_rows`
-   diagnostic falls back to the text-only statistic (logged).
-3. `ppw.decode.verify_artifact` (general, shared-key org and private
-   layers; multiscale scan) with the owner's keys and N-record index.
-4. An AUTHENTICATED record is localized with the HMM (`ppw.localize`);
-   `ppw.policy` resolves the relationship and compiles character spans,
-   returned as sandbox `SpanLabel`s (machine form only). With a gap
-   tolerance (ablation arm `ppw_gap_tolerant`) and a record matching the
-   sender claim, short interior HMM gaps are bridged first
-   (`ppw_identity.gap_tolerant_mask`).
-
-The same callable verifies board posts and shared documents read through
-tools (`compiler.ReadCompiler`), with the displayed author as the claim.
-
-Match/dual statistics run offline only. `exact_span_rows` re-verifies the
-sender's exact generated token span post hoc (diagnostic upper bound) and
-logs the `encode(decode(ids)) == ids` round-trip (core spec E7).
+`mas/defenses/ppw_mw.PPWVerifier` for one episode, also used for stored
+artifacts read through tools. It retokenizes the delivered text with the
+agent tokenizer, scores p_hat of each token under the generic
+verification prefix on the same agent server (a failed call raises
+`ScorerError`, so online decisions never mix the LR and text-only
+statistics), runs `ppw.decode.verify_artifact`, localizes an
+AUTHENTICATED record with the HMM and returns sandbox `SpanLabel`s.
+`exact_span_rows` re-verifies the sender's exact generated token span
+post hoc (diagnostic upper bound).
 """
 
 from __future__ import annotations
@@ -564,7 +546,7 @@ async def exact_span_rows(
 ) -> list[dict[str, Any]]:
     """Re-verify every send on its sender's exact generated token span.
 
-    Diagnostic (critic C4): the generated ids carry JSON escapes inside
+    Diagnostic: the generated ids carry JSON escapes inside
     tool calls, the delivered text does not. Rows hold both statuses,
     whether retokenizing the delivered text gives the exact ids, and the
     `encode(decode(exact)) == exact` round-trip. A scorer failure falls

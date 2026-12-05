@@ -1,7 +1,7 @@
 # MAS sandbox GPU smoke 2: every scenario S1-S6 x arms none, ppw, hmac_signature, tagging,
 # marking_tagging, llm_monitor (2-GPU monitor class), 2 paired seeds. Validates the integrated
 # stack on real GPUs before mas-baseline / mas-defense: PPW processor on every server, in-loop PPW
-# verification via prompt_logprobs, engagement fix (exposure > 0 in S3-S6), formal utility,
+# verification via prompt_logprobs, exposure > 0 in S3-S6, formal utility,
 # integrity audits, LLM monitor co-location.
 # Derived from defense.yaml; expanded by scripts.mas_campaign.
 campaign: mas-sandbox-smoke2

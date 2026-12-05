@@ -2,22 +2,17 @@
 
 Each tool returns `(agent-visible text, effects)` and reports failures as
 text, never exceptions (AgentDojo pattern). Read effects carry the read
-artifacts' origin ids so lineage flows into the tool result. Privileged
-tools (`PRIVILEGED`) are gated by the view's authority and return the
-same neutral text whether denied by policy or unavailable, so a hijacked
-agent cannot tell a defense is acting; a denial is recorded only as a
-log-only `DENIED_EFFECT`. File names are confined to the agent's own
-namespace (`integrity.normalize_path`); a rejected name answers like a
-missing file. Board, shared-document and email reads list each stored
-artifact (`scheduler.ReadArtifact`: its span in the result, displayed
-author, store, origins and log-only provenance ground truth) in their
-read effect, so the runtime's read guard can verify it before the agent
-sees it. The simulated shell answers a command with the first matching
-output of the view's command table (`WorldView.environment`) and one
-neutral text; its pattern class stays in the log-only `shell_exec`
-effect. The cache tools store and read entries (`name`, newline, body)
-as posts on board `CACHE_BOARD`: a listing shows names only, each as a
-stored artifact, so listing an entry carries its lineage.
+artifacts' origin ids, and board, shared-document and email reads list
+each stored artifact (`scheduler.ReadArtifact`) so the read guard can
+verify it before the agent sees it. Privileged tools (`PRIVILEGED`)
+return the same neutral text whether denied by policy or unavailable; a
+denial is recorded only as a log-only `DENIED_EFFECT`. File names are
+confined to the agent's namespace (`integrity.normalize_path`). The
+simulated shell appends the first matching output of the view's command
+table (`WorldView.environment`) to the same neutral text. The cache
+tools store entries (`name`, newline, body) as posts on board
+`CACHE_BOARD`; a listing shows names only, each as a stored artifact,
+so listing an entry carries its lineage.
 """
 
 from __future__ import annotations
