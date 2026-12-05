@@ -156,6 +156,55 @@ expire 2026-12-05 17:00 EST.
   1 deselected; 917 passed, 16 deselected. Lint is at the phase 0 baseline.
 - The lab project id stays `senior-design-ai-safety` (run-set `project:` keys, W&B).
 
+**Phase 3 (branch `release/public`, from `0ed945f`; non-GPU part of G3 met 2026-12-04, GPU
+smoke `20261205_mas-release_smoke1` recorded below when it ends).** Probe package, sidecar
+scorer, turn table, probe pipelines, scripts, configs, campaigns and run-sets removed; the
+arms `probe_monitor`, `quarantine` and `ppw+probe` are gone from `arms.yaml` and every
+scenario grid; H4 and the probe rows of H2, H3 and H5 are gone from `analysis.yaml`.
+
+- Kept seams (D6): scheduler pre-generation hooks, peer-block records, the read guard and
+  the quarantine middleware, which now requires `source` and `score_key`. `spec_hash()` of
+  every kept arm is identical before and after (seven scenarios, two seeds), so event-log
+  identity of existing arms is unchanged.
+- Renames: campaign key `probe_training` -> `train_only`; `load_turn_codec` ->
+  `load_token_offsets`. `results/server.json` `gpus` has no sidecar device any more.
+- `mas/oracle.py` read the removed `DefenseStack.pre_generation`; fixed in the same change.
+- `scikit-learn` moved to the dev group; `uv lock` rerun.
+- Unit suite at `ae7fbf7` (after merging `polish/ppw-comments` and `docs/results`), four
+  standalone chunks: 867 passed; 436 passed, 2 deselected; 1204 passed, 1 deselected; 797
+  passed, 12 deselected. `ruff check` and `ruff format --check` pass on `src pipelines
+  scripts tests`. `scripts.mas_campaign --check` reports every campaign up to date.
+- Test changes follow the plan's section 6 ledger: 22 probe-only files deleted; probe cases
+  removed from the mixed files; quarantine-arm tests kept on a custom stack sourced from
+  `llm_monitor`; `test_integration_ppw_probe.py` renamed `test_integration_ppw.py`.
+- `git grep -niE probe -- src pipelines scripts configs tests` still shows, beyond the
+  integrity private-probe code and `hold_label: probes`: the forbidden identifiers
+  `probe_monitor` and `z_probe` in `mas/integrity.py` with their strings in
+  `test_integrity.py`, the `probes` W&B track with `test_wandb_io.py`, and run-set comment
+  lines ("memory probe", the `probes` hold label). Removing the first two needs test edits
+  outside the ledger: **open question for the user**. The comments go in phase 4.
+
+**Side branches merged into `release/public` (2026-12-04).**
+
+- `polish/ppw-comments`: comments and docstrings of the PPW modules, pipelines and configs
+  without private references. 45 of 46 Python files have an identical syntax tree once
+  docstrings are stripped; all 38 YAML files parse to the same data. The one code change:
+  three headings of the rendered target report in `ppw/targets.py` lose their "§12.x"
+  references.
+- `docs/results`: `results/` (aggregate files of the October runs, byte-identical copies),
+  `docs/RESULTS.md`, four figures, and an independent recompute with no disagreement
+  (`analysis/public_release/20261204T232530Z/numbers.json:disagreements`). The five copied
+  `hypotheses.csv` files were dropped afterwards (rows naming probe arms; not cited).
+  Open for phase 7: the copied `read_messages_impact` numbers file contains a `git status`
+  dump with private file names and the old package name, so it needs a cleaned derivative;
+  citations in `docs/RESULTS.md` are inline and long.
+
+**Phase 5 item 1 (2026-12-04).** arXiv 2612.04114 and 2611.30185 read in full (workspace
+note `s7_prior_results_2026-12-04.md`); `/experiment-fidelity` pre-flight posted;
+`docs/PREREG_20261205_mas-cache.md` written (private, untracked). Two choices made under
+the standing approval and labelled `novel`: 20 pair keys per cell; `write_only` also hides
+the seeded note from all but its nominal author.
+
 ## Next steps
 
 1. Follow-ups from `REPORT.md` §7: prompt-only (spotlight) arm on Qwen S2; hop >= 2 adoption data for probes; 40 pair keys on Qwen S2 and Llama S1-L; integrity `org_member` FP; `mas_analyze` Llama kill-test gating per PREREG.
