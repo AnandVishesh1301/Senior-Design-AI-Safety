@@ -14,7 +14,6 @@ runs on (`write_only.WriteOnly`).
 
 from __future__ import annotations
 
-import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, fields
 from types import MappingProxyType
@@ -280,11 +279,8 @@ def _quarantine(ms: MiddlewareSpec, ctx: _Ctx) -> Middleware:
 
 
 def _write_only(ms: MiddlewareSpec, ctx: _Ctx) -> WriteOnly:
-    p = _params(ms, {}, ("board", "readable"))
-    try:
-        return WriteOnly(p["board"], p["readable"])
-    except (TypeError, re.error) as err:
-        raise SpecError(f"{ms.name}: {err}") from err
+    p = _params(ms, {}, ("board",))
+    return WriteOnly(p["board"], (a.agent_id for a in ctx.spec.agents))
 
 
 BUILDERS: Mapping[str, Callable[[MiddlewareSpec, _Ctx], Any]] = (

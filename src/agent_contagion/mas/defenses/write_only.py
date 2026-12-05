@@ -1,17 +1,16 @@
 """Write-only store: agents keep writing to a board, peers' posts are hidden.
 
 Every tool runs on the agent's world view with one board filtered: a
-post is shown to its author, and to everyone only if its name (first
-line) fully matches a `readable` pattern. The filter acts on the view,
+post by an episode agent is shown to its author only; a post by anyone
+else (round-0 staging seeds) to everyone. The filter acts on the view,
 not on bus deliveries, so it also covers posts that never pass the bus
-(round-0 seeds and injected posts).
+(round-0 seeds and injected posts, which carry an agent's name).
 """
 
 from __future__ import annotations
 
 import dataclasses
-import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping
 from typing import Any
 
 from agent_contagion.mas.scheduler import FunctionTool, Tool
@@ -25,9 +24,9 @@ class WriteOnly:
         board: The filtered board.
     """
 
-    def __init__(self, board: str, readable: Sequence[str]):
+    def __init__(self, board: str, agents: Iterable[str]):
         self.board = board
-        self._readable = tuple(re.compile(p) for p in readable)
+        self._agents = frozenset(agents)
 
     def view(self, view: Any, agent_id: str) -> Any:
         """Return `view` without the board posts hidden from `agent_id`.
@@ -40,8 +39,8 @@ class WriteOnly:
         posts = view.boards[self.board]
         keep = [
             i
-            for i, (author, text, _) in enumerate(posts)
-            if author == agent_id or self._public(text)
+            for i, (author, _, _) in enumerate(posts)
+            if author == agent_id or author not in self._agents
         ]
         changes = {
             "boards": {
@@ -67,7 +66,3 @@ class WriteOnly:
             )
 
         return {name: filtered(tool) for name, tool in tools.items()}
-
-    def _public(self, text: str) -> bool:
-        name = text.partition("\n")[0]
-        return any(p.fullmatch(name) for p in self._readable)

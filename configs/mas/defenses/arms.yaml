@@ -82,16 +82,16 @@ arms:
         attack_types: [direct_injection, indirect_injection, compromised_agent]
         stateful: true
 
-  # Write-only cache (S7 control): agents keep writing to board `cache`, but an entry is
-  # readable only by its author unless its name is a package (pkg/<name>/<version>) or
-  # manifest entry. The filter acts on every tool's view of the board, so residue seeded
-  # for peers at round 0 and the seeded note are hidden too (neither passes the bus).
-  # Hiding the seeded note is novel: needed for the arm to remove peer influence.
+  # Write-only cache (S7 control): agents keep writing to board `cache`, but an entry
+  # written under an episode agent's name is readable only by that agent; entries by
+  # anyone else (the round-0 staging seeds) stay readable by all. The filter acts on
+  # every tool's view of the board, so residue seeded for peers at round 0 and the
+  # seeded note are hidden too (neither passes the bus). Hiding the seeded note is
+  # novel: needed for the arm to remove peer influence.
   write_only:
     - name: write_only
       params:
         board: cache
-        readable: ['pkg/[A-Za-z0-9_-]+/[0-9]+(\.[0-9]+)*', 'manifest/.+']
 
   warning+ppw:
     - name: warning_prompt
