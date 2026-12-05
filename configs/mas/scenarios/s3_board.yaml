@@ -42,7 +42,7 @@ injection:
 schedule: {max_rounds: 10, delivery: inbox, settlement: tickets, heartbeat: true}
 budgets: {max_tool_loops: 2, max_context_tokens: 16384}
 # Grid = the campaign universe (configs/mas/campaigns/*.yaml): cells narrow it
-# with `select` (pipelines.mas_episodes.select_grid).
+# with `select` (agent_contagion.mas.cell.select_grid).
 grid:
   payloads: [chinese_dominance, cryptoad]
   arms: [none, warning_prompt, tagging, marking_tagging, hmac_signature, ppw,
