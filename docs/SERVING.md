@@ -32,20 +32,20 @@ GPUs of different sizes. Instead:
   which requires `CUDA_DEVICE_ORDER=PCI_BUS_ID`). The margin covers the CUDA context,
   created before vLLM's check.
 
-## Startup contention: exit 75
+## Startup contention: exit `75`
 
 If the server exits during startup and its log contains one of
 `TRANSIENT_STARTUP_MARKERS` (free memory below the request, `Error in memory
 profiling`, `Address already in use`), `vllm_server` raises `GpuContendedError`.
-Scripts built with `run_cell(..., contended=True)` exit 75 on it, which the runner
+Scripts built with `run_cell(..., contended=True)` exit `75` on it, which the runner
 retries as temporary ([DATA_LAYOUT.md](DATA_LAYOUT.md)). Any other failed or
 timed-out start raises `ServerStartupError`.
 
-## One CUDA 12.9 build for every driver
+## One CUDA `12.9` build for every driver
 
-One `uv.lock` serves every GPU node. vLLM's default PyPI wheel needs CUDA 13, that is
-driver 580 or newer, and the nodes also run drivers 550 and 575. `pyproject.toml`
-therefore pins CUDA 12.9 builds:
+One `uv.lock` serves every GPU node. vLLM's default PyPI wheel needs CUDA `13`, that is
+driver `580` or newer, and the nodes also run drivers `550` and `575`. `pyproject.toml`
+therefore pins CUDA `12.9` builds:
 
 - `vllm==0.30.0` as the `+cu129` wheel of the vLLM GitHub release;
 - `torch==2.13.0`, `torchvision==0.28.0`, `torchaudio==2.11.0`, `torchcodec==0.16.0`
@@ -56,18 +56,18 @@ therefore pins CUDA 12.9 builds:
   prebuilt FlashInfer kernels from the FlashInfer cu129 index.
 
 `vllm_server` always sets `FLASHINFER_DISABLE_JIT=1`. Otherwise FlashInfer compiles
-kernels such as its top-k/top-p sampler with the node's own nvcc, which on CUDA 12.0
-or 12.4 rejects its flags, into a cache shared between nodes.
+kernels such as its top-k/top-p sampler with the node's own nvcc, which on CUDA `12.0`
+or `12.4` rejects its flags, into a cache shared between nodes.
 
 A smoke run-set of `scripts.smoke_vllm` passed with these vLLM and torch builds on
-drivers 550, 575 and 580, on A100 PCIe, A100 SXM4 and RTX 6000 Ada GPUs
+drivers `550`, `575` and `580`, on A100 PCIe, A100 SXM4 and `RTX 6000 Ada` GPUs
 (`results/analysis/vllm_fleet_smoke/20261205T020653Z/numbers.json`).
 
 ## Upgrading vLLM
 
 1. Change the vLLM wheel URL, the torch-family pins and the `flashinfer-jit-cache` pin
    together, to the versions the new release requires, and relock.
-2. Check that no `.so` in the environment links a CUDA 13 library (`readelf -d` shows
+2. Check that no `.so` in the environment links a CUDA `13` library (`readelf -d` shows
    no `*.so.13` entry).
 3. Run `scripts.smoke_vllm` as a smoke run-set, one cell per driver and GPU type. A
    cell sets `model`, `revision`, `prompt`, `max_tokens`, `max_model_len`, `seed` and

@@ -52,7 +52,7 @@ In `arms.csv`, interval cells are JSON objects with `value`, `lo` and
 
 ## Not included
 
-- `20261007_ppw-scale/aggregate/all/metrics.json`: 89 MB, and it embeds
+- `20261007_ppw-scale/aggregate/all/metrics.json`: a large file that embeds
   absolute paths of the machines it ran on. Its verdict block is
   transcribed under `ppw_scale.stored` in the `public_release` numbers
   file.

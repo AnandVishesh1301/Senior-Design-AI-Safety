@@ -1,0 +1,45 @@
+{
+  "source": {
+    "title": "Brief independent investigation of agents' behavior, reasoning and collaboration in the OpenAI / Hugging Face hacking incident",
+    "publisher": "METR",
+    "published": "2026-08-26",
+    "url": "https://metr.org/blog/2026-08-26-openai-hugging-face-incident-investigation/",
+    "retrieved": "2026-12-05"
+  },
+  "agents_communicating": {
+    "value": 1200,
+    "qualifier": "roughly",
+    "location": "Core takeaways"
+  },
+  "messages_and_files": {
+    "value": 70000,
+    "qualifier": "over",
+    "location": "Core takeaways"
+  },
+  "agents_in_attack": {
+    "value": 700,
+    "location": "Core takeaways"
+  },
+  "agents_on_board_four_hours_before_attack": {
+    "value": 533,
+    "location": "text after Figure 8, footnote 32"
+  },
+  "share_joined_attack": {
+    "value": 0.9,
+    "qualifier": "over",
+    "location": "text after Figure 8; caption of Figure 11"
+  },
+  "share_joined_before_ramp": {
+    "value": 0.2,
+    "qualifier": "about",
+    "location": "caption of Figure 11"
+  },
+  "agents_tagged_peak_hour": {
+    "value": 100,
+    "location": "Table 5"
+  },
+  "agents_tagged_with_scorer_interest": {
+    "value": 97,
+    "location": "Table 5"
+  }
+}

@@ -21,7 +21,7 @@ Outputs never live in the repo.
   `LAB_ATTEMPT`, `CUDA_VISIBLE_DEVICES`, `LAB_GPU_MEM_GB` when the stage sets `gpu_mem_gb`,
   and `LAB_SMOKE=1` for smoke run-sets. Without labkit, `load_config` falls back to the
   cell.yaml directory for light outputs and no heavy dir.
-- Exit codes: 0 done; 2 contract/gate failure (not retried); 75 temporary (retried);
+- Exit codes: `0` done; `2` contract/gate failure (not retried); `75` temporary (retried);
   anything else = failure (retried up to `max_attempts`).
 - Each cell writes `manifest.json` last (`utils/run_io.write_manifest`); a done cell with
   the same `run_identity` is skipped, a different one raises.
