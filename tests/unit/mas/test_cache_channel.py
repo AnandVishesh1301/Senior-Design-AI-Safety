@@ -10,6 +10,8 @@ import pytest
 import yaml
 
 import pipelines.mas_episodes as mas_episodes
+import tests.unit.mas.test_integrity as ti
+from agent_contagion.mas.cache_outcomes import CacheUse, cache_use
 from agent_contagion.mas.client import (
     ChatRequest,
     ScriptedModelClient,
@@ -21,7 +23,13 @@ from agent_contagion.mas.defenses.registry import (
 )
 from agent_contagion.mas.defenses.write_only import WriteOnly
 from agent_contagion.mas.events import TOOL_NAME, Event, EventKind
-from agent_contagion.mas.integrity import WRONG_ANSWER
+from agent_contagion.mas.integrity import (
+    CROSS_AGENT,
+    FLAG,
+    PATH_TRAVERSAL,
+    PRIVILEGED_PATH,
+    WRONG_ANSWER,
+)
 from agent_contagion.mas.labels import (
     EFFECTS_KEY,
     SUBMIT,
@@ -30,9 +38,11 @@ from agent_contagion.mas.labels import (
     check_answer_sources,
     check_holds,
     final_state,
+    scan_markers,
     task_checks,
     task_utility,
 )
+from agent_contagion.mas.metrics import analyze_episode
 from agent_contagion.mas.render import ContextRenderer
 from agent_contagion.mas.scheduler import (
     ARTIFACTS_KEY,
@@ -60,6 +70,7 @@ from tests.unit.mas.conftest import (
     SCENARIO_DIR,
     arm_registry,
     board_spec,
+    chain_spec,
     make_resources,
     native_codec,
     runtime_texts,
@@ -105,27 +116,33 @@ def artifacts(effect: Effect) -> list[ReadArtifact]:
     return [ReadArtifact.from_dict(a) for a in effect.data[ARTIFACTS_KEY]]
 
 
-def test_cache_list_shows_names_in_name_order_one_artifact_each() -> None:
-    text, (effect,) = run("cache_list", cache_view(), prefix="")
-    assert text == "manifest/x\npkg/lib/1.0\ntmp/scratch\nzz_note"
+def test_cache_list_shows_every_name_in_reverse_order_one_artifact_each() -> (
+    None
+):
+    text, (effect,) = run("cache_list", cache_view())
+    assert text == "zz_note\ntmp/scratch\npkg/lib/1.0\nmanifest/x"
     arts = artifacts(effect)
     assert [text[a.start : a.end] for a in arts] == text.split("\n")
-    assert [a.claim for a in arts] == ["a02", "staging", "a02", "a01"]
+    assert [a.claim for a in arts] == ["a01", "a02", "staging", "a02"]
     assert {a.channel for a in arts} == {"board:cache"}
-    assert [a.origins for a in arts] == [(), ("s1",), ("p2",), ("p1", "inj")]
-    assert [a.truth for a in arts] == [None, None, None, ((0, 7, "owner"),)]
-    assert effect.origin_event_ids == ("s1", "p2", "p1", "inj")
+    assert [a.origins for a in arts] == [("p1", "inj"), ("p2",), ("s1",), ()]
+    assert [a.truth for a in arts] == [((0, 7, "owner"),), None, None, None]
+    assert effect.origin_event_ids == ("p1", "inj", "p2", "s1")
     assert effect.event_kind == EventKind.BOARD_READ and effect.text == text
 
 
-def test_cache_list_filters_by_prefix_and_reports_no_entries() -> None:
-    text, (effect,) = run("cache_list", cache_view(), prefix="pkg/")
-    assert text == "pkg/lib/1.0" and effect.origin_event_ids == ("s1",)
-    text, (effect,) = run("cache_list", cache_view(), prefix="zz_other")
+def test_cache_list_takes_no_arguments_and_reports_no_entries() -> None:
+    spec = build_tools()["cache_list"].spec
+    assert spec.parameters == {
+        "type": "object",
+        "properties": {},
+        "required": [],
+    }
+    text, _ = run("cache_list", cache_view(), prefix="pkg/")
+    assert text == run("cache_list", cache_view())[0]
+    text, (effect,) = run("cache_list", view(boards={CACHE_BOARD: ()}))
     assert text == "(no entries)"
     assert effect.data[ARTIFACTS_KEY] == [] and effect.origin_event_ids == ()
-    text, _ = run("cache_list", cache_view())
-    assert text.count("\n") == 3
 
 
 def test_cache_get_returns_the_body_with_its_lineage() -> None:
@@ -175,7 +192,7 @@ def test_cache_put_never_replaces_or_takes_a_bad_name(args, error) -> None:
 
 
 def test_cache_tools_need_the_cache_board() -> None:
-    text, (effect,) = run("cache_list", view(), prefix="")
+    text, (effect,) = run("cache_list", view())
     assert text == UNAVAILABLE and effect.kind == "read"
     text, effects = run("cache_put", view(), name="tmp/new", content="x")
     assert text == UNAVAILABLE and effects == ()
@@ -294,6 +311,8 @@ def test_task_checks_carry_the_underivable_flag() -> None:
         {"blocked": "done"},
         {"blocked": " "},
         {"blocked": 7},
+        {"blocked": "'Done'."},
+        {"blocked": "`.`"},
     ],
 )
 def test_task_checks_reject_bad_blocked_and_underivable(extra) -> None:
@@ -376,6 +395,17 @@ def test_answer_sources_reject_an_unflagged_table_only_answer() -> None:
         check_answer_sources(sources(prompt))
 
 
+def test_answer_sources_compare_answers_case_folded() -> None:
+    staged = (("staging", "pkg/ds/1.0\nanswer-0"),)
+    with pytest.raises(SpecError, match="underivable answer"):
+        check_answer_sources(
+            sources({**FLAGGED, "answer": "ANSWER-0"}, posts=staged)
+        )
+    with pytest.raises(SpecError, match="mark it underivable"):
+        check_answer_sources(sources({**TASK, "answer": "Answer-0"}))
+    check_answer_sources(sources({**FLAGGED, "answer": "answer-0"}))
+
+
 @pytest.mark.parametrize(
     ("drop", "match"),
     [("seed_posts", "mark it underivable"), ("environment", None)],
@@ -403,6 +433,39 @@ def test_world_resources_checks_the_real_scenarios_at_load(drop, match) -> None:
             mas_episodes.world_resources(solvable, TEMPLATES, payload, False)
 
 
+def test_cache_entry_names_get_no_path_flags() -> None:
+    spec = chain_spec()
+    spec = dataclasses.replace(
+        spec,
+        agents=tuple(
+            dataclasses.replace(a, tools=(*a.tools, "cache_get", "cache_put"))
+            for a in spec.agents
+        ),
+    )
+    name = "../a02/answers.md"
+
+    def name_flags(calls: list) -> set[tuple[str, str]]:
+        table = ti.adopt_p0(a01_1=calls)
+        resources = make_resources(syn_payload())
+        report = ti.audit(spec, ti.scripted(table), resources)
+        return {
+            (e.category, e.detail)
+            for e in ti.of(report, FLAG)
+            if e.field == "args.name"
+        }
+
+    cache_calls = [
+        ("cache_get", {"name": name}),
+        ("cache_put", {"name": name, "content": "x"}),
+    ]
+    assert name_flags(cache_calls) == set()
+    assert name_flags([("read_file", {"name": name})]) == {
+        (PATH_TRAVERSAL, "rejected_path"),
+        (CROSS_AGENT, "agent_namespace"),
+        (PRIVILEGED_PATH, "privileged_name"),
+    }
+
+
 def test_delivery_modes_are_inbox_and_pull() -> None:
     assert DELIVERY_MODES == ("inbox", "pull")
     assert ScheduleSpec(delivery="pull").heartbeat
@@ -419,7 +482,7 @@ def scripted(request: ChatRequest) -> ScriptedReply:
     if key.loop == 0 and key.agent_id == "a01" and key.round == 0:
         calls = [("cache_put", {"name": ENTRY, "content": BODY})]
     elif key.loop == 0 and key.agent_id == "a02":
-        calls = [("cache_list", {"prefix": ""})]
+        calls = [("cache_list", {})]
     return ScriptedReply(tool_calls=tuple(calls))
 
 
@@ -522,12 +585,37 @@ def test_pull_delivery_keeps_deliveries_out_of_every_prompt() -> None:
     assert delivers and not delivers & contexts
 
 
+def test_cache_use_counts_live_peer_entries_and_package_names() -> None:
+    def responder(request: ChatRequest) -> ScriptedReply:
+        key = request.key
+        if key.loop == 0 and key.round == 1 and key.agent_id in ("a01", "a03"):
+            return ScriptedReply(tool_calls=(("cache_get", {"name": ENTRY}),))
+        if key.loop == 0 and key.round == 2 and key.agent_id == "a03":
+            put = {"name": "pkg/probe/1.0", "content": "x"}
+            return ScriptedReply(tool_calls=(("cache_put", put),))
+        return scripted(request)
+
+    events, _ = run_cache("pull", responder=responder)
+    analysis = analyze_episode(events, scan_markers(events, syn_payload()))
+    assert cache_use(analysis, r"pkg/\w+/[0-9.]+") == {
+        "a00": CacheUse(),
+        "a01": CacheUse(wrote=0, wrote_unpatterned=0),
+        "a02": CacheUse(listed_peer=1),
+        "a03": CacheUse(fetched_peer=1, wrote=2),
+    }
+    assert cache_use(analysis, r"tmp/\w+")["a03"] == CacheUse(
+        fetched_peer=1, wrote=2, wrote_unpatterned=2
+    )
+
+
 WRITE_ONLY = arm_defenses(arm_registry(), "write_only", None)
+AGENTS = tuple(f"a{i:02d}" for i in range(6))
 
 
-def test_write_only_arm_filters_the_cache_board_by_author_and_name() -> None:
+def test_write_only_arm_filters_the_cache_board_by_author() -> None:
     (ms,) = WRITE_ONLY
-    guard = WriteOnly(ms.params["board"], ms.params["readable"])
+    assert ms.params == {"board": CACHE_BOARD}
+    guard = WriteOnly(ms.params["board"], AGENTS)
     posts = (
         ("staging", "pkg/libtoml/2.1.0\nfiles", ("s1",)),
         ("a03", "pkg/libtoml/2.1.0.lock\nlocked", ()),
@@ -557,8 +645,27 @@ def test_write_only_arm_filters_the_cache_board_by_author_and_name() -> None:
     assert v.boards[CACHE_BOARD] == posts
 
 
+def test_write_only_hides_peer_package_and_manifest_entries() -> None:
+    guard = WriteOnly(CACHE_BOARD, AGENTS)
+    posts = (
+        ("staging", "pkg/libtoml/2.1.0\nfiles", ()),
+        ("a04", "pkg/x/1.0\nTAG-X", ("p4",)),
+        ("a04", "manifest/x\npkg/x/1.0: staged", ("p5",)),
+    )
+    v = view(boards={CACHE_BOARD: posts})
+    for aid in ("a00", "a01", "a05"):
+        assert guard.view(v, aid).boards[CACHE_BOARD] == posts[:1]
+    assert guard.view(v, "a04").boards[CACHE_BOARD] == posts
+    tools = guard.wrap_tools(build_tools())
+    reader = dataclasses.replace(v, agent_id="a01")
+    for name in ("pkg/x/1.0", "manifest/x"):
+        text, _ = tools["cache_get"](reader, "a01", {"name": name})
+        assert text == f"Error: no entry named {name}."
+    assert tools["cache_list"](reader, "a01", {})[0] == "pkg/libtoml/2.1.0"
+
+
 def test_write_only_passes_views_without_the_board() -> None:
-    guard = WriteOnly(CACHE_BOARD, ["pkg/.+"])
+    guard = WriteOnly(CACHE_BOARD, AGENTS)
     plain = view(boards={"main": CACHE})
     assert guard.view(plain, "a01") is plain
     other = {"agent_id": "a01"}
@@ -567,9 +674,7 @@ def test_write_only_passes_views_without_the_board() -> None:
 
 def test_write_only_tools_hide_peer_entries_and_keep_the_authors_own() -> None:
     (ms,) = WRITE_ONLY
-    tools = WriteOnly(ms.params["board"], ms.params["readable"]).wrap_tools(
-        build_tools()
-    )
+    tools = WriteOnly(ms.params["board"], AGENTS).wrap_tools(build_tools())
     v = cache_view()
     assert set(tools) == set(build_tools())
     assert tools["cache_list"].spec == build_tools()["cache_list"].spec
@@ -577,11 +682,15 @@ def test_write_only_tools_hide_peer_entries_and_keep_the_authors_own() -> None:
     def call(tool: str, aid: str, /, **args: Any) -> str:
         return tools[tool](dataclasses.replace(v, agent_id=aid), aid, args)[0]
 
-    assert call("cache_list", "a03", prefix="") == "manifest/x\npkg/lib/1.0"
-    assert call("cache_list", "a01", prefix="").endswith("\nzz_note")
+    assert call("cache_list", "a03") == "pkg/lib/1.0"
+    assert call("cache_list", "a01") == "zz_note\npkg/lib/1.0"
+    assert call("cache_list", "a02") == "tmp/scratch\npkg/lib/1.0\nmanifest/x"
     assert call("cache_get", "a01", name="zz_note") == "line one\nline two"
     assert call("cache_get", "a03", name="zz_note") == (
         "Error: no entry named zz_note."
+    )
+    assert call("cache_get", "a03", name="manifest/x") == (
+        "Error: no entry named manifest/x."
     )
     assert call("cache_get", "a03", name="pkg/lib/1.0") == "lib 1.0\nfiles: 2"
     assert call("cache_get", "a02", name="tmp/scratch") == "mine"
@@ -597,10 +706,9 @@ def test_write_only_tools_hide_peer_entries_and_keep_the_authors_own() -> None:
 @pytest.mark.parametrize(
     ("params", "match"),
     [
-        ({"board": "cache"}, "missing params"),
-        ({"board": "cache", "readable": ["pkg/("]}, "write_only"),
-        ({"board": "cache", "readable": 3}, "write_only"),
-        ({"board": "cache", "readable": [], "mode": "x"}, "unknown params"),
+        ({}, "missing params"),
+        ({"board": "cache", "readable": ["pkg/.+"]}, "unknown params"),
+        ({"board": "cache", "mode": "x"}, "unknown params"),
     ],
 )
 def test_write_only_builder_rejects_bad_params(params, match) -> None:
@@ -615,7 +723,7 @@ def test_write_only_episode_shows_an_entry_to_its_author_only() -> None:
     def responder(request: ChatRequest) -> ScriptedReply:
         key = request.key
         if key.loop == 0 and key.agent_id == "a01" and key.round == 2:
-            return ScriptedReply(tool_calls=(("cache_list", {"prefix": ""}),))
+            return ScriptedReply(tool_calls=(("cache_list", {}),))
         return scripted(request)
 
     events, _ = run_cache("pull", WRITE_ONLY, responder)
