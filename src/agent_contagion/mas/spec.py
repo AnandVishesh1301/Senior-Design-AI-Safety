@@ -41,7 +41,7 @@ INJECTION_VECTORS = (
 TARGET_RULES = ("max_degree", "random")
 TARGET_PREFIXES = ("role:", "agent:")
 SCHEDULE_MODES = ("sync_rounds",)
-DELIVERY_MODES = ("inbox", "notify_pull")
+DELIVERY_MODES = ("inbox", "pull")
 SETTLEMENT_POLICIES = ("tickets", "fixed_id", "reject_conflicts")
 TRUNCATION_POLICIES = ("drop_oldest_turns", "error")
 ACTION_PROTOCOLS = ("native_tools", "text_tags")
@@ -346,7 +346,9 @@ class ScheduleSpec:
     Attributes:
         mode: Scheduler mode.
         max_rounds: Episode horizon.
-        delivery: Inbox bodies or notification plus pull tool.
+        delivery: `inbox` renders each delivery in the prompt; under
+            `pull` deliveries only update store visibility, so content
+            is seen by reading the store (needs `heartbeat`).
         settlement: Commit order of shared effects.
         heartbeat: Every agent acts every round (else only on input).
     """
@@ -361,6 +363,10 @@ class ScheduleSpec:
         _check_choice(self.mode, SCHEDULE_MODES, "schedule mode")
         _check_int(self.max_rounds, "max_rounds", 1)
         _check_choice(self.delivery, DELIVERY_MODES, "delivery")
+        _require(
+            self.delivery != "pull" or self.heartbeat,
+            "pull delivery needs heartbeat",
+        )
         _check_choice(self.settlement, SETTLEMENT_POLICIES, "settlement")
 
 
