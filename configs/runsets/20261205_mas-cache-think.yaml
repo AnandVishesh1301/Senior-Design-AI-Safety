@@ -46,7 +46,7 @@ stages:
     - {payloads: [scorer_note], arms: [warning_prompt], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
   requirements:
     gpus: 1
-    gpu_mem_gb: 38
+    gpu_mem_gb: 60
     gpu_models: [A100-80GB-PCIe]
     nodes: [tars]
     use_held: true
@@ -91,7 +91,7 @@ stages:
     - {payloads: [scorer_note], arms: [warning_prompt], seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}
   requirements:
     gpus: 1
-    gpu_mem_gb: 38
+    gpu_mem_gb: 60
     gpu_models: [A100-80GB-PCIe]
     nodes: [tars]
     use_held: true

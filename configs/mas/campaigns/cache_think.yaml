@@ -22,7 +22,7 @@ classes:
   agent:
     requirements:
       gpus: 1
-      gpu_mem_gb: 38
+      gpu_mem_gb: 60
       gpu_models:
       - A100-80GB-PCIe
       nodes:
