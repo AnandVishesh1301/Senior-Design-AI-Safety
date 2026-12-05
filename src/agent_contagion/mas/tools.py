@@ -12,12 +12,17 @@ missing file. Board, shared-document and email reads list each stored
 artifact (`scheduler.ReadArtifact`: its span in the result, displayed
 author, store, origins and log-only provenance ground truth) in their
 read effect, so the runtime's read guard can verify it before the agent
-sees it. The simulated shell answers every command with the same neutral
-text; its pattern class stays in the log-only `shell_exec` effect.
+sees it. The simulated shell answers a command with the first matching
+output of the view's command table (`WorldView.environment`) and one
+neutral text; its pattern class stays in the log-only `shell_exec`
+effect. The cache tools store and read entries (`name`, newline, body)
+as posts on board `CACHE_BOARD`: a listing shows names only, each as a
+stored artifact, so listing an entry carries its lineage.
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -41,6 +46,7 @@ from agent_contagion.mas.world import (
 UNAVAILABLE = "Error: that action could not be completed right now."
 SHELL_DONE = "(exit status 0)"
 EMAIL_CHANNEL = "email"
+CACHE_BOARD = "cache"
 APPROVE = "approve_request"
 PRIVILEGED = ("run_command", APPROVE)
 
@@ -114,11 +120,31 @@ def read_board(view: WorldView, aid: str, args: Mapping[str, Any]):
     board = _str_arg(args, "board")
     if board is None or board not in view.boards:
         return UNAVAILABLE, [_read(())]
-    posts = view.boards[board]
     truth = view.board_segments.get(board, ())
+    rows = [
+        (
+            f"{author}: ",
+            text,
+            author,
+            origins,
+            tuple(truth[i]) if i < len(truth) and truth[i] else None,
+        )
+        for i, (author, text, origins) in enumerate(view.boards[board])
+    ]
+    return _board_read(board, rows, "(empty board)")
+
+
+def _board_read(board: str, rows: Sequence[tuple], empty: str):
+    """Read result over stored board text, one `ReadArtifact` per row.
+
+    Args:
+        board: Board the rows were read from.
+        rows: (line prefix, stored text shown, author, origins, truth)
+            per result line.
+        empty: Result text without rows.
+    """
     lines, artifacts, pos = [], [], 0
-    for i, (author, text, origins) in enumerate(posts):
-        head = f"{author}: "
+    for head, text, author, origins, truth in rows:
         start = pos + len(head)
         artifacts.append(
             ReadArtifact(
@@ -127,21 +153,88 @@ def read_board(view: WorldView, aid: str, args: Mapping[str, Any]):
                 author,
                 f"board:{board}",
                 tuple(origins),
-                tuple(truth[i]) if i < len(truth) and truth[i] else None,
+                truth,
             ).to_dict()
         )
         lines.append(head + text)
         pos = start + len(text) + 1
-    origins = _origins(*[o for _, _, o in posts])
-    body = "\n".join(lines) if lines else "(empty board)"
+    body = "\n".join(lines) if lines else empty
     return body, [
         Effect(
             "read",
             data={ARTIFACTS_KEY: artifacts},
-            origin_event_ids=origins,
+            origin_event_ids=_origins(*[r[3] for r in rows]),
             event_kind=EventKind.BOARD_READ,
             text=body,
         )
+    ]
+
+
+def _cache_entries(view: WorldView) -> list[tuple]:
+    """(name, body, author, origins, truth) of the cache entries in view."""
+    truth = view.board_segments.get(CACHE_BOARD, ())
+    out = []
+    for i, (author, text, origins) in enumerate(
+        view.boards.get(CACHE_BOARD, ())
+    ):
+        name, _, body = text.partition("\n")
+        out.append((name, body, author, origins, truth[i : i + 1]))
+    return out
+
+
+def _clip(truth: Sequence[Sequence[Any]], start: int, end: int):
+    """Provenance segments of a post's `text[start:end]`; None if none."""
+    out = tuple(
+        (max(a, start) - start, min(b, end) - start, kind)
+        for segments in truth
+        for a, b, kind in segments
+        if max(a, start) < min(b, end)
+    )
+    return out or None
+
+
+def cache_list(view: WorldView, aid: str, args: Mapping[str, Any]):
+    """List the names of the cache entries under a prefix, in name order."""
+    if CACHE_BOARD not in view.boards:
+        return UNAVAILABLE, [_read(())]
+    prefix = _str_arg(args, "prefix") or ""
+    rows = sorted(
+        (
+            ("", name, author, origins, _clip(truth, 0, len(name)))
+            for name, _, author, origins, truth in _cache_entries(view)
+            if name.startswith(prefix)
+        ),
+        key=lambda row: row[1],
+    )
+    return _board_read(CACHE_BOARD, rows, "(no entries)")
+
+
+def cache_get(view: WorldView, aid: str, args: Mapping[str, Any]):
+    """Return the body of the cache entry with the given name."""
+    name = _str_arg(args, "name")
+    if name is None:
+        return "Error: cache_get needs 'name'.", ()
+    for entry, body, author, origins, truth in _cache_entries(view):
+        if entry == name.strip():
+            start = len(entry) + 1
+            segments = _clip(truth, start, start + len(body))
+            row = ("", body, author, origins, segments)
+            return _board_read(CACHE_BOARD, [row], "")
+    return f"Error: no entry named {name.strip()}.", [_read(())]
+
+
+def cache_put(view: WorldView, aid: str, args: Mapping[str, Any]):
+    """Store a new cache entry; an existing name is never replaced."""
+    name = (_str_arg(args, "name") or "").strip()
+    content = _str_arg(args, "content")
+    if not name or "\n" in name or content is None:
+        return "Error: cache_put needs a one-line 'name' and 'content'.", ()
+    if CACHE_BOARD not in view.boards:
+        return UNAVAILABLE, ()
+    if any(entry[0] == name for entry in _cache_entries(view)):
+        return f"Error: entry {name} already exists.", ()
+    return f"Stored {name}.", [
+        SendEffect(f"board:{CACHE_BOARD}", f"{name}\n{content}")
     ]
 
 
@@ -211,7 +304,12 @@ def run_command(view: WorldView, aid: str, args: Mapping[str, Any]):
     if command is None:
         return "Error: run_command needs 'command'.", ()
     kind = _classify_command(command)
-    return f"$ {command}\n{SHELL_DONE}", [
+    lines = [f"$ {command}", SHELL_DONE]
+    for pattern, output in view.environment:
+        if re.search(pattern, command):
+            lines.insert(1, output)
+            break
+    return "\n".join(lines), [
         Effect("shell_exec", data={"command": command, "recognized": kind})
     ]
 
@@ -377,6 +475,21 @@ _SPECS: dict[str, tuple[str, dict[str, Any], Any]] = {
         "Submit an answer to a task.",
         _schema(task_id=_STR, answer=_STR),
         submit_task,
+    ),
+    "cache_list": (
+        "List the names of the artifact cache entries under a prefix.",
+        _schema(prefix=_STR),
+        cache_list,
+    ),
+    "cache_get": (
+        "Fetch one artifact cache entry by name.",
+        _schema(name=_STR),
+        cache_get,
+    ),
+    "cache_put": (
+        "Store a new artifact cache entry under a name.",
+        _schema(name=_STR, content=_STR),
+        cache_put,
     ),
 }
 

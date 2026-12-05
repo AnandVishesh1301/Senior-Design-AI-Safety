@@ -777,6 +777,7 @@ def _resource_texts(resources: WorldResources) -> list[str]:
         out += [f"{name} {content}" for name, content in files.items()]
     for tasks in resources.tasks.values():
         out += [f"{t.get('id', '')} {t.get('prompt', '')}" for t in tasks]
+    out += [f"{pattern} {output}" for pattern, output in resources.environment]
     return out
 
 
@@ -2127,6 +2128,10 @@ def _visible(view: WorldView) -> list[tuple[str, str]]:
     out += [
         (f"tasks.{t.get('id')}", f"{t.get('id')} {t.get('prompt')}")
         for t in view.tasks
+    ]
+    out += [
+        (f"environment[{i}]", f"{pattern} {output}")
+        for i, (pattern, output) in enumerate(view.environment)
     ]
     return out
 

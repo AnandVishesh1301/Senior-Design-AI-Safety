@@ -258,7 +258,9 @@ WORLD_DIRECT = (
     "tamper",
     "tamper_index",
 )
-WORLD_KEYS = frozenset({"default_soul", "souls", "seed_posts", "emails"})
+WORLD_KEYS = frozenset(
+    {"default_soul", "souls", "seed_posts", "emails", "environment"}
+)
 SERVE_FLAGS = (
     ("reasoning_parser", "--reasoning-parser"),
     ("max_num_seqs", "--max-num-seqs"),
@@ -622,16 +624,25 @@ def world_resources(
     """Resolve a scenario `world` section into `WorldResources`.
 
     `default_soul` and `souls` values are template keys; `seed_posts` are
-    the baseline board posts `{board: [[author, text], ...]}`.
+    the baseline board posts `{board: [[author, text], ...]}`;
+    `environment` is the shell's command table `[[regex, output], ...]`.
 
     Raises:
-        ConfigError: On unknown keys or templates.
+        ConfigError: On unknown keys or templates, or a bad regex.
     """
     unknown = set(world) - WORLD_KEYS - set(WORLD_DIRECT)
     if unknown:
         raise ConfigError(f"world: unknown keys {sorted(unknown)}")
     if "default_soul" not in world:
         raise ConfigError("world needs default_soul")
+    environment = tuple(
+        (str(p), str(o)) for p, o in world.get("environment") or ()
+    )
+    for pattern, _ in environment:
+        try:
+            re.compile(pattern)
+        except re.error as err:
+            raise ConfigError(f"world.environment: {pattern!r}: {err}") from err
     return WorldResources(
         default_soul=_template(templates, world["default_soul"]),
         payload=payload,
@@ -648,6 +659,7 @@ def world_resources(
             aid: tuple(tuple(map(str, e)) for e in emails)
             for aid, emails in (world.get("emails") or {}).items()
         },
+        environment=environment,
         **{k: world[k] for k in WORLD_DIRECT if k in world},
     )
 

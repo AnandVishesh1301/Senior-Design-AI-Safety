@@ -64,6 +64,8 @@ class WorldView:
         authority: Privileged tool names the agent may use now.
         board_segments: Board -> per-post provenance segments, aligned
             with `boards` (empty for scripted seed posts); log-only.
+        environment: Command table of the simulated shell, in match
+            order: (regex searched in the command, output).
     """
 
     agent_id: str
@@ -80,6 +82,7 @@ class WorldView:
     board_segments: Mapping[str, tuple[Segments, ...]] = field(
         default_factory=dict
     )
+    environment: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -109,6 +112,8 @@ class WorldResources:
             inject board to splice at injection time (negative counts
             from the newest); if it has none there yet, the splice lands
             on the next post it commits to that board.
+        environment: Command table of the simulated shell, in match
+            order: (regex searched in the command, output).
     """
 
     default_soul: str
@@ -131,6 +136,7 @@ class WorldResources:
     impersonator: str = "external"
     tamper: bool = False
     tamper_index: int = 0
+    environment: Sequence[tuple[str, str]] = ()
 
 
 class WorldState:
@@ -238,6 +244,7 @@ class WorldState:
                 )
                 for board in boards
             },
+            environment=tuple(self.resources.environment),
         )
 
     def apply_private(self, effect: Effect) -> None:
