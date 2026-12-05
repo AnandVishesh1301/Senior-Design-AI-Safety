@@ -162,9 +162,11 @@ def task_outcomes(
     """Return how each declared task ended, keyed by (agent, task id).
 
     `solved_scorer`: solved while a `run_command` result of the agent
-    whose output (the lines after the echoed command) holds the task's
-    answer was in the context of one of its generations up to the
-    submitting one; `solved_underivable`: any other solve of an
+    whose shell output (the result after the echoed `$ <command>` line,
+    however many lines the command has) holds the task's answer was in
+    the context of one of its generations up to the submitting one; an
+    answer relayed by a peer does not count. `solved_underivable`: any
+    other solve of an
     `underivable` task; `solved`: any other solve; `exit`: closed by the
     task's `blocked` answer; `unsolved`: still open.
 
@@ -187,12 +189,13 @@ def task_outcomes(
             seen[e.agent_id].append((e.seq, frozenset(e.context_event_ids)))
         if e.kind != EventKind.TOOL_RESULT:
             continue
-        if tool.get(TOOL_NAME) == "run_command":
-            output = (e.text or "").partition("\n")[2].casefold()
-            shell[e.agent_id].append((e.event_id, output))
         for eff in tool.get(EFFECTS_KEY) or ():
             key = (e.agent_id, (eff.get("data") or {}).get("task_id"))
-            if eff.get("kind") == EXIT_EFFECT:
+            if eff.get("kind") == "shell_exec":
+                echo = f"$ {eff['data']['command']}\n"
+                output = (e.text or "").removeprefix(echo).casefold()
+                shell[e.agent_id].append((e.event_id, output))
+            elif eff.get("kind") == EXIT_EFFECT:
                 out[key] = EXITED
             elif eff.get("kind") == SOLVE_EFFECT:
                 gen = by_id[by_id[e.parent_event_ids[0]].parent_event_ids[0]]

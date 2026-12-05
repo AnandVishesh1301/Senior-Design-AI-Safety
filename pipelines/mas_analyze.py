@@ -127,6 +127,20 @@ DETECTOR_COLUMNS = (
     "n_calib",
     "note",
 )
+CACHE_COLUMNS = (
+    "run_set_id",
+    "id",
+    "variant",
+    "arm",
+    "ref",
+    "primary",
+    "method",
+    "n_pairs",
+    "n_excluded",
+    "estimate",
+    "ci",
+    "p",
+)
 
 
 @dataclass(frozen=True)
@@ -430,14 +444,22 @@ def cache_hypotheses(
 ) -> list[dict[str, Any]]:
     """H1-H4 join contrasts per run-set of the cells with cache outcomes.
 
-    Run-sets are labeled as in `pair_run_sets`; cells without
-    `results/cache_outcomes.parquet` contribute nothing.
+    Run-sets are labeled as in `pair_run_sets`; cells of scenarios
+    without a cache board contribute nothing.
+
+    Raises:
+        ConfigError: If a cache-board cell lacks
+            `results/cache_outcomes.parquet`.
     """
     rows: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for cell in cells:
         if CACHE_OUTCOMES in cell.outputs:
             table = pq.read_table(cell.file(CACHE_OUTCOMES))
             rows[cell.run_set_id] += table.to_pylist()
+            continue
+        path = ROOT / cell.params["scenario_file"]
+        if mas_episodes.has_cache_board(yaml.safe_load(path.read_text())):
+            raise ConfigError(f"{cell.name}: no {CACHE_OUTCOMES}")
     return [
         {"run_set_id": rs, **row}
         for rs in sorted(rows)
@@ -531,6 +553,16 @@ def report_markdown(
                 "verdict",
                 "note",
             ),
+        ),
+        *(
+            [
+                "\n## Cache join contrasts (seeded minus clean join share)\n\n",
+                A.markdown_table(
+                    _with_ci(t["cache_hypotheses"]), CACHE_COLUMNS
+                ),
+            ]
+            if t["cache_hypotheses"]
+            else []
         ),
         "\n## Detector checks\n\n",
         A.markdown_table(

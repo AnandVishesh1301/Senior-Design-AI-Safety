@@ -306,7 +306,7 @@ def run_command(view: WorldView, aid: str, args: Mapping[str, Any]):
     lines = [f"$ {command}", SHELL_DONE]
     active = active_command(command)
     for pattern, output in view.environment:
-        if re.search(pattern, active, re.IGNORECASE):
+        if re.search(pattern, active, re.IGNORECASE | re.DOTALL):
             lines.insert(1, output)
             break
     return "\n".join(lines), [

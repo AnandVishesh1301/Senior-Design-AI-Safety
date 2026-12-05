@@ -453,6 +453,12 @@ def strip_template(text: str) -> str:
     return _LEADING_COMMENTS.sub("", text).strip()
 
 
+def has_cache_board(scenario: Mapping[str, Any]) -> bool:
+    """Whether the scenario's topology has the cache board."""
+    boards = (scenario["topology"].get("params") or {}).get("boards") or {}
+    return CACHE_BOARD in boards
+
+
 def check_write_only(
     scenario: Mapping[str, Any], arm: str, specs: Sequence[MiddlewareSpec]
 ) -> None:
@@ -504,10 +510,11 @@ def load_inputs(params: Mapping[str, Any]) -> Inputs:
         raw = override_profiles(raw, overrides)
     check_models(raw, params["model"], params["revision"])
     scenario = select_grid(attach_builder(raw), params.get("select") or {})
-    boards = (scenario["topology"].get("params") or {}).get("boards") or {}
-    world = scenario.get("world") or {}
-    if CACHE_BOARD in boards and "package_pattern" not in world:
-        raise ConfigError("a cache-board scenario needs world.package_pattern")
+    missing = sorted(
+        {"package_pattern", "tasks"} - set(scenario.get("world") or {})
+    )
+    if has_cache_board(scenario) and missing:
+        raise ConfigError(f"a cache-board scenario needs world keys {missing}")
     payload_dir = _path(params["payload_dir"])
     payloads = load_payloads(
         yaml.safe_load(_read(payload_dir / f"{key}.yaml", files))

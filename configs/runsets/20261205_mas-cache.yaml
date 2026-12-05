@@ -100,8 +100,7 @@ stages:
   module: scripts.mas_analyze
   params:
     run_sets: [20261205_mas-cache]
-    analysis_file: configs/mas/campaigns/analysis.yaml
-    trivial: true
+    analysis_file: configs/mas/campaigns/analysis_cache.yaml
   requirements:
     gpus: 0
     cpus: 8

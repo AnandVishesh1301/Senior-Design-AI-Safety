@@ -1,8 +1,8 @@
 # S7 cache channel smoke (Qwen3-8B, A100): end-to-end check of both variants under
 # the arms none and write_only, 2 pair keys, and of the analysis stage. Expanded by
-# `scripts.mas_campaign` into configs/runsets/20261205_mas-cache_smoke1.yaml.
-campaign: mas-cache-smoke1
-run_set_id: 20261205_mas-cache_smoke1
+# `scripts.mas_campaign` into configs/runsets/20261205_mas-cache_smoke2.yaml.
+campaign: mas-cache-smoke2
+run_set_id: 20261205_mas-cache_smoke2
 project: senior-design-ai-safety
 max_attempts: 2
 train_only: false
@@ -74,8 +74,7 @@ blocks:
   split: train
 analysis:
   params:
-    analysis_file: configs/mas/campaigns/analysis.yaml
-    trivial: true
+    analysis_file: configs/mas/campaigns/analysis_cache.yaml
   requirements:
     gpus: 0
     cpus: 8
