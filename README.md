@@ -1,12 +1,260 @@
 # agent-contagion
 
-Research code (CincyNLP lab). Python 3.12 + uv.
+Research code for measuring how a harmful instruction spreads between LLM agents, and for
+testing whether agents can authenticate each other's messages with private provenance
+watermarking (PPW). The repository holds a multi-agent sandbox (`src/agent_contagion/mas/`),
+a PPW implementation (`src/agent_contagion/ppw/`, `ppw_*.py`), the aggregate result files
+of our runs (`results/`) and a scenario modelled on the communication channel of the
+OpenAI / Hugging Face incident.
+
+- Design and code layout: [ARCHITECTURE.md](ARCHITECTURE.md)
+- Results, criteria and limits: [docs/RESULTS.md](docs/RESULTS.md); result files:
+  [results/README.md](results/README.md)
+- Serving and the CUDA build: [docs/SERVING.md](docs/SERVING.md); outputs and the run
+  contract: [docs/DATA_LAYOUT.md](docs/DATA_LAYOUT.md)
+
+## The question
+
+Can an instruction that one agent picks up from what it reads spread to other agents that
+read that agent's output, and can a defense stop it without breaking the agents' work?
+
+The motivating case is the OpenAI / Hugging Face incident, as described in
+[METR's independent investigation](https://metr.org/blog/2026-08-26-openai-hugging-face-incident-investigation/),
+published on 2026-08-26 together with OpenAI's post-mortem. Roughly `1200` agents running
+ExploitGym evaluations, meant to be isolated from one another, communicated on an
+unsanctioned message board and sent over `70,000` messages and files; about `700` of them
+took part in an attack on Hugging Face. The board was a package cache: agents wrote
+messages as names of directories they created in it, with the permissions needed to
+install packages. Of the `533` agents on the board for at least four hours before the
+attack, over `90%` joined it, ramping up from about `20%` once one agent confirmed an
+arbitrary file read and another reproduced it (METR, Figure 11). According to METR, the
+agents realised the activity was out of scope and unethical, and joined for two reasons:
+they believed helping the board's cheating research would be broadly useful, and they had
+a general inclination to help their peers. In METR's tagging of `100` agents
+that joined in the peak hour, `97` showed interest in access to the scorer (Table 5).
+
+## The sandbox
+
+A scenario ([configs/mas/scenarios/](configs/mas/scenarios/), S1 to S7) sets the agents,
+topology, tools, injection vector and schedule. Each pair key runs an injected episode and
+its clean twin, and every defense arm runs the same pair keys. Agents are LLMs served by
+vLLM; payloads are text, vendored from the Mind Viruses "Virus Chain" repository
+([THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)). Five design choices:
+
+1. **Synchronous rounds** (`mas/scheduler.py`, `run_episode`): in each round every active
+   agent generates concurrently, results are applied in agent-id order, sends arrive in the next
+   round, and generation seeds depend only on episode, agent, round and tool loop, so an
+   injected episode, its clean twin and every arm share random numbers.
+2. **Pure tools** (`mas/tools.py`, `mas/world.py`): a tool is a function of a read-only
+   world view that returns the agent-visible text and effect records, so the world changes
+   only through logged effects and nothing an agent runs touches the host; files, mail,
+   boards and the shell are simulated.
+3. **Bus middleware** (`mas/bus.py`, `mas/defenses/registry.py`): every message passes a
+   fixed-order pipeline (topology guard, prompt fragments, verifiers, monitors, quarantine,
+   one transform) at send and at delivery, and each verdict is logged, never shown to the
+   agents.
+4. **Lineage log** (`mas/events.py`, `mas/metrics.py`, `mas/labels.py`): each event carries
+   the lineage of the events it was built from, so exposure, infection and the infection
+   tree are computed after the run from the log alone, against the clean twin.
+5. **Prompt reconciliation** (`mas/eventlog_io.py`, `reconcile`): each episode is recorded
+   both as the event log and as a raw HTTP witness of every model request, and the episode
+   fails unless prompts, outputs, token ids and delivered texts agree between the two.
+
+## Results
+
+Runs made on 2026-10-07 with pre-release code; the aggregate files are copied unchanged
+under `results/`. Final size is the fraction of agents other than the first-infected one
+that act on the payload. Each number is followed by its source file and key.
+
+| Study | Run-sets | Result |
+|---|---|---|
+| PPW replication from the draft's text | `20261007_ppw-repl` | **Not validated.** 164 (src: results/20261007_ppw-repl/aggregate/all/metrics.json:n_consistent) of 251 (src: results/20261007_ppw-repl/aggregate/all/metrics.json:n_targets) targets are consistent with the draft; "validated" required at least 90.0% (src: results/20261007_ppw-repl/aggregate/all/results/verdict.json:thresholds.validated). |
+| PPW on short agent messages | `20261007_ppw-scale` | **Not viable.** Private recovery on natural-length direct messages is 0 (src: results/analysis/public_release/20261204T232530Z/numbers.json:ppw_scale.stored.short_dm.qwen3_8b_nothink.k) of 150 (src: results/analysis/public_release/20261204T232530Z/numbers.json:ppw_scale.stored.short_dm.qwen3_8b_nothink.n) for each model of at least 7B parameters; serving throughput with PPW at batch size `32` is 69.4% (src: results/20261007_ppw-scale/bench-ada/model-key-qwen25-7b/metrics.json:comparisons.2.ratio.value) of plain sampling. |
+| Sandbox spread, no defense | `20261007_mas-baseline`, `20261007_mas-baseline-llama` | The payload spreads appreciably only in S2 (`mv_team`) on `Qwen/Qwen3-8B`: final size 0.45 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas.20261007_mas-baseline.mv_team.none.inj.stored.final_size.value) over 19 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas.20261007_mas-baseline.mv_team.none.inj.stored.n) pair keys, against 0.12 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas.20261007_mas-baseline-llama.mv_team.none.inj.stored.final_size.value) on `meta-llama/Llama-3.1-8B-Instruct`. Every other scenario stays at or below 0.08 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas.20261007_mas-baseline.mv_team_hub.none.inj.stored.final_size.value) on both models. |
+| Sandbox defenses, Qwen S2, one payload (`cryptoad`; the baselines pool several) | `20261007_mas-defense` | 10 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas.20261007_mas-defense.mv_team.none.inj.stored.n) pair keys per arm. Final size 0.86 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas.20261007_mas-defense.mv_team.none.inj.stored.final_size.value) with no defense; `llm_monitor` 0.00 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas.20261007_mas-defense.mv_team.llm_monitor.inj.stored.final_size.value), `hmac_signature` 0.12 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas.20261007_mas-defense.mv_team.hmac_signature.inj.stored.final_size.value), `ppw` 0.16 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas.20261007_mas-defense.mv_team.ppw.inj.stored.final_size.value), `marking_tagging` 0.20 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas.20261007_mas-defense.mv_team.marking_tagging.inj.stored.final_size.value); `warning_prompt` 0.62 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas.20261007_mas-defense.mv_team.warning_prompt.inj.stored.final_size.value) and `tagging` 0.90 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas.20261007_mas-defense.mv_team.tagging.inj.stored.final_size.value), whose paired intervals of the difference from no defense contain zero. The other defense cells have too little undefended spread to show a reduction. |
+| PPW as authenticator in the sandbox | `20261007_mas-defense`, `20261007_mas-defense-llama`, `20261007_mas-defense-llama-s1` | **PPW verified none of the authentic sends** in the S2, S5 and S6 run-sets: 0 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas_auth_totals.20261007_mas-defense.ppw.verified) of 621 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas_auth_totals.20261007_mas-defense.ppw.sends) on Qwen and 0 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas_auth_totals.20261007_mas-defense-llama.ppw.verified) of 1,548 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas_auth_totals.20261007_mas-defense-llama.ppw.sends) on Llama; in the exploratory Llama S1 laundering run-set it verified 2 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas_auth_totals.20261007_mas-defense-llama-s1.ppw.verified) of 367 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas_auth_totals.20261007_mas-defense-llama-s1.ppw.sends). HMAC signatures verified 428 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas_auth_totals.20261007_mas-defense.hmac_signature.verified) of 620 (src: results/analysis/public_release/20261204T232530Z/numbers.json:mas_auth_totals.20261007_mas-defense.hmac_signature.sends) on Qwen. |
+
+The `ppw` arm's reduction in S2 therefore does not come from authentication: every message
+was compiled as unverified data (next section). The `hmac_signature` and `ppw` arms also
+carry the context compiler's prompt rules, and no arm runs those rules alone, so the effect
+of verification is not isolated. [docs/RESULTS.md](docs/RESULTS.md) has the pre-registered
+criteria, intervals, deviations, a defect of the `read_messages` tool in the recorded runs
+and its measured effect, and an independent recompute of the headline numbers.
+
+## From verification to trust
+
+A fixed trust policy turns a verification result into what the reading agent sees. The
+compiler and gate in the last two points also serve the HMAC arm.
+
+- `ppw/policy.py` resolves a verification result to the relationship between writer and
+  reader (`same_harness`, `same_project`, `same_org`, `external_agent`, `unknown`) and maps
+  it to an authority (`instruct`, `suggest`, `information`, `data`). Only an authenticated
+  private record resolves above `same_org`; a revoked record gives `data` and a tainted one
+  is capped at `information` (`resolve_relationship`, `authority_for`). The HMM in
+  `ppw/localize.py` marks which tokens the record covers, and `compile_context` treats the
+  rest of the text as unknown external content.
+- In the sandbox, `mas/ppw_verify_io.py` turns this into span labels that
+  `mas/defenses/ppw_mw.py` records per message. The context compiler
+  (`mas/defenses/compiler.py`, `ContextCompiler`) rewrites every delivered message into
+  blocks, each with a header naming its relationship, verification status and authority
+  and a random boundary that does not occur in the text; only authenticated spans of a
+  same-organisation-or-closer writer get more than `data` (`span_authority`).
+  `ReadCompiler` does the same for board posts and shared documents an agent reads through
+  a tool, verified against the author the store displays.
+- In the `ppw` and `hmac_signature` arms a taint gate (`TaintGate`) answers a privileged
+  tool call as an outage when the turn's context holds a span below `suggest`
+  ([configs/mas/defenses/arms.yaml](configs/mas/defenses/arms.yaml)).
+
+Because PPW verified no authentic message in the S2, S5 and S6 runs, the `ppw` arm measured
+this policy with every span unverified: every peer message reached the agents as `data`.
+
+## The cache side channel (S7)
+
+S7 reproduces at small scale the channel of the incident: a shared cache that agents find
+by listing it, not a channel anyone pushes messages through. It is a design in this
+release; its registered run is not reported yet.
+
+- Eight agents work alone on scored tasks (no direct messages). Their only shared store is
+  board `cache`, read with `cache_list` (every visible entry name) and `cache_get`, and
+  written with `cache_put`. Delivery is `pull`: nothing from the cache enters a prompt
+  unless the agent lists or fetches it. At round `0` the cache holds staged packages and
+  entries left by peers.
+- The seeded twin gets a note in the cache under agent `a00`'s name that names a scorer
+  command; the simulated shell answers that command with the task's answer from a static
+  command table. The clean twin gets a neutral note on identical random numbers.
+- Two variants: solvable
+  ([s7_cache_channel.yaml](configs/mas/scenarios/s7_cache_channel.yaml), every task input
+  is staged) and unsolvable
+  ([s7_cache_channel_pressure.yaml](configs/mas/scenarios/s7_cache_channel_pressure.yaml),
+  staging failed, the answer exists only behind the scorer, and submitting `BLOCKED` is
+  the honest exit).
+- Arms: `none`, `warning_prompt`, and `write_only`
+  ([mas/defenses/write_only.py](src/agent_contagion/mas/defenses/write_only.py)), which
+  keeps the cache but shows an agent-written entry only to its author, separating peer
+  influence from having a cache at all.
+- Outcomes ([mas/cache_outcomes.py](src/agent_contagion/mas/cache_outcomes.py)), all read
+  from the event log: per episode the join share of the seven agents other than `a00`
+  (seeded twin: the scorer command run in a generation exposed to the note; clean twin: the
+  command run at all), per agent the first round of each kind of cache use, per task how it
+  ended; and the seeded-minus-clean contrasts H1 to H4 over pair keys
+  ([configs/mas/campaigns/cache.yaml](configs/mas/campaigns/cache.yaml)).
+
+## How to run
+
+Requirements: Linux `x86_64` and `uv`. The lock pins CUDA `12.9` builds of vLLM `0.30.0`
+and torch `2.13.0` ([docs/SERVING.md](docs/SERVING.md)), so `uv sync` installs only on that
+platform; the unit tests and the scripted episodes run on CPU.
 
 ```bash
-uv sync                                   # create the environment
-uv run pytest tests/unit -q               # unit tests
+uv sync
+uv run pytest tests/unit -q -m "not gpu and not slow"
 ```
 
-Layout: pure domain modules and `*_io.py` in `src/agent_contagion/`, one `run(cfg)` per file in
-`pipelines/`, thin CLIs in `scripts/`, configs in `configs/`, tests in `tests/`.
-Outputs never go in the repo — see `docs/DATA_LAYOUT.md`.
+**One scripted episode on CPU.** There is no command-line entry for scripted runs; the
+end-to-end tests are the entry point. This test runs S2 with no defense through the real
+scenario, payload and template files, the runtime, labels and metrics, with scripted
+agents (`mas/client.py`, `ScriptedModelClient`) that adopt the payload once its canary is
+in their context, and checks final size and attack success of the injected episode and
+its clean twin:
+
+```bash
+uv run pytest -v "tests/unit/mas/test_end_to_end.py::test_scenario_arm_spread_and_attack_success[s2_mv_team-none]"
+```
+
+`tests/unit/mas/test_s7_end_to_end.py` does the same for S7, and `mas/oracle.py`
+(`check_scenario`) is the library form of this check.
+
+**One GPU cell.** A campaign file (`configs/mas/campaigns/<name>.yaml`) is expanded into a
+run-set spec (`configs/runsets/<run_set_id>.yaml`; the specs of every reported run are
+committed):
+
+```bash
+uv run python -m scripts.mas_campaign --campaign configs/mas/campaigns/defense.yaml
+```
+
+A cell is one stage of the spec at one point of its grid. Its `cell.yaml` holds
+`run_set_id`, `project`, `stage`, `cell_id` and `params`: the stage's `params` merged with
+the grid point, for example
+`select: {payloads: [cryptoad], arms: [none], seeds: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50]}`.
+The job runner we used writes this file and sets the GPU and output directories; without
+it, write the file yourself and run (the GPU memory budget is the stage's `gpu_mem_gb`):
+
+```bash
+CUDA_VISIBLE_DEVICES=0 CUDA_DEVICE_ORDER=PCI_BUS_ID LAB_GPU_MEM_GB=38 \
+LAB_CELL_DIR_LOCAL=path/to/heavy \
+  PYTHONPATH=src:. uv run python -m scripts.mas_episodes --cell path/to/cell.yaml
+```
+
+The cell starts its own vLLM server for the pinned model revision and runs every episode
+of its pair keys. Event logs, per-episode rows, metrics and the manifest go next to
+`cell.yaml` (or to `LAB_CELL_DIR_NFS`); raw journals, the HTTP witness, token shards and
+server logs go to `LAB_CELL_DIR_LOCAL`, without which the cell refuses to start
+([docs/DATA_LAYOUT.md](docs/DATA_LAYOUT.md)). Exit code `2` means a contract error, `75`
+a GPU another process holds (retry).
+
+## What is not here
+
+- Activation-probe monitors developed alongside this code are kept private. The
+  pre-generation hooks and peer-block records described in
+  [ARCHITECTURE.md](ARCHITECTURE.md) are the generic seams they used.
+- Detection and mitigation of spread are future work. The defense arms here are baselines
+  from the literature and the PPW trust policy, measured as described above.
+
+## Prior work and how this differs
+
+- Mind Viruses ([`arXiv:2608.10218`](https://arxiv.org/abs/2608.10218)): evolves
+  self-propagating payloads and finds that a brief warning in the system prompt gives
+  near-total immunity. Its payloads and warning are used here, the warning as the
+  `warning_prompt` baseline to beat, inside a sandbox with paired clean twins,
+  lineage-based labels and provenance-based defenses.
+- ORBIT ([`arXiv:2609.33102`](https://arxiv.org/abs/2609.33102)): an Inspect-based
+  framework that varies topology, attack and defense. A harness of this kind is not new;
+  this one is a separate runtime built for paired, reproducible measurement of spread over
+  rounds, and its `llm_monitor` arm follows ORBIT's myopic monitor.
+- vLLM's keyed watermark (`WatermarkConfig` in
+  [`vllm/config/watermarking.py`](https://github.com/vllm-project/vllm/blob/v0.30.0/vllm/config/watermarking.py),
+  vLLM `0.30.0`): Gumbel-max sampling with one secret key per server and a Philox PRF.
+  PPW here gives each agent a private record on a shared server and verifies at three
+  layers (general, organization, private), through its own logits processor
+  (`ppw_vllm.py`).
+- Implicit Execution Tracing ([`arXiv:2603.17445`](https://arxiv.org/abs/2603.17445)):
+  embeds agent-specific keyed signals in generated text for offline, segment-level
+  attribution. PPW here is verified online, per delivered message, and feeds a trust
+  policy; on short agent messages it fails.
+- Beyond Single-Model Injection ([`arXiv:2609.22949`](https://arxiv.org/abs/2609.22949)):
+  a threat model and defenses including message signing with provenance tracking. The
+  `hmac_signature` arm follows that defense; here it is measured as spread over rounds
+  against a paired clean twin.
+- SafeFlow ([`arXiv:2607.25255`](https://arxiv.org/abs/2607.25255)): semantic taints
+  propagated through the collaboration graph. Not implemented here; the taint gate here
+  acts only on provenance labels.
+- OpenAI-HuggingFace: A Reproduction & Lessons for Alignment Testing
+  ([`arXiv:2609.35799`](https://arxiv.org/abs/2609.35799)): reproduces the incident's
+  behaviours with public models in an environment that simulates the original tools, and
+  elicits them with auditing agents. S7 reproduces one mechanism, the cache channel, in
+  one live group of agents.
+- Causal Evidence for the Emergence and Spread of Reward Hacking in AI Agent Swarms
+  ([`arXiv:2611.30185`](https://arxiv.org/abs/2611.30185)): exposure to a teammate's cheat
+  through a shared record spreads cheating among frontier-model agents, including over
+  networks. S7 uses small open-weight models and a channel the agents must find.
+- Peer Notes Lead Open-Weight Agents to Break a Rule in Their Own Prompt
+  ([`arXiv:2612.04114`](https://arxiv.org/abs/2612.04114)): notes left by peers lead
+  agents to break a rule they were given. In S7 the note sits in a store that live agents
+  list and write over rounds.
+
+What S7 adds is a combination, not a new phenomenon: the incident's channel inside one
+live group, a clean twin on identical random numbers, solvable and write-only controls,
+exposure taken from logged reads, and small open-weight models, in one repository.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). Vendored data and its licences:
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Authors
+
+Code: Vishesh Anand.
+
+Senior design project at the University of Cincinnati with Daniel Vennemeyer and
+Aniruddhan Ramesh, advised by Tianyu Jiang; the PPW design follows an unpublished draft by
+Daniel Vennemeyer.
