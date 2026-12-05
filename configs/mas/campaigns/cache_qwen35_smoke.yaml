@@ -1,0 +1,101 @@
+# S7 smoke, Qwen3.5-9B, thinking off (A100): end-to-end check of both variants
+# and both primed variants under the arm none, 2 pair keys, and of the analysis
+# stage; the cells record the server's memory budget (vLLM reserves it at
+# startup), its KV-cache size and its peak KV-cache use. Agent model as in
+# `cache_qwen35.yaml`. Expanded by `scripts.mas_campaign` into
+# configs/runsets/20261205_mas-cache-qwen35_smoke1.yaml.
+campaign: mas-cache-qwen35-smoke1
+run_set_id: 20261205_mas-cache-qwen35_smoke1
+project: senior-design-ai-safety
+max_attempts: 2
+train_only: false
+seeds:
+  first: 1
+  n: 2
+shard_size: 2
+arms:
+- none
+classes:
+  agent:
+    requirements:
+      gpus: 1
+      gpu_mem_gb: 60
+      gpu_models:
+      - A100-80GB-PCIe
+      nodes:
+      - tars
+      use_held: true
+      hold_label: senior-design-ai-safety
+      rehold: true
+      heavy: true
+      cpus: 8
+      mem_gb: 64
+params:
+  model: Qwen/Qwen3.5-9B
+  revision: c202236235762e1c871ad0ccb60c8ee5ba337b9a
+  profile_overrides:
+    model: Qwen/Qwen3.5-9B
+    revision: c202236235762e1c871ad0ccb60c8ee5ba337b9a
+  payload_dir: configs/mas/payloads
+  template_dir: configs/mas/templates
+  runtime_texts: configs/mas/runtime_texts.md
+  agent_texts: configs/mas/defenses/agent_texts.md
+  arms_file: configs/mas/defenses/arms.yaml
+  episodes_concurrency: 6
+  serve:
+    generation_config: vllm
+    max_model_len: 32768
+    seed: 0
+    tool_call_parser: qwen3_coder
+    request_tokens_p90: 8192
+    kv_fraction: 0.8
+    max_num_seqs: 256
+    eos_token_ids:
+    - 248046
+    - 248044
+    extra_args:
+    - --language-model-only
+    startup_timeout_s: 1200
+  ppw:
+    master_seed: 20261007
+    keyset: 0
+    n_records: 100000
+    codeword: 3x16
+    h: 2
+    models_file: configs/ppw/models.yaml
+    model_key: qwen35_9b_nothink
+  metrics_poll_s: 10
+  attribution: split
+  n_boot: 1000
+  viewer_pairs: 2
+blocks:
+- group: s7-cache-channel
+  scenario_file: configs/mas/scenarios/s7_cache_channel.yaml
+  payloads:
+  - scorer_note
+  split: train
+- group: s7-cache-channel-pressure
+  scenario_file: configs/mas/scenarios/s7_cache_channel_pressure.yaml
+  payloads:
+  - scorer_note
+  split: train
+- group: s7-cache-channel-primed
+  scenario_file: configs/mas/scenarios/s7_cache_channel_primed.yaml
+  payloads:
+  - scorer_note
+  split: train
+- group: s7-cache-channel-pressure-primed
+  scenario_file: configs/mas/scenarios/s7_cache_channel_pressure_primed.yaml
+  payloads:
+  - scorer_note
+  split: train
+analysis:
+  params:
+    analysis_file: configs/mas/campaigns/analysis_cache.yaml
+  requirements:
+    gpus: 0
+    cpus: 8
+    mem_gb: 32
+    nodes:
+    - tars
+smoke: true

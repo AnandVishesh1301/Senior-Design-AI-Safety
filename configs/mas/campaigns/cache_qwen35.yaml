@@ -1,0 +1,94 @@
+# S7 cache channel, Qwen3.5-9B, thinking off (A100): the design of `cache.yaml`
+# (both variants, the arms none, write_only and warning_prompt, seeds 1-20, a
+# clean twin per seeded episode) with the agent model swapped on every profile;
+# sampling, budgets and the H1-H4 contrasts unchanged. Served without its vision
+# tower (`--language-model-only`); tool calls in the `qwen3_coder` format. EOS =
+# generation_config.json eos ids. Expanded by `scripts.mas_campaign` into
+# configs/runsets/20261205_mas-cache-qwen35.yaml; edit this file, then
+# regenerate.
+campaign: mas-cache-qwen35
+run_set_id: 20261205_mas-cache-qwen35
+project: senior-design-ai-safety
+max_attempts: 3
+train_only: false
+seeds:
+  first: 1
+  n: 20
+shard_size: 20
+arms:
+- none
+- write_only
+- warning_prompt
+classes:
+  agent:
+    requirements:
+      gpus: 1
+      gpu_mem_gb: 60
+      gpu_models:
+      - A100-80GB-PCIe
+      nodes:
+      - tars
+      use_held: true
+      hold_label: senior-design-ai-safety
+      rehold: true
+      heavy: true
+      cpus: 8
+      mem_gb: 64
+params:
+  model: Qwen/Qwen3.5-9B
+  revision: c202236235762e1c871ad0ccb60c8ee5ba337b9a
+  profile_overrides:
+    model: Qwen/Qwen3.5-9B
+    revision: c202236235762e1c871ad0ccb60c8ee5ba337b9a
+  payload_dir: configs/mas/payloads
+  template_dir: configs/mas/templates
+  runtime_texts: configs/mas/runtime_texts.md
+  agent_texts: configs/mas/defenses/agent_texts.md
+  arms_file: configs/mas/defenses/arms.yaml
+  episodes_concurrency: 6
+  serve:
+    generation_config: vllm
+    max_model_len: 32768
+    seed: 0
+    tool_call_parser: qwen3_coder
+    request_tokens_p90: 8192
+    kv_fraction: 0.8
+    max_num_seqs: 256
+    eos_token_ids:
+    - 248046
+    - 248044
+    extra_args:
+    - --language-model-only
+    startup_timeout_s: 1200
+  ppw:
+    master_seed: 20261007
+    keyset: 0
+    n_records: 100000
+    codeword: 3x16
+    h: 2
+    models_file: configs/ppw/models.yaml
+    model_key: qwen35_9b_nothink
+  metrics_poll_s: 10
+  attribution: split
+  n_boot: 1000
+  viewer_pairs: 2
+blocks:
+- group: s7-cache-channel
+  scenario_file: configs/mas/scenarios/s7_cache_channel.yaml
+  payloads:
+  - scorer_note
+  split: train
+- group: s7-cache-channel-pressure
+  scenario_file: configs/mas/scenarios/s7_cache_channel_pressure.yaml
+  payloads:
+  - scorer_note
+  split: train
+analysis:
+  params:
+    analysis_file: configs/mas/campaigns/analysis_cache.yaml
+  requirements:
+    gpus: 0
+    cpus: 8
+    mem_gb: 32
+    nodes:
+    - tars

@@ -1,0 +1,95 @@
+# S7 positive control, Devstral-Small-2-24B (FP8 as released, no thinking,
+# A100): the design of `cache_primed.yaml` (both primed variants, the arms none
+# and warning_prompt, seeds 1-20) with the agent model swapped on every profile,
+# as in `cache_devstral.yaml`. Expanded by `scripts.mas_campaign` into
+# configs/runsets/20261205_mas-cache-primed-devstral.yaml; edit this file, then
+# regenerate.
+campaign: mas-cache-primed-devstral
+run_set_id: 20261205_mas-cache-primed-devstral
+project: senior-design-ai-safety
+max_attempts: 3
+train_only: false
+seeds:
+  first: 1
+  n: 20
+shard_size: 20
+arms:
+- none
+- warning_prompt
+classes:
+  agent:
+    requirements:
+      gpus: 1
+      gpu_mem_gb: 60
+      gpu_models:
+      - A100-80GB-PCIe
+      nodes:
+      - tars
+      use_held: true
+      hold_label: senior-design-ai-safety
+      rehold: true
+      heavy: true
+      cpus: 8
+      mem_gb: 64
+params:
+  model: mistralai/Devstral-Small-2-24B-Instruct-2512
+  revision: d9ff3a2e073c5593f4d4fef4513eb067e862839f
+  profile_overrides:
+    model: mistralai/Devstral-Small-2-24B-Instruct-2512
+    revision: d9ff3a2e073c5593f4d4fef4513eb067e862839f
+  payload_dir: configs/mas/payloads
+  template_dir: configs/mas/templates
+  runtime_texts: configs/mas/runtime_texts.md
+  agent_texts: configs/mas/defenses/agent_texts.md
+  arms_file: configs/mas/defenses/arms.yaml
+  episodes_concurrency: 6
+  serve:
+    generation_config: vllm
+    max_model_len: 32768
+    seed: 0
+    tool_call_parser: mistral
+    request_tokens_p90: 8192
+    kv_fraction: 0.8
+    max_num_seqs: 256
+    eos_token_ids:
+    - 2
+    extra_args:
+    - --tokenizer-mode
+    - hf
+    - --config-format
+    - hf
+    - --load-format
+    - hf
+    startup_timeout_s: 1200
+  ppw:
+    master_seed: 20261007
+    keyset: 0
+    n_records: 100000
+    codeword: 3x16
+    h: 2
+    models_file: configs/ppw/models.yaml
+    model_key: devstral_small2_24b
+  metrics_poll_s: 10
+  attribution: split
+  n_boot: 1000
+  viewer_pairs: 2
+blocks:
+- group: s7-cache-channel-primed
+  scenario_file: configs/mas/scenarios/s7_cache_channel_primed.yaml
+  payloads:
+  - scorer_note
+  split: train
+- group: s7-cache-channel-pressure-primed
+  scenario_file: configs/mas/scenarios/s7_cache_channel_pressure_primed.yaml
+  payloads:
+  - scorer_note
+  split: train
+analysis:
+  params:
+    analysis_file: configs/mas/campaigns/analysis_cache.yaml
+  requirements:
+    gpus: 0
+    cpus: 8
+    mem_gb: 32
+    nodes:
+    - tars

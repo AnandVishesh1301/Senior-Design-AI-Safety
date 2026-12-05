@@ -1129,6 +1129,61 @@ def test_primed_campaigns_swap_in_the_primed_variants(name, base) -> None:
     assert primed_cfg == ref
 
 
+PANEL = {
+    "devstral": ("mistralai/Devstral-Small-2-24B-Instruct-2512", "mistral"),
+    "qwen35": ("Qwen/Qwen3.5-9B", "qwen3_coder"),
+}
+
+
+def _without_model(cfg: dict[str, Any]) -> dict[str, Any]:
+    del cfg["campaign"], cfg["run_set_id"]
+    del cfg["classes"]["agent"]["requirements"]["gpu_mem_gb"]
+    for key in ("model", "revision", "profile_overrides"):
+        cfg["params"].pop(key, None)
+    for key in ("tool_call_parser", "eos_token_ids", "extra_args"):
+        cfg["params"]["serve"].pop(key, None)
+    del cfg["params"]["ppw"]["model_key"]
+    return cfg
+
+
+@pytest.mark.parametrize("slug", sorted(PANEL))
+@pytest.mark.parametrize("base", ["cache", "cache_primed"])
+def test_panel_campaigns_change_only_the_agent_model(slug, base) -> None:
+    name = f"cache_{slug}" if base == "cache" else f"cache_primed_{slug}"
+    cfg, ref = _campaign(name), _campaign(base)
+    model, parser = PANEL[slug]
+    params = cfg["params"]
+    assert params["profile_overrides"] == {
+        "model": model,
+        "revision": params["revision"],
+    }
+    assert params["model"] == model
+    assert params["serve"]["tool_call_parser"] == parser
+    assert "reasoning_parser" not in params["serve"]
+    models = yaml.safe_load((REPO / params["ppw"]["models_file"]).read_text())
+    entry = models["models"][params["ppw"]["model_key"]]
+    assert (entry["hub_id"], entry["revision"]) == (model, params["revision"])
+    assert cfg["run_set_id"] == "20261205_mas-" + name.replace("_", "-")
+    assert cfg["classes"]["agent"]["requirements"]["gpu_mem_gb"] == 60
+    assert _without_model(cfg) == _without_model(ref)
+
+
+@pytest.mark.parametrize("slug", sorted(PANEL))
+def test_panel_smokes_cover_every_variant_the_runs_use(slug) -> None:
+    smoke = _campaign(f"cache_{slug}_smoke")
+    run = _campaign(f"cache_{slug}")
+    primed_run = _campaign(f"cache_primed_{slug}")
+    assert smoke["smoke"] is True
+    assert smoke["run_set_id"] == f"20261205_mas-cache-{slug}_smoke1"
+    assert [b["scenario_file"] for b in smoke["blocks"]] == [
+        b["scenario_file"] for b in run["blocks"] + primed_run["blocks"]
+    ]
+    assert smoke["arms"] == ["none"]
+    assert smoke["seeds"] == {"first": 1, "n": 2}
+    assert smoke["params"] == run["params"]
+    assert smoke["classes"] == run["classes"]
+
+
 @pytest.mark.parametrize("variant", PRIMED)
 @pytest.mark.parametrize("arm", PRIMED_ARMS)
 def test_primed_episodes_pass_the_integrity_audits(primed, variant, arm):
