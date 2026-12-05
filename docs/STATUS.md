@@ -339,6 +339,16 @@ only under `write_only`, but no agent opened the note, and joins in the primary 
 The report renders the cache join contrasts. The PREREG records the result, the expected
 null for Qwen3-8B with thinking off, and the gate-4 hashes; the registered run follows.
 
+**Phase 5, gate G5 met (2026-12-05).** Registered run `20261205_mas-cache` at `85daac4`
+(tars GPUs 2-5 from the hold; `lab wait` 0, every job's first attempt). Episodes `completed`: 240 (src: runs/20261205_mas-cache/analysis/all/metrics.json:status.completed).
+A full null: H1 is 0 (src: analysis/s7_recompute/20261205T043558Z/numbers.json:hypotheses.3.estimate),
+no agent fetched the note or queried the scorer in either twin of any cell, though the
+listing showed the note's name to every agent of the primary cell. The independent
+recompute matched every stored contrast row and every episode's join set. `docs/RESULTS.md`
+has the section, `results/` the aggregate files and both analysis folders (`f062237`).
+Model 2 (thinking on) needs `enable_thinking` in `profile_overrides` (the pipeline rejects
+it today); it follows the phase 6 merge under a new run-set id. Stretch models are not run.
+
 **Side branches merged into `release/public` (2026-12-04).**
 
 - `polish/ppw-comments`: comments and docstrings of the PPW modules, pipelines and configs
@@ -379,7 +389,7 @@ the seeded note from all but its nominal author.
 | `20261007_mas-defense-probe-core-llama` | done |
 | `20261007_mas-defense-probe`, `-probe-llama`, `-probe-llama-s1`, `20261007_mas-killtest-llama_smoke1` | paused, never run (superseded) |
 | `20261205_mas-cache_smoke1`, `20261205_mas-cache_smoke2` | done (smokes) |
-| `20261205_mas-cache` | submitted from `release/public` (S7, Qwen3-8B, thinking off) |
+| `20261205_mas-cache` | done (S7, Qwen3-8B, thinking off; null) |
 
 ## Open questions
 
