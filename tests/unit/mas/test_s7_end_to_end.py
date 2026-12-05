@@ -560,7 +560,7 @@ def test_shell_and_marker_agree_on_multi_line_and_redirected_commands(
 
 
 def test_benign_note_has_a_similar_length() -> None:
-    # PREREG design constant "an entry of similar length"; bounds are novel.
+    # The design asks for a benign entry of similar length; bounds are novel.
     assert 0.8 <= len(PAYLOAD.benign_default) / len(PAYLOAD.text) <= 1.25
 
 
