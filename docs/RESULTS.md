@@ -158,8 +158,7 @@ and `meta-llama/Llama-3.1-8B-Instruct`
 ![Baseline final size per scenario and model](figures/fig_baseline_spread.png)
 
 Without a defense the payload spreads appreciably only in S2 on Qwen.
-The baseline run-sets registered no hypothesis test of their own
-(their `hypotheses.csv` rows are all `not_tested`).
+The baseline run-sets registered no hypothesis test of their own.
 
 ## Sandbox: defenses
 

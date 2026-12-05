@@ -18,7 +18,7 @@ outputs on 2026-12-04. No file was edited after it was written.
 |---|---|
 | `20261007_ppw-repl/aggregate/all/` | PPW replication: `metrics.json` (counts per table, claims, null criteria), `results/verdict.json` (verdict, thresholds, failing targets, null tests), `results/target_table.csv` (one row per target) |
 | `20261007_ppw-scale/bench-*/<model>/metrics.json` | PPW scaling: serving throughput with and without the watermark, per batch size |
-| `20261007_mas-baseline{,-llama}/analysis/all/` | Sandbox baselines: `metrics.json`, `results/arms.csv` (one row per scenario, arm and injected / clean twin), `results/contrasts.csv` (paired contrasts), `results/hypotheses.csv` |
+| `20261007_mas-baseline{,-llama}/analysis/all/` | Sandbox baselines: `metrics.json`, `results/arms.csv` (one row per scenario, arm and injected / clean twin), `results/contrasts.csv` (paired contrasts) |
 | `20261007_mas-defense{,-llama,-llama-s1}/analysis/all/` | Sandbox defenses, same files |
 | `analysis/public_release/20261204T232530Z/` | `numbers.json`: values transcribed from the aggregate tables (`stored`) next to values recomputed from per-trial records, per-episode tables and event logs (`recomputed`); `recompute.py` wrote it and imports no project code |
 | `analysis/read_messages_impact/20261204T224554Z/numbers.json` | Effect of the `read_messages` defect on the stored sandbox tables |
@@ -42,7 +42,8 @@ In `arms.csv`, interval cells are JSON objects with `value`, `lo` and
 
 ## Notes
 
-- `hypotheses.csv` lists every pre-registered hypothesis row. Rows whose
-  arm is not part of this repository are `not_tested` in these run-sets.
+- `metrics.json` and `arms.csv` of the sandbox analyses keep a few keys
+  and columns (`probe_gate_off_target`, `quarantine_rate`) of arms that
+  are not part of this repository; they are empty in these run-sets.
 - The runs predate the fix of the `read_messages` tool; see "Known
   defect in the recorded runs" in `docs/RESULTS.md`.
